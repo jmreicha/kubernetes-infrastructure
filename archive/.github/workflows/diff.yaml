@@ -91,7 +91,7 @@ jobs:
       # TODO: Run other lints and security checks after the templates have been rendered
 
       - name: Remove previous comments
-        uses: int128/hide-comment-action@850168a162175291c7f4e75f8a223fb4d23402a2 # v1
+        uses: int128/hide-comment-action@a06f2c83c4bf21f9b9f8b87b3bb88cb769aa5e74 # v1
         with:
           authors: |
             github-actions
