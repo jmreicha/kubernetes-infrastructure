@@ -3,4 +3,4 @@
 # Docker or real renders and runs in the manual stage instead.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-find tests -maxdepth 1 -name '*.bats' -print0 | xargs -0 -P 8 -n 1 bats
+find tests -maxdepth 1 -name '*.bats' -print0 | xargs -0 -P 8 -n 1 bats --print-output-on-failure

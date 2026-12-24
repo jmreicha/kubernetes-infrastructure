@@ -152,7 +152,7 @@ repos:
         priority: 40
       - id: slow-tests
         name: test api tier and failure paths (bats, manual)
-        entry: mise exec -- bats tests/slow
+        entry: mise exec -- bats --print-output-on-failure tests/slow
         language: system
         stages: [manual]
         always_run: true
