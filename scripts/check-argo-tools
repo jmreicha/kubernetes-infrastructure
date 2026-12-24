@@ -17,7 +17,7 @@ else
   chart=$(yq '.catalog[] | select(.name == "argo-cd") | .version' "$root/cluster/values.yaml")
   app=$(helm show chart argo-cd --repo "$repo" --version "$chart" | yq .appVersion)
   release="Argo CD $app"
-  bundled=$(curl -fsSL --retry 3 --max-time 30 "https://raw.githubusercontent.com/argoproj/argo-cd/$app/hack/tool-versions.sh")
+  bundled=$(curl -fsSL --retry 6 --max-time 30 "https://raw.githubusercontent.com/argoproj/argo-cd/$app/hack/tool-versions.sh")
 fi
 
 fail=0

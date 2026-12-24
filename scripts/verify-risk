@@ -11,7 +11,7 @@ git -C "$root" archive "$base_ref" | tar -x -C "$out/base-tree"
 # Render the base with today's renderer so only cluster/ and fixtures differ.
 mkdir -p "$out/base-tree/tests" "$out/base-tree/scripts"
 cp "$root/tests/tool-versions.env" "$out/base-tree/tests/"
-cp "$root/scripts/render" "$out/base-tree/scripts/"
+cp "$root/scripts/render" "$root/scripts/retry-download" "$out/base-tree/scripts/"
 
 docs() { # render-dir -> JSON array of docs tagged with renderedBy; generated resources excluded
   local d=$1

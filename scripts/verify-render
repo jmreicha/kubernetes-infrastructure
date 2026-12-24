@@ -17,7 +17,8 @@ check() { # values-file -> 0 when every render-tier check passes for that fixtur
   MONITOR_ALL=1 "$root/scripts/render" "$values" "$dir" || return 1
   cat "$dir"/charts/*.yaml "$dir"/apps/*.yaml >"$dir/all.yaml"
   "$root/scripts/crd-schemas" "$dir/all.yaml" "$dir/schemas"
-  kubeconform -strict -summary -ignore-missing-schemas -cache "$schemas" \
+  # The schema cache keeps what each try fetched.
+  "$root/scripts/retry-download" kubeconform -strict -summary -ignore-missing-schemas -cache "$schemas" \
     -kubernetes-version "$minor.0" \
     -schema-location default \
     -schema-location "$dir/schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
