@@ -22,6 +22,12 @@ SIDE-EFFECT:
   - MUST: render no Application for any other catalog entry
   - MUST: "install cert-manager with its CRDs (`crds.enabled=true`)"
   - MUST: install Gatekeeper with its controller and audit enabled and no constraints
+  - WHEN: the provider is eks or baremetal
+    MUST: "install the snapshot controller as the only owner of the `snapshot.storage.k8s.io` and `groupsnapshot.storage.k8s.io` CRDs"
+  - WHEN: the provider is eks or baremetal
+    MUST: "keep the snapshot CRDs in the cluster if the Application that installed them is removed"
+  - WHEN: the provider is eks or baremetal
+    MUST-NOT: "install the snapshot controller's conversion webhook or any VolumeSnapshotClass"
   - WHEN: falco is enabled
     MUST: install Falco with its default ruleset and the modern eBPF driver
   - WHEN: tetragon is enabled
@@ -68,6 +74,7 @@ SIDE-EFFECT:
   - MUST: install Karpenter with settings.clusterName from clusterName
   - MUST: install the AWS Load Balancer Controller with clusterName, region, and vpcId
   - MUST: "install the EBS CSI driver with a gp3 StorageClass marked default, created through the chart's storageClasses value"
+  - MUST: "run the EBS CSI driver's snapshotter sidecar whether or not the snapshot CRDs exist when the chart renders"
   - WHEN: the cluster values carry a domain
     MUST: configure external-dns with the aws provider (Route53), domainFilters set to domain, and policy sync so records never go stale
   - MUST-NOT: set an IRSA role annotation on any ServiceAccount

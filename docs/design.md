@@ -66,6 +66,9 @@ Naming anything else in either list is rejected. A name the provider doesn't off
   adds a non-default `nfs-csi` StorageClass. `enable: [democratic-csi]` adds a non-default
   `iscsi` StorageClass against TrueNAS, a ZFS host, or Synology; `democraticCsi.driver` names the
   driver and its whole config is one `op://` reference. Nodes need the Talos `iscsi-tools` extension.
+- **Volume snapshots.** EKS and bare metal always run the CSI snapshot controller, which owns the
+  snapshot CRDs. No VolumeSnapshotClass is installed; add one per cluster for the driver in use.
+  local-path-provisioner volumes can't be snapshotted. See ADR 72.
 - **Identity.** `authentik`, `keycloak`, and `oauth2-proxy` are opt-in platform add-ons.
   Authentik and Keycloak use an external Postgres (`<name>.postgresHost`); oauth2-proxy signs
   in through `oauth2Proxy.issuerUrl`. Secrets come from 1Password. None is exposed or configured

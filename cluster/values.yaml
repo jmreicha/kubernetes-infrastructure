@@ -44,7 +44,6 @@ skipMonitors: false
 arc:
   githubConfigUrl: ""
   maxRunners: 5
-
 # Upstream registries the pull-through cache (zot) mirrors, by host.
 pullThroughCacheRegistries:
   docker.io: https://registry-1.docker.io
@@ -232,6 +231,32 @@ catalog:
           allowVolumeExpansion: true
           parameters:
             type: gp3
+      # The chart drops the snapshotter when the snapshot CRDs don't exist yet at render time.
+      sidecars:
+        snapshotter:
+          forceEnable: true
+
+  # DOKS is left out: DigitalOcean manages its own CSI driver and snapshots.
+  - name: snapshot-controller
+    chart: snapshot-controller
+    repoURL: https://piraeus.io/helm-charts
+    version: 5.4.1
+    namespace: kube-system
+    layer: core
+    providers: [eks, baremetal]
+    wave: 1
+    category: storage
+    monitor: |
+      controller:
+        serviceMonitor:
+          create: true
+    values: |
+      installCRDs: true
+      # Deleting the CRDs would delete every VolumeSnapshot in the cluster.
+      keepCRDs: true
+      # Only converts old v1beta group snapshots, which no cluster here has.
+      webhook:
+        enabled: false
 
   - name: longhorn
     chart: longhorn
