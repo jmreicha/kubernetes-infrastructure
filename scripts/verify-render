@@ -10,19 +10,31 @@ schemas="$root/.cache/kubeconform"
 mkdir -p "$schemas"
 
 check() { # values-file -> 0 when every render-tier check passes for that fixture
-  local values=$1 dir=$2 fail=0 minor
+  local values=$1 dir=$2 fail=0 minor skip builtin set locations
   minor=$(yq .kubernetesVersion "$values")
   rm -rf "$dir" && mkdir -p "$dir"
   "$root/scripts/check-values" "$values" || return 1
   MONITOR_ALL=1 "$root/scripts/render" "$values" "$dir" || return 1
   cat "$dir"/charts/*.yaml "$dir"/apps/*.yaml >"$dir/all.yaml"
   "$root/scripts/crd-schemas" "$dir/all.yaml" "$dir/schemas"
-  kubeconform -strict -summary -ignore-missing-schemas -cache "$schemas" \
-    -kubernetes-version "$minor.0" \
-    -schema-location default \
-    -schema-location "$dir/schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
-    -schema-location "$catalog" \
-    "$dir/all.yaml" || fail=1
+  # "Not found" is never cached, so a lookup that can't succeed asks GitHub on every run. Avoid those:
+  # local schemas first, no custom resource in the built-in ones, and no kind that has none anywhere.
+  skip=$(yq -N 'select(.apiVersion == "constraints.gatekeeper.sh/*") | .kind' "$dir/all.yaml" | sort -u | paste -sd, -)
+  builtin='.apiVersion | test("^([^/.]+/.*|[^/]+|[^/]*k8s[.]io/.*)$")'
+  yq "select(.kind != null) | select($builtin)" "$dir/all.yaml" >"$dir/builtin.yaml"
+  yq "select(.kind != null) | select($builtin | not)" "$dir/all.yaml" >"$dir/custom.yaml"
+  count() { yq -N 'select(.kind != null) | .kind' "$@" | wc -l; }
+  [ $(($(count "$dir/builtin.yaml") + $(count "$dir/custom.yaml"))) = $(($(count "$dir/all.yaml"))) ] || {
+    echo "splitting the manifests lost some, so they would go unchecked" >&2
+    fail=1
+  }
+  for set in builtin custom; do
+    locations=(-schema-location "$dir/schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json")
+    [ $set = custom ] || locations+=(-schema-location default)
+    "$root/scripts/retry-download" kubeconform -strict -summary -ignore-missing-schemas -cache "$schemas" \
+      -kubernetes-version "$minor.0" -skip "CustomResourceDefinition${skip:+,$skip}" \
+      "${locations[@]}" -schema-location "$catalog" "$dir/$set.yaml" || fail=1
+  done
   conftest test --policy "$root/policies" --namespace render "$dir/bundle.json" || fail=1
   "$root/scripts/check-apis" "$dir/charts" "$minor" || fail=1
   # Look ahead: removals in the next minor are reported, not failed, so upgrades aren't a surprise.

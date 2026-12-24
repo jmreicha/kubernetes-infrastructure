@@ -63,8 +63,12 @@ render_app() { # one Application JSON -> charts/<name>.yaml, .unstable.json
     if [ ! -d "$src" ]; then # a tag or a commit, fetched shallowly either way
       mkdir -p "$(dirname "$src")"
       tmp=$(mktemp -d "$src.XXXXXX")
-      git init -q "$tmp" && git -C "$tmp" fetch -q --depth 1 "$url" "$ver" \
-        && git -C "$tmp" -c advice.detachedHead=false checkout -q FETCH_HEAD
+      { git init -q "$tmp" && "$root/scripts/retry-download" git -C "$tmp" fetch -q --depth 1 "$url" "$ver" \
+        && git -C "$tmp" -c advice.detachedHead=false checkout -q FETCH_HEAD; } >&2 || {
+        rm -rf "$tmp" # cached, it would break every later render
+        echo "render failed: cannot fetch $name $url $ver" >&2
+        return 1
+      }
       settle "$tmp" "$src"
     fi
     args=(template "$name" "$src/$path" --namespace "$ns" --include-crds --skip-tests --kube-version "$k8s" -f "$out/charts/$name.values.json" ${apis[@]+"${apis[@]}"})
@@ -77,7 +81,7 @@ render_app() { # one Application JSON -> charts/<name>.yaml, .unstable.json
       if [[ $url == http* ]]; then pull=("$chart" --repo "$url"); else pull=("oci://$url/$chart"); fi
       mkdir -p "$(dirname "$dir")"
       tmp=$(mktemp -d "$dir.XXXXXX")
-      helm pull "${pull[@]}" --version "$ver" --untar --untardir "$tmp" >/dev/null 2>"$out/charts/$name.err" || {
+      "$root/scripts/retry-download" helm pull "${pull[@]}" --version "$ver" --untar --untardir "$tmp" >"$out/charts/$name.err" 2>&1 || {
         rm -rf "$tmp"
         echo "render failed: cannot pull $name $url $chart $ver" >&2
         cat "$out/charts/$name.err" >&2

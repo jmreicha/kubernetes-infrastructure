@@ -4,9 +4,12 @@ package risk
 
 key(d) := sprintf("%s/%s/%s/%s", [d.renderedBy, d.kind, object.get(d.metadata, "namespace", ""), d.metadata.name])
 
-base[key(d)] := d if some d in input.base
+# Comprehensions are built once; as partial rules, every lookup would scan all the documents.
+# regal ignore:prefer-set-or-object-rule
+base := {key(d): d | some d in input.base}
 
-head[key(d)] := d if some d in input.head
+# regal ignore:prefer-set-or-object-rule
+head := {key(d): d | some d in input.head}
 
 removed contains k if {
 	some k, _ in base

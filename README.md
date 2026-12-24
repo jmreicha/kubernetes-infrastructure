@@ -132,4 +132,5 @@ prek run --all-files --hook-stage manual   # render every fixture, kwok API dry-
 mise exec -- scripts/verify-e2e            # telemetry, backup, and VPA on a kind cluster (Docker)
 ```
 
-Commits run the fast hooks; CI (`.github/workflows/ci.yaml`, job Lint/Test) runs both.
+Commits run the fast hooks. CI (`.github/workflows/ci.yaml`) runs both, with each slow hook in its own
+job. The required check, `Lint/Test`, passes only when every job does.

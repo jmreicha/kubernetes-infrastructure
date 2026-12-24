@@ -24,6 +24,7 @@ INPUT:
 RETURN:
   - MUST: pass only when every check of the render and API tiers passes for every fixture
   - MUST: on failure, report each failing check with the fixture, the Application, and the offending resource
+  - MUST: "report one required check, `Lint/Test`, that passes only when every CI job succeeded, not when one was skipped or cancelled"
   - MUST: offer an end-to-end run on demand, outside the pull request checks
     SEE: Verification.E2e
 SIDE-EFFECT:
@@ -38,13 +39,16 @@ spec: Verification.Render
 INPUT:
   - MUST: "render the app-of-apps chart with `helm template` for each fixture and each layer"
   - MUST: "render each resulting Application's chart with `helm template --skip-tests` at its pinned version and with the values that Application passes, because Argo CD never runs Helm tests"
+  - MUST: "try a chart or schema download again when the server or the network fails, but not when the chart or version doesn't exist"
   - MUST: render each chart twice, to find resources whose content differs between renders
   - MUST: "render each chart with the `cert-manager.io/v1` API available, as Argo CD sees it once core's cert-manager is installed, so charts that pick their cert-manager API version get the current one"
   - WHEN: the fixture enables a metrics stack
     MUST: "render each chart with the `monitoring.coreos.com/v1` API available, as Argo CD sees it once the prometheus-operator CRDs are installed, and with every entry that has `monitor` values monitored, so each snippet is checked whether or not the fixture monitors it"
   - MUST: "use the same Helm and Kustomize versions that the pinned Argo CD release bundles, because a render that passes only with other versions proves nothing"
 RETURN:
-  - MUST: "pass only when kubeconform, in strict mode, accepts every rendered manifest, looking up schemas in this order: schemas generated from the CRDs rendered in this run, the default schema location, then the CustomResourceDefinition/catalog schemas at a pinned tag"
+  - MUST: "pass only when kubeconform, in strict mode, accepts every rendered manifest, looking up schemas in this order: schemas generated from the CRDs rendered in this run, the default schema location (built-in kinds only), then the CustomResourceDefinition/catalog schemas at a pinned tag"
+  - WHEN: an earlier run already downloaded the charts and schemas
+    MUST: pass or fail the same way while the servers they came from are unreachable
   - WHEN: no schema exists for a rendered custom resource in any of those locations
     MUST: skip that resource in this tier rather than fail, because the API tier validates it against the pinned chart's own CRD
     SEE: Verification.Api
