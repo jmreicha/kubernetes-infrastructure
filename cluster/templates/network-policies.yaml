@@ -36,6 +36,13 @@ spec:
     {{- if eq $n "openbao" }}
     - fromEndpoints: [{ matchLabels: { k8s:io.kubernetes.pod.namespace: external-secrets } }]
     {{- end }}
+    {{- if and (eq $n "monitoring") (eq (include "apps.otelCollector" $) "true") }}
+    - fromEndpoints: [{ matchLabels: { k8s:io.kubernetes.pod.namespace: opentelemetry } }]
+    {{- end }}
+    {{- if and (eq $n "opentelemetry") (eq (include "apps.otelCollector" $) "true") }}
+    - fromEntities: [cluster]
+      toPorts: [{ ports: [{ port: "4317", protocol: TCP }, { port: "4318", protocol: TCP }] }]
+    {{- end }}
     {{- if eq $n "chaos-mesh" }}
     - fromEntities: [cluster]
       toPorts: [{ ports: [{ port: "53", protocol: ANY }] }]

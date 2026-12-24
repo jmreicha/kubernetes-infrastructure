@@ -46,11 +46,11 @@ How the boundary is enforced:
 
 Optionality works the same way in every layer. Each catalog entry is one of:
 
-| Kind     | Default       | Cluster values               | Entries                                                                                                                                                                                                                                                                                                                                                                                                |
-| -------- | ------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Required | Installed     | Can't be turned off          | Everything not listed below                                                                                                                                                                                                                                                                                                                                                                            |
-| Optional | Installed     | `disable: [name]` removes it | Every platform component except the identity add-ons, `longhorn`, `local-path-provisioner`                                                                                                                                                                                                                                                                                                             |
-| Opt-in   | Not installed | `enable: [name]` adds it     | `zot` (bare metal pull-through cache), `rook` (bare metal Ceph), `csi-driver-nfs` and `democratic-csi` (bare metal NFS and iSCSI), `falco`, `tetragon`, `argocd-agent`, `argocd-agent-principal`, `authentik`, `keycloak`, `oauth2-proxy`, `kube-prometheus-stack` or `victoria-metrics-k8s-stack`, `grafana`, `arc` (GitHub Actions runners), `openbao`, `tailscale-operator`, `chaos-mesh`, `velero` |
+| Kind     | Default       | Cluster values               | Entries                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------- | ------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Required | Installed     | Can't be turned off          | Everything not listed below                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Optional | Installed     | `disable: [name]` removes it | Every platform component except the identity add-ons, `longhorn`, `local-path-provisioner`                                                                                                                                                                                                                                                                                                                                                 |
+| Opt-in   | Not installed | `enable: [name]` adds it     | `zot` (bare metal pull-through cache), `rook` (bare metal Ceph), `csi-driver-nfs` and `democratic-csi` (bare metal NFS and iSCSI), `falco`, `tetragon`, `argocd-agent`, `argocd-agent-principal`, `authentik`, `keycloak`, `oauth2-proxy`, `kube-prometheus-stack` or `victoria-metrics-k8s-stack`, `grafana`, `arc` (GitHub Actions runners), `openbao`, `tailscale-operator`, `chaos-mesh`, `velero`, `victoria-logs`, `victoria-traces` |
 
 Naming anything else in either list is rejected. A name the provider doesn't offer, such as
 `kubevirt` on EKS, is accepted and does nothing.
@@ -84,6 +84,14 @@ Naming anything else in either list is rejected. A name the provider doesn't off
   With a stack on, core infrastructure (Cilium, Argo CD, cert-manager, external-secrets, storage,
   DNS, Karpenter, runtime inspection, kube-state-metrics) gets ServiceMonitors by default;
   `monitor.add` and `monitor.remove` adjust that per cluster. See ADR 68.
+- **Logs and traces.** `enable: [victoria-logs]` collects every container's logs, and
+  `enable: [victoria-traces]` stores OpenTelemetry traces. Each works with either
+  metrics stack or none. Grafana gets a datasource for each, and links them when both are on. See
+  ADR 75.
+- **Telemetry from applications.** With any metrics, logs, or traces backend on, the OpenTelemetry
+  operator runs a cluster collector and a shared Instrumentation. Applications plug in with one
+  annotation or one address, whatever the backend. See [Send telemetry from your
+  application](send-telemetry.md) and ADR 78.
 - **CI runners.** `enable: [arc]` with `arc.githubConfigUrl` installs Actions Runner Controller
   and one runner scale set named after the cluster (`runs-on: <clusterName>`), registered with a
   GitHub App from 1Password, in Kubernetes container mode, up to `arc.maxRunners` (default 5).

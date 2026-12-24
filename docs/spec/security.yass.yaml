@@ -31,6 +31,12 @@ RETURN:
     MUST: "install, in every managed namespace except `kube-system` and `envoy-gateway-system`, a CiliumNetworkPolicy that denies ingress except from the same namespace, from `envoy-gateway-system`, and from the kube-apiserver, host, remote-node, and health entities"
   - MUST: "allow ingress to `argocd` from `kubechecks`, which calls the Argo CD API"
   - MUST: "allow ingress to `openbao` from `external-secrets`, which reads secrets from it"
+  - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST: "allow ingress to `opentelemetry` on ports 4317 and 4318 from the cluster, because applications send telemetry there"
+  - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST: "allow ingress to `monitoring` from `opentelemetry`, whose collector writes to the backends"
+  - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST: "limit the collector's cluster-wide permissions to reading pods, namespaces, and ReplicaSets"
   - MUST: "allow DNS (port 53) ingress to `chaos-mesh` from the cluster, because pods under DNSChaos resolve through its DNS server"
   - MUST: render each namespace's CiliumNetworkPolicy from the lowest layer that deploys into it, so no two Applications own the same policy
   - MUST-NOT: "install a CiliumNetworkPolicy in `kube-system`, which runs cluster DNS and provider-managed components this project does not own"

@@ -31,7 +31,7 @@ domain: lab.example.com
 # Opt-in components to add: zot, rook, csi-driver-nfs, democratic-csi (baremetal), falco,
 # tetragon, argocd-agent, argocd-agent-principal, authentik, keycloak, oauth2-proxy,
 # kube-prometheus-stack or victoria-metrics-k8s-stack (not both), grafana, arc, openbao,
-# tailscale-operator, chaos-mesh, velero.
+# tailscale-operator, chaos-mesh, velero, victoria-logs, victoria-traces.
 enable:
   - zot # pull-through registry cache; needs pullThroughCacheIp
   - csi-driver-nfs # NFS StorageClass nfs-csi; needs nfs
@@ -40,6 +40,8 @@ enable:
   - victoria-metrics-k8s-stack # metrics, alerting, node-exporter
   - grafana # dashboards; needs grafanaAdminPassword
   - tailscale-operator # tailnet ingress; needs tailscaleOauthClient*
+  - victoria-logs # container logs from every node
+  - victoria-traces # OpenTelemetry traces
   - velero # backups to S3; needs velero, veleroRepoPassword, veleroCredentials
 
 # Optional components to remove: any platform component, longhorn, local-path-provisioner.

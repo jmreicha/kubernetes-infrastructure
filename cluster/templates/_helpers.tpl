@@ -72,3 +72,11 @@ true
 false
 {{- end -}}
 {{- end -}}
+
+{{/* Whether the cluster collector runs (ADR 78): only when it has a backend to send to. */}}
+{{- define "apps.otelCollector" -}}
+{{- $e := .Values.enable | default list -}}
+{{- if or (include "apps.metricsStack" .) (has "victoria-logs" $e) (has "victoria-traces" $e) -}}
+true
+{{- end -}}
+{{- end -}}

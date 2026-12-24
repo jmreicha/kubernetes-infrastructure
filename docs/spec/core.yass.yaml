@@ -51,6 +51,40 @@ SIDE-EFFECT:
     MUST-NOT: "install its Grafana, kube-state-metrics, or dashboard sync job"
   - WHEN: victoria-metrics-k8s-stack is enabled
     MUST-NOT: "scrape kube-proxy, etcd, the controller manager, or the scheduler with it"
+  - WHEN: victoria-logs is enabled
+    MUST: "install single-node VictoriaLogs on a volume from the default StorageClass, dropping the oldest logs once the volume is 80 percent full"
+  - WHEN: victoria-logs is enabled
+    MUST: "collect every container's logs on every node, control plane nodes included, into VictoriaLogs"
+  - WHEN: victoria-traces is enabled
+    MUST: "install single-node VictoriaTraces on a volume from the default StorageClass, dropping the oldest spans once the volume is 80 percent full"
+  - WHEN: victoria-traces is enabled
+    MUST: "accept OpenTelemetry spans over HTTP on port 10428"
+  - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST: "have the OpenTelemetry operator run a cluster collector that applications reach at `otel-collector.opentelemetry`, with OTLP over gRPC on port 4317 and over HTTP on port 4318"
+  - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST: "add the pod, namespace, and workload names of the sender to everything the collector receives"
+  - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST: "create one Instrumentation, `opentelemetry/default`, that sends to the collector"
+  - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST-NOT: "instrument a pod that has no annotation asking for it"
+  - WHEN: a metrics stack is enabled
+    MUST: "have the collector forward metrics to it"
+  - WHEN: victoria-logs is enabled
+    MUST: "have the collector forward logs to it, under the same pod and namespace fields as collected container logs"
+  - WHEN: victoria-traces is enabled
+    MUST: "have the collector forward traces to it"
+  - WHEN: no backend for a signal is enabled
+    MUST: "refuse that signal at the collector, so the sender sees an error instead of silent loss"
+  - WHEN: no metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST-NOT: "run a collector"
+  - WHEN: victoria-logs or victoria-traces is enabled
+    MUST: "run it the same way with either metrics stack, or with none"
+  - WHEN: grafana and victoria-logs are both enabled
+    MUST: "give Grafana a VictoriaLogs datasource, with its plugin at a pinned version"
+  - WHEN: grafana and victoria-traces are both enabled
+    MUST: "give Grafana a Jaeger datasource that reads VictoriaTraces"
+  - WHEN: grafana, victoria-logs, and victoria-traces are all enabled
+    MUST: "link each span to its pod's logs, and each log line that has a `trace_id` to its trace"
   - WHEN: grafana is enabled
     MUST: "install Grafana in `monitoring` with no route, its admin credentials read from the Secret seeded by SecretSeed, a dashboard sidecar watching every namespace, and a default datasource for whichever metrics stack is enabled"
     SEE: ./bootstrap@SecretSeed

@@ -1,0 +1,96 @@
+# VictoriaLogs and VictoriaTraces (ADR 75), alone and wired into Grafana with either metrics stack.
+suite: logs and traces
+templates: [templates/applications.yaml]
+set: { layer: core }
+tests:
+  - it: are off by default
+    values: [../../examples/eks-minimal.yaml]
+    asserts:
+      - notEqual: { path: metadata.name, value: victoria-logs }
+      - notEqual: { path: metadata.name, value: victoria-logs-collector }
+      - notEqual: { path: metadata.name, value: victoria-traces }
+  - it: victoria-logs brings the collector, which ships to it from every node
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [victoria-logs] }
+    documentSelector: { path: metadata.name, value: victoria-logs-collector }
+    asserts:
+      - equal:
+          path: spec.source.helm.valuesObject.remoteWrite
+          value: [{ url: http://victoria-logs.monitoring:9428 }]
+      - equal: { path: spec.source.helm.valuesObject.tolerations, value: [{ operator: Exists }] }
+  - it: victoria-logs keeps the name others use and drops old logs before the volume fills
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [victoria-logs] }
+    documentSelector: { path: metadata.name, value: victoria-logs }
+    asserts:
+      - equal: { path: spec.source.helm.valuesObject.server.fullnameOverride, value: victoria-logs }
+      - equal:
+          { path: spec.source.helm.valuesObject.server.retentionMaxDiskUsagePercent, value: 80 }
+  - it: victoria-traces keeps the name others use and drops old spans before the volume fills
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [victoria-traces] }
+    documentSelector: { path: metadata.name, value: victoria-traces }
+    asserts:
+      - equal:
+          { path: spec.source.helm.valuesObject.server.fullnameOverride, value: victoria-traces }
+      - equal:
+          path: 'spec.source.helm.valuesObject.server.extraArgs["retention.maxDiskUsagePercent"]'
+          value: 80
+  - it: are monitored once a metrics stack is on
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [victoria-logs, kube-prometheus-stack] }
+    documentSelector: { path: metadata.name, value: victoria-logs }
+    asserts:
+      - equal: { path: metadata.labels.monitored, value: "true" }
+      - equal: { path: spec.source.helm.valuesObject.server.serviceMonitor.enabled, value: true }
+  - it: grafana has no logs or traces datasource without them
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [grafana, kube-prometheus-stack] }
+    documentSelector: { path: metadata.name, value: grafana }
+    asserts:
+      - lengthEqual:
+          path: 'spec.source.helm.valuesObject.datasources["datasources.yaml"].datasources'
+          count: 1
+      - notExists: { path: spec.source.helm.valuesObject.plugins }
+  - it: grafana reads logs without a metrics stack, through a pinned plugin
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [grafana, victoria-logs] }
+    documentSelector: { path: metadata.name, value: grafana }
+    asserts:
+      - equal:
+          path: 'spec.source.helm.valuesObject.datasources["datasources.yaml"].datasources'
+          value:
+            - name: VictoriaLogs
+              type: victoriametrics-logs-datasource
+              uid: victoria-logs
+              url: http://victoria-logs.monitoring:9428
+      - matchRegex:
+          path: spec.source.helm.valuesObject.plugins[0]
+          pattern: ^victoriametrics-logs-datasource@\d+\.\d+\.\d+$
+  - it: grafana reads traces through the Jaeger API
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [grafana, victoria-traces] }
+    documentSelector: { path: metadata.name, value: grafana }
+    asserts:
+      - equal:
+          path: 'spec.source.helm.valuesObject.datasources["datasources.yaml"].datasources'
+          value:
+            - name: VictoriaTraces
+              type: jaeger
+              uid: victoria-traces
+              url: http://victoria-traces.monitoring:10428/select/jaeger
+  - it: grafana links logs and traces both ways, next to metrics
+    values: [../../examples/eks-minimal.yaml]
+    set:
+      enable: [grafana, victoria-metrics-k8s-stack, victoria-logs, victoria-traces]
+    documentSelector: { path: metadata.name, value: grafana }
+    asserts:
+      - lengthEqual:
+          path: 'spec.source.helm.valuesObject.datasources["datasources.yaml"].datasources'
+          count: 3
+      - equal:
+          path: 'spec.source.helm.valuesObject.datasources["datasources.yaml"].datasources[1].jsonData.otelPreset.tracesDatasourceUid'
+          value: victoria-traces
+      - equal:
+          path: 'spec.source.helm.valuesObject.datasources["datasources.yaml"].datasources[2].jsonData.tracesToLogsV2.datasourceUid'
+          value: victoria-logs

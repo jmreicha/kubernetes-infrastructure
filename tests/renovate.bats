@@ -37,6 +37,11 @@ matches() { # file -> one "depName packageName currentValue" line per match, all
   grep -qx 'ghcr.io/actions/actions-runner ghcr.io/actions/actions-runner 2.338.2 docker' <<<"$out"
 }
 
+@test "the Grafana plugin pin resolves to its GitHub releases" {
+  run matches cluster/values.yaml
+  [[ "$output" =~ VictoriaMetrics/victorialogs-datasource\ [^[:space:]]+\ [0-9]+\.[0-9]+\.[0-9]+\ github-releases ]]
+}
+
 @test "the CRD catalog tag is pinned and matched" {
   run matches tests/tool-versions.env
   [[ "$output" =~ CustomResourceDefinition/catalog\ v[0-9]+\.[0-9]+\.[0-9]+\ github-tags ]]

@@ -55,6 +55,15 @@
     },
     {
       customType: "regex",
+      description: "Grafana plugins pinned in catalog values; their tags have a v that the pin doesn't",
+      managerFilePatterns: ["/^cluster/values\\.yaml$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s+- [^\\s@]+@(?<currentValue>\\S+)",
+      ],
+      extractVersionTemplate: "^v(?<version>.+)$",
+    },
+    {
+      customType: "regex",
       description: "prek version in CI, kept in step with mise.toml",
       managerFilePatterns: ["/^\\.github/workflows/ci\\.yaml$/"],
       matchStrings: ["prek-version: (?<currentValue>\\S+)"],

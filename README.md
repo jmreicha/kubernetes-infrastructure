@@ -27,7 +27,7 @@ A cluster comes up in three layers, each waiting for the one before it to be Syn
   change before it merges.
 
 The specs in [`root.yass.yaml`](root.yass.yaml) and [`docs/spec/`](docs/spec/) are the contract the code
-is built against; [`docs/design.md`](docs/design.md) explains the design, and [`docs/adr/`](docs/adr/) records the decisions behind it.
+is built against; [`docs/design.md`](docs/design.md) explains the design, [`docs/send-telemetry.md`](docs/send-telemetry.md) shows application teams how to plug in, and [`docs/adr/`](docs/adr/) records the decisions behind it.
 
 ## Layout
 

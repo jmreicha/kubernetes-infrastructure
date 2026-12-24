@@ -178,6 +178,31 @@ tests:
               fromEndpoints:
                 [{ matchLabels: { k8s:io.kubernetes.pod.namespace: external-secrets } }],
             }
+  - it: opentelemetry's policy admits OTLP from the cluster when a backend is on
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core, enable: [victoria-logs] }
+    template: templates/network-policies.yaml
+    documentSelector: { path: metadata.namespace, value: opentelemetry }
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            {
+              fromEntities: [cluster],
+              toPorts:
+                [{ ports: [{ port: "4317", protocol: TCP }, { port: "4318", protocol: TCP }] }],
+            }
+  - it: monitoring's policy admits the collector, not every pod
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core, enable: [victoria-traces] }
+    template: templates/network-policies.yaml
+    documentSelector: { path: metadata.namespace, value: monitoring }
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            { fromEndpoints: [{ matchLabels: { k8s:io.kubernetes.pod.namespace: opentelemetry } }] }
+      - lengthEqual: { path: spec.ingress, count: 4 }
   - it: chaos-mesh's policy admits DNS from the cluster, for pods under DNSChaos
     values: [../../examples/eks-minimal.yaml]
     set: { layer: platform, enable: [chaos-mesh] }

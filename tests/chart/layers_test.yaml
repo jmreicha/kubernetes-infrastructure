@@ -2,12 +2,23 @@
 suite: layers
 templates: [templates/applications.yaml]
 tests:
-  - it: eks core layer renders exactly 20 Applications
+  - it: eks core layer renders exactly 23 Applications
     values: [../../examples/eks.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 20 }
+      - hasDocuments: { count: 23 }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-logs, any: true }
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: victoria-logs-collector,
+            any: true,
+          }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-traces, any: true }
       - containsDocument:
           {
             kind: Application,
@@ -221,12 +232,23 @@ tests:
       layer: platform
     asserts:
       - hasDocuments: { count: 0 }
-  - it: baremetal core layer renders exactly 19 Applications
+  - it: baremetal core layer renders exactly 22 Applications
     values: [../../examples/baremetal.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 19 }
+      - hasDocuments: { count: 22 }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-logs, any: true }
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: victoria-logs-collector,
+            any: true,
+          }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-traces, any: true }
       - containsDocument:
           {
             kind: Application,

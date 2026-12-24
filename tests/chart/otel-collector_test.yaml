@@ -1,0 +1,69 @@
+# The cluster collector and shared Instrumentation (ADR 78).
+suite: otel collector
+templates: [templates/otel-collector.yaml]
+set: { layer: core }
+tests:
+  - it: is absent without a backend
+    values: [../../examples/eks-minimal.yaml]
+    asserts:
+      - hasDocuments: { count: 0 }
+  - it: renders in the core layer only
+    values: [../../examples/eks.yaml]
+    set: { layer: platform }
+    asserts:
+      - hasDocuments: { count: 0 }
+  - it: accepts only the signals that have a backend
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [victoria-traces] }
+    documentSelector: { path: kind, value: OpenTelemetryCollector }
+    asserts:
+      - exists: { path: spec.config.service.pipelines.traces }
+      - notExists: { path: spec.config.service.pipelines.metrics }
+      - notExists: { path: spec.config.service.pipelines.logs }
+      - equal: { path: spec.observability.metrics.enableMetrics, value: false }
+  - it: forwards all three signals, and is scraped, with VictoriaMetrics
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [victoria-metrics-k8s-stack, victoria-logs, victoria-traces] }
+    documentSelector: { path: kind, value: OpenTelemetryCollector }
+    asserts:
+      - equal:
+          path: spec.config.exporters["otlp_http/metrics"].metrics_endpoint
+          value: http://vmsingle-victoria-metrics-k8s-stack.monitoring:8428/opentelemetry/v1/metrics
+      - equal:
+          path: spec.config.exporters["otlp_http/logs"].logs_endpoint
+          value: http://victoria-logs.monitoring:9428/insert/opentelemetry/v1/logs
+      - equal:
+          path: spec.config.exporters["otlp_http/traces"].traces_endpoint
+          value: http://victoria-traces.monitoring:10428/insert/opentelemetry/v1/traces
+      - equal: { path: spec.observability.metrics.enableMetrics, value: true }
+  - it: forwards metrics to Prometheus with kube-prometheus-stack
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [kube-prometheus-stack] }
+    documentSelector: { path: kind, value: OpenTelemetryCollector }
+    asserts:
+      - equal:
+          path: spec.config.exporters["otlp_http/metrics"].metrics_endpoint
+          value: http://kube-prometheus-stack-prometheus.monitoring:9090/api/v1/otlp/v1/metrics
+  - it: reads only what it needs to name the sender
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [victoria-traces] }
+    documentSelector: { path: kind, value: ClusterRole }
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources: [pods, namespaces]
+              verbs: [get, list, watch]
+            - apiGroups: [apps]
+              resources: [replicasets]
+              verbs: [get, list, watch]
+  - it: annotated apps send what has a backend, and leave logs to the node collector
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [victoria-traces, victoria-logs] }
+    documentSelector: { path: kind, value: Instrumentation }
+    asserts:
+      - equal: { path: spec.exporter.endpoint, value: http://otel-collector.opentelemetry:4318 }
+      - contains: { path: spec.env, content: { name: OTEL_TRACES_EXPORTER, value: otlp } }
+      - contains: { path: spec.env, content: { name: OTEL_METRICS_EXPORTER, value: none } }
+      - contains: { path: spec.env, content: { name: OTEL_LOGS_EXPORTER, value: none } }
