@@ -6,6 +6,8 @@ Argo CD. One values file per cluster; everything else is shared and pinned.
 
 ## How it works
 
+![The platform team edits one cluster file; Argo CD reads the repo and installs the core layer, then the platform layer](docs/diagrams/platform-overview.drawio.svg)
+
 A cluster comes up in three layers, each waiting for the one before it to be Synced and Healthy:
 
 | Layer     | What                                                                | Installed by                      |
@@ -28,6 +30,20 @@ A cluster comes up in three layers, each waiting for the one before it to be Syn
 
 The specs in [`root.yass.yaml`](root.yass.yaml) and [`docs/spec/`](docs/spec/) are the contract the code
 is built against; [`docs/design.md`](docs/design.md) explains the design, [`docs/send-telemetry.md`](docs/send-telemetry.md) shows application teams how to plug in, and [`docs/adr/`](docs/adr/) records the decisions behind it.
+
+## What applications get
+
+Application teams add a resource to their own namespace, and the platform runs what's behind it:
+
+![What an application adds, which components act on it, and what the application gets, for telemetry, secrets, storage, traffic, scaling, Kafka, databases, and VMs](docs/diagrams/platform-app-view.drawio.svg)
+
+Both diagrams are pages of [`platform-overview.drawio`](docs/diagrams/platform-overview.drawio). Edit that file,
+then export each page again:
+
+```bash
+drawio --export --embed-diagram --optimize-svg --format svg --border 10 --page-index 1 --output docs/diagrams/platform-overview.drawio.svg docs/diagrams/platform-overview.drawio
+drawio --export --embed-diagram --optimize-svg --format svg --border 10 --page-index 2 --output docs/diagrams/platform-app-view.drawio.svg docs/diagrams/platform-overview.drawio
+```
 
 ## Layout
 
