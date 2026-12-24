@@ -1,0 +1,247 @@
+#!/usr/bin/env bash
+# E2e tier (docs/spec/verification Verification.E2e): installs the observability, backup, and VPA
+# entries on a kind cluster, then plugs an app in, and backs it up and restores it.
+# Usage: scripts/verify-e2e   (KEEP=1 keeps the cluster, and reuses it on the next run)
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+# shellcheck source=tests/tool-versions.env
+source "$root/tests/tool-versions.env"
+dir=$root/tests/e2e k8s=$(yq .kubernetesVersion "$root/tests/e2e/cluster.yaml") out=$root/.cache/e2e cluster=verify-e2e
+mkdir -p "$out"
+# Every call names the kind context, so no other cluster is touched. Exported so that the storage
+# driver's own install script, which calls plain kubectl, uses it too.
+export context=kind-$cluster
+kubectl() { command kubectl --context "$context" "$@"; }
+export -f kubectl
+export HELM_REPOSITORY_CONFIG=$out/repositories.yaml
+
+die() { echo "e2e: $*" >&2 && exit 1; }
+step() { echo "== $* (${SECONDS}s)" >&2; }
+finish() {
+  local status=$?
+  [ -z "${forward:-}" ] || kill "$forward" 2>/dev/null || true
+  if [ $status -ne 0 ]; then
+    kubectl get pods -A 2>/dev/null | grep -vE 'Running|Completed' >&2 || true
+    kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp 2>/dev/null | tail -15 >&2 || true
+  fi
+  [ "${KEEP:-}" = 1 ] || kind delete cluster --name "$cluster" >/dev/null 2>&1 || true
+  exit $status
+}
+trap finish EXIT
+
+until_ok() { # seconds description command... -> retries until the command succeeds
+  local limit=$((SECONDS + $1)) what=$2
+  shift 2
+  until "$@" >"$out/last" 2>&1; do
+    [ $SECONDS -lt $limit ] || die "timed out: $what: $(tail -c 600 "$out/last")"
+    sleep 3
+  done
+  echo "ok: $what" >&2
+}
+all() { # runs each command in parallel and fails if any of them does
+  local pids=() c failed=0
+  for c in "$@"; do
+    $c &
+    pids+=($!)
+  done
+  for c in "${pids[@]}"; do wait "$c" || failed=1; done
+  [ $failed = 0 ] || die "a step failed: $*"
+}
+
+# Installs a catalog entry the way Argo CD does: render, server-side apply, then hooks by phase.
+# Helm's own install deletes a hook's ServiceAccount before the hook Job runs.
+install() { # catalog entry, extra helm arguments...
+  local name=$1 app ns url chart ver f=$out/$1
+  app=$(jq -c --arg n "$name" '.[] | select(.metadata.name == $n)' "$out/render/apps.json")
+  [ -n "$app" ] || { echo "e2e: no Application $name" >&2 && return 1; }
+  read -r ns url chart ver < <(jq -r '[.spec.destination.namespace, .spec.source.repoURL, .spec.source.chart, .spec.source.targetRevision] | join(" ")' <<<"$app")
+  namespace "$ns" "$(jq -c '.spec.syncPolicy.managedNamespaceMetadata.labels // {}' <<<"$app")"
+  jq '.spec.source.helm.valuesObject // {}' <<<"$app" >"$f.json"
+  helm template "$name" "$root/.cache/charts/${url//[^A-Za-z0-9.-]/_}/$chart-$ver/$chart" -n "$ns" -f "$f.json" "${@:2}" \
+    --include-crds --skip-tests --kube-version "$k8s" --api-versions cert-manager.io/v1 --api-versions monitoring.coreos.com/v1 \
+    | n=$ns yq 'select(.kind != null) | .metadata.namespace = (.metadata.namespace // strenv(n))' >"$f.yaml"
+  local hook='(.metadata.annotations["helm.sh/hook"] // "")'
+  { phase_apply "$f" crds '.kind == "CustomResourceDefinition"' \
+    && phase_apply "$f" pre "$hook | test(\"pre-install\")" \
+    && phase_apply "$f" main "$hook == \"\" and .kind != \"CustomResourceDefinition\"" \
+    && phase_apply "$f" post "$hook | test(\"post-install\")"; } >"$f.log" 2>&1 \
+    || { echo "e2e: installing $name failed: $(grep -v '^Warning' "$f.log" | tail -4)" >&2 && return 1; }
+  echo "ok: installed $name (${SECONDS}s)" >&2
+}
+phase_apply() { # file-prefix phase yq-filter -> applies the matching objects and waits for them
+  local f=$1.$2.yaml try kind ns name
+  yq "select($3)" "$1.yaml" >"$f"
+  [ -s "$f" ] || return 0
+  # A hook Job is replaced, since its template can't change.
+  case $2 in pre | post) yq 'select(.kind == "Job")' "$f" | kubectl delete --ignore-not-found -f - ;; esac
+  # Retried like a sync: a webhook applied a moment ago may not answer yet.
+  for try in 1 2 3 4 5 6; do
+    kubectl apply --server-side --force-conflicts -f "$f" && break
+    [ "$try" -lt 6 ] || return 1
+    sleep 10
+  done
+  while read -r kind ns name; do
+    case $kind in
+      CustomResourceDefinition) kubectl wait --for=condition=Established "crd/$name" --timeout=60s || return 1 ;;
+      Deployment | StatefulSet | DaemonSet) kubectl rollout status -n "$ns" "$kind/$name" --timeout=6m || return 1 ;;
+      Job) kubectl wait -n "$ns" --for=condition=Complete "job/$name" --timeout=4m || return 1 ;;
+    esac
+  done < <(yq -N '[.kind, .metadata.namespace, .metadata.name] | join(" ")' "$f")
+}
+namespace() { # name labels-json
+  jq -n --arg n "$1" --argjson l "${2:-{\}}" '{apiVersion: "v1", kind: "Namespace", metadata: {name: $n, labels: $l}}' \
+    | kubectl apply --server-side --force-conflicts -f - >/dev/null
+}
+secret() { # namespace name key=value-file...
+  local ns=$1 name=$2
+  shift 2
+  kubectl create secret generic "$name" -n "$ns" "${@/#/--from-file=}" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+}
+hostpath_driver() {
+  local src=$out/csi-driver-host-path-$CSI_HOSTPATH_REF
+  [ -d "$src" ] || git clone -q --depth 1 --branch "$CSI_HOSTPATH_REF" -c advice.detachedHead=false https://github.com/kubernetes-csi/csi-driver-host-path.git "$src"
+  "$src/deploy/kubernetes-latest/deploy.sh" >"$out/hostpath.log" 2>&1 || { tail -5 "$out/hostpath.log" >&2 && return 1; }
+  kubectl apply -f "$src/examples/csi-storageclass.yaml" >/dev/null
+  kubectl annotate storageclass csi-hostpath-sc storageclass.kubernetes.io/is-default-class=true --overwrite >/dev/null
+  echo "ok: installed the snapshot-capable test storage driver" >&2
+}
+repo_objects() { # yq filter -> applies matching objects that cluster/ itself renders
+  cat "$out"/render/apps/*.yaml | yq "select($1)" | kubectl apply --server-side --force-conflicts -f - >/dev/null
+}
+
+# The API server's proxy reaches a Service without a port-forward.
+query() { kubectl get --raw "/api/v1/namespaces/monitoring/services/$1/proxy/$2"; }
+enc() { jq -rn --arg v "$1" '$v | @uri'; }
+app_pod() { kubectl get pod -n demo -l app=shop --field-selector status.phase=Running -o jsonpath='{.items[0].metadata.name}'; }
+in_app() { kubectl exec -n demo deploy/shop -c shop -- "$@"; }
+
+step "render"
+"$root/scripts/check-values" "$dir/cluster.yaml" >/dev/null
+"$root/scripts/render" "$dir/cluster.yaml" "$out/render" >"$out/render.log" 2>&1 || die "$(tail -5 "$out/render.log")"
+
+step "kind cluster"
+grep -qx "$cluster" < <(kind get clusters 2>/dev/null) || {
+  kind create cluster --name "$cluster" --config "$dir/kind.yaml" --kubeconfig "$out/kind-create" >"$out/kind.log" 2>&1 || die "$(tail -5 "$out/kind.log")"
+  rm -f "$out/kind-create"
+}
+# kind switches the current context when it adds one, so put yours back.
+current=$(command kubectl config current-context 2>/dev/null || true)
+kind export kubeconfig --name "$cluster" >/dev/null 2>&1
+[ -z "$current" ] || command kubectl config use-context "$current" >/dev/null
+
+step "network, storage, and certificates"
+install prometheus-operator-crds
+# Policies are enforced here, not audited, so a missing allow rule fails the test.
+install cilium --set policyAuditMode=false \
+  --set hubble.relay.enabled=false --set hubble.ui.enabled=false --set operator.replicas=1
+kubectl wait --for=condition=Ready nodes --all --timeout=5m >/dev/null
+all "install cert-manager" "install snapshot-controller" "install metrics-server"
+hostpath_driver
+
+step "secrets"
+# Random and thrown away with the cluster.
+keys=$(mktemp -d)
+rand() { openssl rand -hex 16 | tr -d '\n'; }
+if ! kubectl get secret -n velero velero-credentials >/dev/null 2>&1; then
+  printf admin >"$keys/user" && rand >"$keys/id" && rand >"$keys/key" && rand >"$keys/pass" && rand >"$keys/repo"
+  printf '[default]\naws_access_key_id=%s\naws_secret_access_key=%s\n' "$(cat "$keys/id")" "$(cat "$keys/key")" >"$keys/cloud"
+  for ns in monitoring velero s3; do namespace $ns; done
+  secret monitoring grafana "admin-user=$keys/user" "admin-password=$keys/pass"
+  secret s3 s3-root "ROOT_ACCESS_KEY=$keys/id" "ROOT_SECRET_KEY=$keys/key"
+  secret velero velero-credentials "cloud=$keys/cloud"
+  secret velero velero-repo-credentials "repository-password=$keys/repo"
+fi
+rm -rf "$keys"
+kubectl apply -f "$dir/s3.yaml" >/dev/null
+
+step "platform components"
+all "install opentelemetry-operator" "install victoria-metrics-k8s-stack" "install victoria-logs" \
+  "install victoria-logs-collector" "install victoria-traces" "install grafana" "install velero" \
+  "install vertical-pod-autoscaler"
+present=$(kubectl get ns -o json | jq -c '[.items[].metadata.name]')
+repo_objects ".kind == \"CiliumNetworkPolicy\" and (.metadata.namespace as \$n | $present | any_c(. == \$n))"
+until_ok 120 "the operator accepts the collector and Instrumentation" \
+  repo_objects '.metadata.name == "otel-collector" or .kind == "OpenTelemetryCollector" or .kind == "Instrumentation"'
+until_ok 240 "the cluster collector is available" kubectl rollout status -n opentelemetry deploy/otel-collector --timeout=5s
+# The catalog has no snapshot class for a bring-your-own StorageClass, so this stands in for one.
+kubectl apply -f - >/dev/null <<'Y'
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata: { name: velero, labels: { velero.io/csi-volumesnapshot-class: "true" } }
+driver: hostpath.csi.k8s.io
+deletionPolicy: Delete
+Y
+
+step "an app plugs in with one annotation"
+# A new pod name each time, so data from an earlier run on a kept cluster can't pass the checks.
+kubectl delete ns demo --ignore-not-found --timeout=3m >/dev/null
+until_ok 120 "the app is accepted" kubectl apply -f "$dir/app.yaml"
+kubectl rollout status -n demo deploy/shop --timeout=6m >/dev/null
+pod=$(app_pod)
+has_trace() {
+  query victoria-traces:10428 "select/jaeger/api/traces?service=shop&limit=5" >"$out/traces.json"
+  jq -e --arg p "$pod" '[.data[].processes[].tags[] | select(.key == "k8s.pod.name" and .value == $p)] | length > 0' "$out/traces.json"
+}
+has_logs() {
+  query victoria-logs:9428 "select/logsql/query?limit=1&query=$(enc "kubernetes.pod_namespace:=demo AND kubernetes.pod_name:=\"$pod\" AND \"order placed\"")" >"$out/logs.json"
+  grep -q 'order placed' "$out/logs.json"
+}
+has_metric() { query vmsingle-victoria-metrics-k8s-stack:8428 "api/v1/series?match[]=$(enc "{\"k8s.pod.name\"=\"$pod\"}")" | jq -e '.data | length > 0'; }
+has_recommendation() { kubectl get vpa -n demo shop -o json | jq -e '.status.recommendation.containerRecommendations | length > 0'; }
+until_ok 180 "its traces arrive, named by pod" has_trace
+until_ok 120 "its logs arrive, under the fields Grafana links to" has_logs
+until_ok 180 "its metrics arrive, named by pod" has_metric
+until_ok 240 "VPA recommends resources for it" has_recommendation
+
+step "network policy"
+reach() { in_app python -c "import socket,sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), 5)" "$@"; }
+until_ok 30 "the app reaches the collector" reach otel-collector.opentelemetry 4317
+for backend in "victoria-traces 10428" "victoria-logs 9428" "vmsingle-victoria-metrics-k8s-stack 8428"; do
+  read -r host port <<<"$backend"
+  ! reach "$host.monitoring" "$port" >/dev/null 2>&1 || die "the app can reach $host directly"
+  echo "ok: the app can't reach $host directly" >&2
+done
+
+step "grafana"
+# Called directly so that $! is kubectl itself; killing the wrapper would leave it running.
+command kubectl --context "$context" port-forward -n monitoring svc/grafana :80 >"$out/forward.log" 2>&1 &
+forward=$!
+until_ok 30 "it has a local port" grep -q '^Forwarding from 127' "$out/forward.log"
+port=$(sed -n 's/^Forwarding from 127.0.0.1:\([0-9]*\).*/\1/p' "$out/forward.log")
+grafana() { # path; the password stays out of argv
+  kubectl get secret -n monitoring grafana -o json | jq -r '"user = \"admin:" + (.data["admin-password"] | @base64d) + "\""' \
+    | curl -sS --fail-with-body --max-time 20 --config - "http://127.0.0.1:$port/api/$1"
+}
+until_ok 60 "it loads the VictoriaLogs plugin and reads it" grafana datasources/uid/victoria-logs/health
+until_ok 60 "it reads VictoriaTraces" grafana datasources/uid/victoria-traces/health
+kill "$forward" 2>/dev/null || true
+
+step "backup and restore"
+until_ok 120 "the backup location is available" \
+  kubectl wait -n velero bsl/default --for=jsonpath='{.status.phase}'=Available --timeout=2s
+want=$(date +%s)-$RANDOM name=demo-$(date +%s)
+in_app sh -c "echo $want >/data/order && sync"
+kubectl create -f - >/dev/null <<Y
+apiVersion: velero.io/v1
+kind: Backup
+metadata: { name: $name, namespace: velero }
+spec: { includedNamespaces: [demo] }
+Y
+phase() { [ "$(kubectl get -n velero "$1" "$name" -o jsonpath='{.status.phase}')" = Completed ]; }
+until_ok 300 "the backup completes" phase backup
+moved=$(kubectl get datauploads -n velero -l "velero.io/backup-name=$name" -o jsonpath='{.items[*].status.phase}')
+[ "$moved" = Completed ] || die "volume data wasn't copied to the bucket: ${moved:-no DataUpload}"
+echo "ok: its volume data is in the bucket" >&2
+kubectl delete ns demo --timeout=3m >/dev/null
+kubectl create -f - >/dev/null <<Y
+apiVersion: velero.io/v1
+kind: Restore
+metadata: { name: $name, namespace: velero }
+spec: { backupName: $name }
+Y
+until_ok 300 "the restore completes" phase restore
+kubectl rollout status -n demo deploy/shop --timeout=5m >/dev/null
+got=$(in_app cat /data/order)
+[ "$got" = "$want" ] || die "restored data differs: wanted $want, got $got"
+echo "ok: the app is back with its data" >&2
+step "passed"

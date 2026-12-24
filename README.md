@@ -113,6 +113,7 @@ Everything runs through prek:
 ```bash
 prek run --all-files                       # fast: format, lint, specs, Rego, chart, and bats tests
 prek run --all-files --hook-stage manual   # render every fixture, kwok API dry-run (Docker), risk check
+mise exec -- scripts/verify-e2e            # telemetry, backup, and VPA on a kind cluster (Docker)
 ```
 
 Commits run the fast hooks; CI (`.github/workflows/ci.yaml`, job Lint/Test) runs both.

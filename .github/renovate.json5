@@ -81,6 +81,15 @@
       depNameTemplate: "CustomResourceDefinition/catalog",
       packageNameTemplate: "CustomResourceDefinition/catalog",
     },
+    {
+      customType: "regex",
+      description: "Test storage driver for scripts/verify-e2e",
+      managerFilePatterns: ["/^tests/tool-versions\\.env$/"],
+      matchStrings: ["CSI_HOSTPATH_REF=(?<currentValue>\\S+)"],
+      datasourceTemplate: "github-tags",
+      depNameTemplate: "kubernetes-csi/csi-driver-host-path",
+      packageNameTemplate: "kubernetes-csi/csi-driver-host-path",
+    },
   ],
   labels: ["dependencies"],
   minimumReleaseAge: "7 days",
@@ -93,7 +102,9 @@
       platformAutomerge: false,
     },
     {
+      // Not the e2e tier's pins: CI doesn't run it, so green checks say nothing about them.
       matchFileNames: ["tests/tool-versions.env"],
+      matchDepNames: ["CustomResourceDefinition/catalog"],
       automerge: true,
       platformAutomerge: false,
     },
@@ -137,6 +148,10 @@
   ],
   "pre-commit": {
     enabled: true,
+  },
+  // Images in the e2e fixture.
+  kubernetes: {
+    managerFilePatterns: ["/^tests/e2e/(app|s3)\\.yaml$/"],
   },
   prConcurrentLimit: 5,
   recreateClosed: true,

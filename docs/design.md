@@ -125,7 +125,8 @@ Naming anything else in either list is rejected. A name the provider doesn't off
 
 Changes are verified by render tests (helm template, kubeconform, conftest Rego), API
 tests (server-side dry-run against kwok), and a risk check that compares the rendered base
-and head trees; see `docs/spec/verification`.
+and head trees. `scripts/verify-e2e` runs telemetry, backup, and VPA on a kind cluster, on
+demand. See `docs/spec/verification`.
 
 ## Decisions
 
@@ -135,8 +136,9 @@ Decisions are recorded as ADRs in [`docs/adr/`](adr/), managed with
 ## Known gaps
 
 - No object storage on bare metal, so backups there need an S3-compatible store outside the cluster.
-- No restore has been tried.
-- No e2e tests yet; version upgrades are checked only by render, API, and risk tests.
+- The e2e test covers telemetry, backup and restore, and VPA only, on demand (ADR 79). Other version
+  upgrades are checked only by render, API, and risk tests.
+- No restore has been tried on Longhorn, Rook Ceph, EBS, or DigitalOcean volumes.
 - The risk check's Rego is unit-tested, but it hasn't yet run against a real risky base commit.
 - KubeVirt and CDI come from a small community publisher; watch for lag behind upstream.
 - Operator-created workloads (KubeVirt's virt-handler, database pods) aren't in any render, so only the dryrun Constraints see them.

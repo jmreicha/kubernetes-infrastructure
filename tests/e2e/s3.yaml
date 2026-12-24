@@ -1,0 +1,30 @@
+# A throwaway S3 server for Velero. verify-e2e creates the s3-root Secret.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: s3, namespace: s3 }
+spec:
+  selector: { matchLabels: { app: s3 } }
+  template:
+    metadata: { labels: { app: s3 } }
+    spec:
+      initContainers:
+        - name: bucket
+          image: busybox:1.37.0
+          command: [mkdir, -p, /data/backups]
+          volumeMounts: [{ name: data, mountPath: /data }]
+      containers:
+        - name: s3
+          image: ghcr.io/versity/versitygw:v1.12.0
+          args: [--port, ":7070", posix, /data]
+          envFrom: [{ secretRef: { name: s3-root } }]
+          ports: [{ containerPort: 7070 }]
+          readinessProbe: { tcpSocket: { port: 7070 } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+      volumes: [{ name: data, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: s3, namespace: s3 }
+spec:
+  selector: { app: s3 }
+  ports: [{ port: 7070 }]

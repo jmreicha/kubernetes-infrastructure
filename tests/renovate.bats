@@ -47,6 +47,15 @@ matches() { # file -> one "depName packageName currentValue" line per match, all
   [[ "$output" =~ CustomResourceDefinition/catalog\ v[0-9]+\.[0-9]+\.[0-9]+\ github-tags ]]
 }
 
+@test "the e2e storage driver is matched, and doesn't merge itself since CI never runs it" {
+  run matches tests/tool-versions.env
+  [[ "$output" =~ kubernetes-csi/csi-driver-host-path\ v[0-9]+\.[0-9]+\.[0-9]+\ github-tags ]]
+  node -e '
+    const cfg = eval("(" + require("fs").readFileSync(".github/renovate.json5", "utf8") + ")");
+    const rule = cfg.packageRules.find(r => (r.matchFileNames || []).includes("tests/tool-versions.env"));
+    if ((rule.matchDepNames || []).join() !== "CustomResourceDefinition/catalog") process.exit(1);'
+}
+
 @test "CI's prek version matches mise.toml and Renovate bumps both together" {
   want=$(yq -p toml -oy '.tools.prek' mise.toml)
   [ -n "$want" ]
