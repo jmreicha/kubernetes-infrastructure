@@ -97,7 +97,7 @@
     // Tooling merges itself once every check is green (ADR 73). Catalog updates never do: Argo CD
     // deploys them. platformAutomerge is off because GitHub waits only for the required checks.
     {
-      matchManagers: ["mise"],
+      matchManagers: ["mise", "github-actions"],
       automerge: true,
       platformAutomerge: false,
     },
@@ -109,7 +109,7 @@
       platformAutomerge: false,
     },
     {
-      matchManagers: ["pre-commit", "github-actions"],
+      matchManagers: ["pre-commit"],
       matchUpdateTypes: ["minor", "patch", "pin", "digest"],
       groupName: "auto-update",
       automerge: true,

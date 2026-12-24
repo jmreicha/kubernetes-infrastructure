@@ -5,6 +5,9 @@ status: accepted
 date: 2026-12-24
 tags:
   - system
+links:
+  - target: 80
+    kind: amendedby
 ---
 
 # Renovate merges tooling updates once CI passes

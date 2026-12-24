@@ -89,6 +89,13 @@ matches() { # file -> one "depName packageName currentValue" line per match, all
     if (cfg.packageRules.find(r => r.groupName === "prek").automerge !== true) process.exit(1);'
 }
 
+@test "GitHub Actions merge themselves for every update type, majors included, like mise.toml" {
+  node -e '
+    const cfg = eval("(" + require("fs").readFileSync(".github/renovate.json5", "utf8") + ")");
+    const rule = cfg.packageRules.find(r => r.automerge && (r.matchManagers || []).includes("github-actions"));
+    if (!rule || rule.matchUpdateTypes || cfg.minimumReleaseAge !== "7 days") process.exit(1);'
+}
+
 @test "catalog bumps never merge themselves, since Argo CD deploys them" {
   node -e '
     const cfg = eval("(" + require("fs").readFileSync(".github/renovate.json5", "utf8") + ")");
