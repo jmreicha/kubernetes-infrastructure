@@ -39,6 +39,7 @@ done
 wait
 
 fail=0
+"$root/scripts/check-argo-tools" || fail=1
 for values in "$root"/examples/*.yaml; do
   f=$(basename "$values" .yaml)
   echo "== $f" >&2

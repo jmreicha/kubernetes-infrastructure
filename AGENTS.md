@@ -4,7 +4,8 @@
 
 The specs are the contract the code is built against: [`root.yass.yaml`](root.yass.yaml) at the
 root (the yass project marker, so it stays there) and the per-area files in `docs/spec/`. yass is
-pinned in `mise.toml` and read-only; it reads and checks specs but never writes them.
+pinned in `mise.toml`, where Renovate bumps it; it reads and checks specs but never writes them.
+Don't run `yass update`: it overwrites mise's copy, so the installed version no longer matches the pin.
 
 - Change the spec first, then a failing test, then the code. A behaviour change with no spec
   change is incomplete.
@@ -17,12 +18,11 @@ pinned in `mise.toml` and read-only; it reads and checks specs but never writes 
   mise exec -- yass refs root@Catalog          # what points at a document, and what it points at
   ```
 
-- Before writing or restructuring a spec, read the carried guides: `yass docs guidance` and
-  `yass docs reference` (`yass docs brainstorming` for a new area with no spec yet). Implementing
-  against an existing spec needs neither.
+- Before writing or restructuring a spec, read the carried guides: `yass docs` lists them, and says
+  which ones to read for writing, for a new area with no spec yet, and for implementing.
 - References are `path@Name::SLOT`, with paths from the project root (`docs/spec/values@ClusterValues`).
   Relative paths count from the referring file (`../../root@...` from `docs/spec/`).
-- The Catalog table in `root.yass.yaml` must match `cluster/values.yaml` entry for entry
+- The Catalog in `root.yass.yaml` must match `cluster/values.yaml` entry for entry
   (`tests/catalog.bats`); update both together.
 - The pre-commit hook runs `yass validate && yass lint` on any `*.yass.yaml` change; both must be
   clean.

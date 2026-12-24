@@ -1,6 +1,9 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["config:base", "helpers:pinGitHubActionDigests", ":disableDependencyDashboard"],
+  // archive/ isn't deployed, and its PRs would use up prConcurrentLimit. Setting this also replaces
+  // the preset's list, which skips tests/ and the CRD catalog pin in it.
+  ignorePaths: ["archive/**", "**/node_modules/**"],
   // Catalog pins in cluster/values.yaml (root.yass.yaml GitOpsConventions).
   customManagers: [
     {
@@ -73,19 +76,44 @@
   labels: ["dependencies"],
   minimumReleaseAge: "7 days",
   packageRules: [
+    // Tooling merges itself once every check is green (ADR 73). Catalog updates never do: Argo CD
+    // deploys them. platformAutomerge is off because GitHub waits only for the required checks.
+    {
+      matchManagers: ["mise"],
+      automerge: true,
+      platformAutomerge: false,
+    },
+    {
+      matchFileNames: ["tests/tool-versions.env"],
+      automerge: true,
+      platformAutomerge: false,
+    },
+    {
+      matchManagers: ["pre-commit", "github-actions"],
+      matchUpdateTypes: ["minor", "patch", "pin", "digest"],
+      groupName: "auto-update",
+      automerge: true,
+      platformAutomerge: false,
+    },
+    {
+      // These follow the pinned Argo CD (ADR 26); scripts/check-argo-tools fails when they drift.
+      matchManagers: ["mise"],
+      matchDepNames: ["helm", "kustomize"],
+      enabled: false,
+    },
+    {
+      // kubectl stays on the clusters' Kubernetes minor version.
+      matchManagers: ["mise"],
+      matchDepNames: ["kubectl"],
+      matchUpdateTypes: ["major", "minor"],
+      enabled: false,
+    },
     {
       // mise.toml and ci.yaml pin prek separately; bump them in one PR.
       groupName: "prek",
-      matchPackageNames: ["prek", "j178/prek"],
-    },
-    {
       automerge: true,
-      automergeSchedule: ["before 3:00am"],
-      automergeType: "branch",
-      groupName: "auto-update",
-      ignoreTests: true,
-      managers: ["pre-commit"],
-      matchUpdateTypes: ["minor", "patch", "pin", "digest"],
+      platformAutomerge: false,
+      matchPackageNames: ["prek", "j178/prek"],
     },
   ],
   "pre-commit": {

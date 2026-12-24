@@ -102,7 +102,7 @@ Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back 
   `scripts/talos-registry-patch clusters/<name>.yaml` to the Talos machine config.
 - **Upgrade a project:** Renovate opens the PR; to do it by hand, bump `version` in
   `cluster/values.yaml`.
-- **Add a project:** add a catalog entry to `cluster/values.yaml` and to the `Catalog` table in
+- **Add a project:** add a catalog entry to `cluster/values.yaml` and to the `Catalog` in
   `root.yass.yaml`, add any per-project rules to the spec under `docs/spec/`, and update the expected
   Applications in `tests/chart/layers_test.yaml`.
 

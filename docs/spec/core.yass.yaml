@@ -28,9 +28,23 @@ SIDE-EFFECT:
     MUST: install Tetragon in kube-system with its default configuration and no TracingPolicies
   - MUST: install the OpenTelemetry operator with no OpenTelemetryCollector resources
   - WHEN: kube-prometheus-stack is enabled
-    MUST: "install it in `monitoring` with Prometheus, Alertmanager, node-exporter, its default rules and dashboard ConfigMaps, and its operator webhook certificate from cert-manager; selecting every ServiceMonitor, PodMonitor, Probe, and PrometheusRule in the cluster; without its own CRDs, Grafana, or kube-state-metrics; and without scraping kube-proxy, etcd, the controller manager, or the scheduler"
+    MUST: "install it in `monitoring` with Prometheus, Alertmanager, node-exporter, its default rules and dashboard ConfigMaps, and its operator webhook certificate from cert-manager"
+  - WHEN: kube-prometheus-stack is enabled
+    MUST: "have it select every ServiceMonitor, PodMonitor, Probe, and PrometheusRule in the cluster"
+  - WHEN: kube-prometheus-stack is enabled
+    MUST-NOT: "install its own CRDs, Grafana, or kube-state-metrics"
+  - WHEN: kube-prometheus-stack is enabled
+    MUST-NOT: "scrape kube-proxy, etcd, the controller manager, or the scheduler with it"
   - WHEN: victoria-metrics-k8s-stack is enabled
-    MUST: "install it in `monitoring` with the VictoriaMetrics operator (converting prometheus-operator objects, webhook certificate from cert-manager), VMSingle, VMAgent, VMAlert, Alertmanager, node-exporter, and its default rules; without Grafana, kube-state-metrics, or its dashboard sync job; and without scraping kube-proxy, etcd, the controller manager, or the scheduler"
+    MUST: "install it in `monitoring` with the VictoriaMetrics operator, VMSingle, VMAgent, VMAlert, Alertmanager, node-exporter, and its default rules"
+  - WHEN: victoria-metrics-k8s-stack is enabled
+    MUST: "have the VictoriaMetrics operator convert prometheus-operator objects"
+  - WHEN: victoria-metrics-k8s-stack is enabled
+    MUST: "take the VictoriaMetrics operator webhook certificate from cert-manager"
+  - WHEN: victoria-metrics-k8s-stack is enabled
+    MUST-NOT: "install its Grafana, kube-state-metrics, or dashboard sync job"
+  - WHEN: victoria-metrics-k8s-stack is enabled
+    MUST-NOT: "scrape kube-proxy, etcd, the controller manager, or the scheduler with it"
   - WHEN: grafana is enabled
     MUST: "install Grafana in `monitoring` with no route, its admin credentials read from the Secret seeded by SecretSeed, a dashboard sidecar watching every namespace, and a default datasource for whichever metrics stack is enabled"
     SEE: ./bootstrap@SecretSeed
@@ -84,7 +98,13 @@ SIDE-EFFECT:
   - WHEN: longhorn is not disabled
     MUST: install Longhorn with its StorageClass marked default, and render no local-path-provisioner Application
   - WHEN: rook is enabled
-    MUST: "install the Rook operator and a Ceph cluster over every node and unused device, with only the `ceph-block` RBD pool, whose StorageClass is marked default, and no CephFS or object store; render no local-path-provisioner Application"
+    MUST: "install the Rook operator and a Ceph cluster over every node and unused device"
+  - WHEN: rook is enabled
+    MUST: "provide only the `ceph-block` RBD pool, with its StorageClass marked default"
+  - WHEN: rook is enabled
+    MUST-NOT: "install CephFS or an object store"
+  - WHEN: rook is enabled
+    MUST: "render no local-path-provisioner Application"
   - WHEN: csi-driver-nfs is enabled
     MUST: "install the NFS CSI driver with a StorageClass `nfs-csi` on `nfs.server`:`nfs.share`, not marked default"
   - WHEN: democratic-csi is enabled

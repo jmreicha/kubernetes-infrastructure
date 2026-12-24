@@ -54,6 +54,7 @@ INVARIANT:
     SEE: docs/spec/verification@Verification
   - USES: GitOpsConventions
   - USES: Catalog
+  - USES: CatalogRules
 ---
 design: GitOpsConventions
 type: constraint
@@ -117,6 +118,10 @@ content: |
     layer roots): they track `gitRevision` in cluster/values.yaml, `main` by default.
     Renovate updates the pins through a customManagers regex entry over
     cluster/values.yaml; the spec never states a version.
+    Renovate merges updates to development and CI tools (mise.toml, pre-commit hooks,
+    GitHub Actions, tests/tool-versions.env) once every CI check passes. It never merges an
+    update to cluster/values.yaml, because Argo CD deploys it to the clusters.
+    Helm and Kustomize in mise.toml change only together with the pinned Argo CD release.
 
   Gateway API CRDs
     The envoy-gateway Application is the only owner of the Gateway API CRDs. Cilium's
@@ -127,63 +132,66 @@ content: |
     network policy, and admission constraints follow docs/spec/security.
 ---
 design: Catalog
-type: table
+type: catalog
+# prettier-ignore
+content:
+  arc:                          { chart: gha-runner-scale-set-controller,     repoURL: oci://ghcr.io/actions/actions-runner-controller-charts,                        namespace: arc-systems,          layer: platform,  providers: "eks,baremetal,doks", wave: 3, category: system }
+  arc-runners:                  { chart: gha-runner-scale-set,                repoURL: oci://ghcr.io/actions/actions-runner-controller-charts,                        namespace: arc-runners,          layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: system }
+  argo-cd:                      { chart: argo-cd,                             repoURL: https://argoproj.github.io/argo-helm,                                          namespace: argocd,               layer: bootstrap, providers: "eks,baremetal,doks", wave: 0, category: system }
+  argocd-agent:                 { chart: argocd-agent-agent,                  repoURL: oci://ghcr.io/argoproj-labs/argocd-agent,                                      namespace: argocd,               layer: core,      providers: "eks,baremetal,doks", wave: 2, category: system }
+  argocd-agent-principal:       { chart: argocd-agent-principal,              repoURL: oci://ghcr.io/argoproj-labs/argocd-agent,                                      namespace: argocd,               layer: core,      providers: "eks,baremetal,doks", wave: 2, category: system }
+  argocd-image-updater:         { chart: argocd-image-updater,                repoURL: https://argoproj.github.io/argo-helm,                                          namespace: argocd,               layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: system }
+  atlas-operator:               { chart: atlas-operator,                      repoURL: oci://ghcr.io/ariga/charts,                                                    namespace: atlas-operator,       layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: data }
+  authentik:                    { chart: authentik,                           repoURL: https://charts.goauthentik.io,                                                 namespace: authentik,            layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: security }
+  aws-ebs-csi-driver:           { chart: aws-ebs-csi-driver,                  repoURL: https://kubernetes-sigs.github.io/aws-ebs-csi-driver,                          namespace: kube-system,          layer: core,      providers: "eks",                wave: 1, category: storage }
+  aws-load-balancer-controller: { chart: aws-load-balancer-controller,        repoURL: https://aws.github.io/eks-charts,                                              namespace: kube-system,          layer: core,      providers: "eks",                wave: 2, category: networking }
+  cdi:                          { chart: cdi,                                 repoURL: oci://ghcr.io/naval-group/kubevirt-stack-charts,                               namespace: cdi,                  layer: platform,  providers: "baremetal",          wave: 4, category: compute }
+  cert-manager:                 { chart: cert-manager,                        repoURL: https://charts.jetstack.io,                                                    namespace: cert-manager,         layer: core,      providers: "eks,baremetal,doks", wave: 1, category: security }
+  chaos-mesh:                   { chart: chaos-mesh,                          repoURL: https://charts.chaos-mesh.org,                                                 namespace: chaos-mesh,           layer: platform,  providers: "eks,baremetal,doks", wave: 3, category: observability }
+  cilium:                       { chart: cilium,                              repoURL: https://helm.cilium.io,                                                        namespace: kube-system,          layer: bootstrap, providers: "eks,baremetal",      wave: 0, category: networking }
+  crossplane:                   { chart: crossplane,                          repoURL: https://charts.crossplane.io/stable,                                           namespace: crossplane-system,    layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: system }
+  csi-driver-nfs:               { chart: csi-driver-nfs,                      repoURL: https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts, namespace: kube-system,          layer: core,      providers: "baremetal",          wave: 1, category: storage }
+  democratic-csi:               { chart: democratic-csi,                      repoURL: https://democratic-csi.github.io/charts,                                       namespace: democratic-csi,       layer: core,      providers: "baremetal",          wave: 1, category: storage }
+  envoy-gateway:                { chart: gateway-helm,                        repoURL: oci://registry-1.docker.io/envoyproxy,                                         namespace: envoy-gateway-system, layer: core,      providers: "eks,baremetal",      wave: 1, category: networking }
+  external-dns:                 { chart: external-dns,                        repoURL: https://kubernetes-sigs.github.io/external-dns,                                namespace: external-dns,         layer: core,      providers: "eks,baremetal,doks", wave: 2, category: networking }
+  external-secrets:             { chart: external-secrets,                    repoURL: https://charts.external-secrets.io,                                            namespace: external-secrets,     layer: core,      providers: "eks,baremetal,doks", wave: 1, category: security }
+  falco:                        { chart: falco,                               repoURL: https://falcosecurity.github.io/charts,                                        namespace: falco,                layer: core,      providers: "eks,baremetal,doks", wave: 2, category: security }
+  gatekeeper:                   { chart: gatekeeper,                          repoURL: https://open-policy-agent.github.io/gatekeeper/charts,                         namespace: gatekeeper-system,    layer: core,      providers: "eks,baremetal,doks", wave: 1, category: security }
+  gatekeeper-templates-general: { chart: library/general,                     repoURL: https://github.com/open-policy-agent/gatekeeper-library.git,                   namespace: gatekeeper-system,    layer: core,      providers: "eks,baremetal,doks", wave: 2, category: security }
+  gatekeeper-templates-psp:     { chart: library/pod-security-policy,         repoURL: https://github.com/open-policy-agent/gatekeeper-library.git,                   namespace: gatekeeper-system,    layer: core,      providers: "eks,baremetal,doks", wave: 2, category: security }
+  grafana:                      { chart: grafana,                             repoURL: https://grafana-community.github.io/helm-charts,                               namespace: monitoring,           layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability }
+  k6-operator:                  { chart: k6-operator,                         repoURL: https://grafana.github.io/helm-charts,                                         namespace: k6-operator-system,   layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: observability }
+  kargo:                        { chart: kargo,                               repoURL: oci://ghcr.io/akuity/kargo-charts,                                             namespace: kargo,                layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: system }
+  karpenter:                    { chart: karpenter,                           repoURL: oci://public.ecr.aws/karpenter,                                                namespace: kube-system,          layer: core,      providers: "eks",                wave: 1, category: compute }
+  keda:                         { chart: keda,                                repoURL: https://kedacore.github.io/charts,                                             namespace: keda,                 layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: compute }
+  keycloak:                     { chart: keycloakx,                           repoURL: https://codecentric.github.io/helm-charts,                                     namespace: keycloak,             layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: security }
+  kor:                          { chart: kor,                                 repoURL: https://yonahd.github.io/kor,                                                  namespace: kor,                  layer: core,      providers: "eks,baremetal,doks", wave: 2, category: system }
+  kube-prometheus-stack:        { chart: kube-prometheus-stack,               repoURL: https://prometheus-community.github.io/helm-charts,                            namespace: monitoring,           layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability }
+  kube-state-metrics:           { chart: kube-state-metrics,                  repoURL: https://prometheus-community.github.io/helm-charts,                            namespace: kube-system,          layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability }
+  kubechecks:                   { chart: kubechecks,                          repoURL: https://zapier.github.io/kubechecks,                                           namespace: kubechecks,           layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: system }
+  kubevirt:                     { chart: kubevirt,                            repoURL: oci://ghcr.io/naval-group/kubevirt-stack-charts,                               namespace: kubevirt,             layer: platform,  providers: "baremetal",          wave: 3, category: compute }
+  local-path-provisioner:       { chart: deploy/chart/local-path-provisioner, repoURL: https://github.com/rancher/local-path-provisioner.git,                         namespace: local-path-storage,   layer: core,      providers: "baremetal",          wave: 1, category: storage }
+  longhorn:                     { chart: longhorn,                            repoURL: https://charts.longhorn.io,                                                    namespace: longhorn-system,      layer: core,      providers: "baremetal",          wave: 1, category: storage }
+  metrics-server:               { chart: metrics-server,                      repoURL: https://kubernetes-sigs.github.io/metrics-server,                              namespace: kube-system,          layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability }
+  oauth2-proxy:                 { chart: oauth2-proxy,                        repoURL: https://oauth2-proxy.github.io/manifests,                                      namespace: oauth2-proxy,         layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: security }
+  onepassword-connect:          { chart: connect,                             repoURL: https://1password.github.io/connect-helm-charts,                               namespace: onepassword,          layer: core,      providers: "eks,baremetal,doks", wave: 1, category: security }
+  openbao:                      { chart: openbao,                             repoURL: https://openbao.github.io/openbao-helm,                                        namespace: openbao,              layer: platform,  providers: "eks,baremetal,doks", wave: 3, category: security }
+  openeverest:                  { chart: openeverest,                         repoURL: https://openeverest.github.io/helm-charts,                                     namespace: everest-system,       layer: platform,  providers: "eks,baremetal,doks", wave: 3, category: data }
+  opentelemetry-operator:       { chart: opentelemetry-operator,              repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts,                    namespace: opentelemetry,        layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability }
+  prometheus-operator-crds:     { chart: prometheus-operator-crds,            repoURL: https://prometheus-community.github.io/helm-charts,                            namespace: monitoring,           layer: bootstrap, providers: "eks,baremetal,doks", wave: 0, category: observability }
+  reloader:                     { chart: reloader,                            repoURL: https://stakater.github.io/stakater-charts,                                    namespace: reloader,             layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: system }
+  rook:                         { chart: rook-ceph,                           repoURL: https://charts.rook.io/release,                                                namespace: rook-ceph,            layer: core,      providers: "baremetal",          wave: 1, category: storage }
+  rook-ceph-cluster:            { chart: rook-ceph-cluster,                   repoURL: https://charts.rook.io/release,                                                namespace: rook-ceph,            layer: core,      providers: "baremetal",          wave: 2, category: storage }
+  strimzi:                      { chart: strimzi-kafka-operator,              repoURL: https://strimzi.io/charts,                                                     namespace: strimzi,              layer: platform,  providers: "eks,baremetal,doks", wave: 3, category: data }
+  tailscale-operator:           { chart: tailscale-operator,                  repoURL: https://pkgs.tailscale.com/helmcharts,                                         namespace: tailscale,            layer: platform,  providers: "eks,baremetal,doks", wave: 3, category: networking }
+  tetragon:                     { chart: tetragon,                            repoURL: https://helm.cilium.io,                                                        namespace: kube-system,          layer: core,      providers: "eks,baremetal,doks", wave: 2, category: security }
+  victoria-metrics-k8s-stack:   { chart: victoria-metrics-k8s-stack,          repoURL: https://victoriametrics.github.io/helm-charts,                                 namespace: monitoring,           layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability }
+  zot:                          { chart: zot,                                 repoURL: https://zotregistry.dev/helm-charts,                                           namespace: zot,                  layer: core,      providers: "baremetal",          wave: 2, category: system }
+---
+design: CatalogRules
+type: constraint
 content: |
-  project                       chart                                repoURL                                                                        namespace             layer      providers           wave  category
-  arc                           gha-runner-scale-set-controller      oci://ghcr.io/actions/actions-runner-controller-charts                         arc-systems           platform   eks,baremetal,doks  3     system
-  arc-runners                   gha-runner-scale-set                 oci://ghcr.io/actions/actions-runner-controller-charts                         arc-runners           platform   eks,baremetal,doks  4     system
-  argo-cd                       argo-cd                              https://argoproj.github.io/argo-helm                                           argocd                bootstrap  eks,baremetal,doks  0     system
-  argocd-agent                  argocd-agent-agent                   oci://ghcr.io/argoproj-labs/argocd-agent                                       argocd                core       eks,baremetal,doks  2     system
-  argocd-agent-principal        argocd-agent-principal               oci://ghcr.io/argoproj-labs/argocd-agent                                       argocd                core       eks,baremetal,doks  2     system
-  argocd-image-updater          argocd-image-updater                 https://argoproj.github.io/argo-helm                                           argocd                platform   eks,baremetal,doks  4     system
-  atlas-operator                atlas-operator                       oci://ghcr.io/ariga/charts                                                     atlas-operator        platform   eks,baremetal,doks  4     data
-  authentik                     authentik                            https://charts.goauthentik.io                                                  authentik             platform   eks,baremetal,doks  4     security
-  aws-ebs-csi-driver            aws-ebs-csi-driver                   https://kubernetes-sigs.github.io/aws-ebs-csi-driver                           kube-system           core       eks                 1     storage
-  aws-load-balancer-controller  aws-load-balancer-controller         https://aws.github.io/eks-charts                                               kube-system           core       eks                 2     networking
-  cdi                           cdi                                  oci://ghcr.io/naval-group/kubevirt-stack-charts                                cdi                   platform   baremetal           4     compute
-  cert-manager                  cert-manager                         https://charts.jetstack.io                                                     cert-manager          core       eks,baremetal,doks  1     security
-  chaos-mesh                    chaos-mesh                           https://charts.chaos-mesh.org                                                  chaos-mesh            platform   eks,baremetal,doks  3     observability
-  cilium                        cilium                               https://helm.cilium.io                                                         kube-system           bootstrap  eks,baremetal       0     networking
-  crossplane                    crossplane                           https://charts.crossplane.io/stable                                            crossplane-system     platform   eks,baremetal,doks  4     system
-  csi-driver-nfs                csi-driver-nfs                       https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts  kube-system           core       baremetal           1     storage
-  democratic-csi                democratic-csi                       https://democratic-csi.github.io/charts                                        democratic-csi        core       baremetal           1     storage
-  envoy-gateway                 gateway-helm                         oci://registry-1.docker.io/envoyproxy                                          envoy-gateway-system  core       eks,baremetal       1     networking
-  external-dns                  external-dns                         https://kubernetes-sigs.github.io/external-dns                                 external-dns          core       eks,baremetal,doks  2     networking
-  external-secrets              external-secrets                     https://charts.external-secrets.io                                             external-secrets      core       eks,baremetal,doks  1     security
-  falco                         falco                                https://falcosecurity.github.io/charts                                         falco                 core       eks,baremetal,doks  2     security
-  gatekeeper                    gatekeeper                           https://open-policy-agent.github.io/gatekeeper/charts                          gatekeeper-system     core       eks,baremetal,doks  1     security
-  gatekeeper-templates-general  library/general                      https://github.com/open-policy-agent/gatekeeper-library.git                    gatekeeper-system     core       eks,baremetal,doks  2     security
-  gatekeeper-templates-psp      library/pod-security-policy          https://github.com/open-policy-agent/gatekeeper-library.git                    gatekeeper-system     core       eks,baremetal,doks  2     security
-  grafana                       grafana                              https://grafana-community.github.io/helm-charts                                monitoring            core       eks,baremetal,doks  2     observability
-  k6-operator                   k6-operator                          https://grafana.github.io/helm-charts                                          k6-operator-system    platform   eks,baremetal,doks  4     observability
-  kargo                         kargo                                oci://ghcr.io/akuity/kargo-charts                                              kargo                 platform   eks,baremetal,doks  4     system
-  karpenter                     karpenter                            oci://public.ecr.aws/karpenter                                                 kube-system           core       eks                 1     compute
-  keda                          keda                                 https://kedacore.github.io/charts                                              keda                  platform   eks,baremetal,doks  4     compute
-  keycloak                      keycloakx                            https://codecentric.github.io/helm-charts                                      keycloak              platform   eks,baremetal,doks  4     security
-  kor                           kor                                  https://yonahd.github.io/kor                                                   kor                   core       eks,baremetal,doks  2     system
-  kube-prometheus-stack         kube-prometheus-stack                https://prometheus-community.github.io/helm-charts                             monitoring            core       eks,baremetal,doks  2     observability
-  kube-state-metrics            kube-state-metrics                   https://prometheus-community.github.io/helm-charts                             kube-system           core       eks,baremetal,doks  2     observability
-  kubechecks                    kubechecks                           https://zapier.github.io/kubechecks                                            kubechecks            platform   eks,baremetal,doks  4     system
-  kubevirt                      kubevirt                             oci://ghcr.io/naval-group/kubevirt-stack-charts                                kubevirt              platform   baremetal           3     compute
-  local-path-provisioner        deploy/chart/local-path-provisioner  https://github.com/rancher/local-path-provisioner.git                          local-path-storage    core       baremetal           1     storage
-  longhorn                      longhorn                             https://charts.longhorn.io                                                     longhorn-system       core       baremetal           1     storage
-  metrics-server                metrics-server                       https://kubernetes-sigs.github.io/metrics-server                               kube-system           core       eks,baremetal,doks  2     observability
-  oauth2-proxy                  oauth2-proxy                         https://oauth2-proxy.github.io/manifests                                       oauth2-proxy          platform   eks,baremetal,doks  4     security
-  onepassword-connect           connect                              https://1password.github.io/connect-helm-charts                                onepassword           core       eks,baremetal,doks  1     security
-  openbao                       openbao                              https://openbao.github.io/openbao-helm                                         openbao               platform   eks,baremetal,doks  3     security
-  openeverest                   openeverest                          https://openeverest.github.io/helm-charts                                      everest-system        platform   eks,baremetal,doks  3     data
-  opentelemetry-operator        opentelemetry-operator               https://open-telemetry.github.io/opentelemetry-helm-charts                     opentelemetry         core       eks,baremetal,doks  2     observability
-  prometheus-operator-crds      prometheus-operator-crds             https://prometheus-community.github.io/helm-charts                             monitoring            bootstrap  eks,baremetal,doks  0     observability
-  reloader                      reloader                             https://stakater.github.io/stakater-charts                                     reloader              platform   eks,baremetal,doks  4     system
-  rook                          rook-ceph                            https://charts.rook.io/release                                                 rook-ceph             core       baremetal           1     storage
-  rook-ceph-cluster             rook-ceph-cluster                    https://charts.rook.io/release                                                 rook-ceph             core       baremetal           2     storage
-  strimzi                       strimzi-kafka-operator               https://strimzi.io/charts                                                      strimzi               platform   eks,baremetal,doks  3     data
-  tailscale-operator            tailscale-operator                   https://pkgs.tailscale.com/helmcharts                                          tailscale             platform   eks,baremetal,doks  3     networking
-  tetragon                      tetragon                             https://helm.cilium.io                                                         kube-system           core       eks,baremetal,doks  2     security
-  victoria-metrics-k8s-stack    victoria-metrics-k8s-stack           https://victoriametrics.github.io/helm-charts                                  monitoring            core       eks,baremetal,doks  2     observability
-  zot                           zot                                  https://zotregistry.dev/helm-charts                                            zot                   core       baremetal           2     system
-
-  The catalog is closed: no project outside this table is installed by this project.
+  The catalog is closed: no project outside Catalog is installed by this project.
   Every entry has a category (storage, compute, security, networking, observability, data,
   system), set as the `category` label on its Application so Argo CD can filter by it.
   external-dns and kubechecks are installed only when the cluster values carry a domain.

@@ -35,7 +35,7 @@ RETURN:
   - MUST: render each namespace's CiliumNetworkPolicy from the lowest layer that deploys into it, so no two Applications own the same policy
   - MUST-NOT: "install a CiliumNetworkPolicy in `kube-system`, which runs cluster DNS and provider-managed components this project does not own"
   - MUST: "install, in `envoy-gateway-system`, a CiliumNetworkPolicy that allows ingress from the world and cluster entities, because its data plane receives external traffic"
-  - WHEN: argocd-agent-principal is enabled and provider is eks or baremetal
+  - WHEN: argocd-agent-principal is enabled and this project installs Cilium
     MUST: allow ingress from the world and cluster entities to the principal's pods in `argocd`, because agents on other clusters connect to it
   - WHEN: provider is eks or baremetal
     MUST: run Cilium in policy audit mode, so denied flows are reported by Hubble and not dropped
