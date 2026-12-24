@@ -1,6 +1,6 @@
 ---
-# All prek hooks on every PR and push to main: the fast ones, then the manual-stage
-# render, kwok API, and risk tiers (spec/verification).
+# All prek hooks on every PR and push to main: the fast ones, and each manual-stage hook
+# (render and kwok API, risk, and slow tests) in its own job (spec/verification).
 name: CI
 
 on:
@@ -16,15 +16,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint-test:
-    name: Lint/Test
+  fast:
+    name: Fast hooks
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the risk check renders origin/main
           persist-credentials: false
 
       - name: Install mise tools
@@ -36,8 +35,50 @@ jobs:
           prek-version: 0.5.5 # keep in step with mise.toml
           extra-args: --all-files
 
-      - name: Run prek (render, API, and risk tiers)
+  slow:
+    name: Slow hook (${{ matrix.hook }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # one run reports every failure
+      matrix:
+        hook: [render-api-tiers, risk-check, slow-tests]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the risk check renders origin/main
+          persist-credentials: false
+
+      - name: Install mise tools
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
+
+      # Charts and schemas are pinned, so a cached copy never goes stale.
+      - name: Cache charts and schemas
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/charts
+            .cache/git
+            .cache/kubeconform
+          key: charts-${{ matrix.hook }}-${{ hashFiles('cluster/values.yaml', 'tests/tool-versions.env') }}
+          restore-keys: charts-${{ matrix.hook }}-
+
+      - name: Run prek
         uses: j178/prek-action@1382ad72dea72f9d53832f2bcb65b3e87a947204 # v3.0.1
         with:
           prek-version: 0.5.5 # keep in step with mise.toml
-          extra-args: --all-files --hook-stage manual
+          extra-args: --all-files --hook-stage manual ${{ matrix.hook }}
+
+  # Branch protection on main requires this name.
+  lint-test:
+    name: Lint/Test
+    needs: [fast, slow]
+    if: always() # a skipped check would count as passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that every job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result == "success")' <<<"$NEEDS"

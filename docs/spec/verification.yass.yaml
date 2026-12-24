@@ -24,6 +24,7 @@ INPUT:
 RETURN:
   - MUST: pass only when every check of the render and API tiers passes for every fixture
   - MUST: on failure, report each failing check with the fixture, the Application, and the offending resource
+  - MUST: "report one required check, `Lint/Test`, that passes only when every CI job succeeded, not when one was skipped or cancelled"
   - MUST: offer an end-to-end run on demand, outside the pull request checks
     SEE: Verification.E2e
 SIDE-EFFECT:
