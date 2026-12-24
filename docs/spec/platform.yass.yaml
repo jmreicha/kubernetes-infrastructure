@@ -71,6 +71,12 @@ SIDE-EFFECT:
     MUST-NOT: "create a Schedule"
   - WHEN: velero is enabled and `secretRefs.veleroCredentials` is not present
     MUST: "sign in to S3 through EKS Pod Identity"
+  - WHEN: vertical-pod-autoscaler is enabled
+    MUST: "install the recommender, updater, and admission controller at a VPA version that supports the Kubernetes version of the clusters"
+  - WHEN: vertical-pod-autoscaler is enabled
+    MUST: "let pods start unchanged when its admission webhook is unavailable"
+  - WHEN: vertical-pod-autoscaler is enabled
+    MUST-NOT: "create a VerticalPodAutoscaler, so no workload changes until one is added"
   - WHEN: tailscale-operator is enabled
     MUST: "install the Tailscale operator in `tailscale` with its CRDs and the `tailscale` IngressClass, authenticated by the OAuth client in the Secret seeded by SecretSeed, as tailnet device `<clusterName>-tailscale-operator`, with the API server proxy off and no Connector"
     SEE: ./bootstrap@SecretSeed

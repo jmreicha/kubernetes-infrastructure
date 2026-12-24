@@ -123,6 +123,11 @@
       groupName: "velero",
     },
     {
+      // Later charts carry a VPA that doesn't support Kubernetes 1.34 (ADR 76). Raise with the clusters.
+      matchDepNames: ["vertical-pod-autoscaler"],
+      allowedVersions: "<0.10.0",
+    },
+    {
       // mise.toml and ci.yaml pin prek separately; bump them in one PR.
       groupName: "prek",
       automerge: true,

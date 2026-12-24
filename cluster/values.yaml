@@ -1174,6 +1174,22 @@ catalog:
           {{- end }}
       {{- end }}
 
+  # Changes nothing until a workload has a VerticalPodAutoscaler (ADR 76).
+  - name: vertical-pod-autoscaler
+    chart: vertical-pod-autoscaler
+    repoURL: https://kubernetes.github.io/autoscaler
+    version: 0.9.0
+    namespace: vpa
+    layer: platform
+    optIn: true
+    providers: [eks, baremetal, doks]
+    wave: 4
+    category: compute
+    values: |
+      admissionController:
+        mutatingWebhookConfiguration:
+          failurePolicy: Ignore
+
   # -- observability --
   - name: k6-operator
     chart: k6-operator

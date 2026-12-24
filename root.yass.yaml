@@ -187,6 +187,7 @@ content:
   tailscale-operator:           { chart: tailscale-operator,                  repoURL: https://pkgs.tailscale.com/helmcharts,                                         namespace: tailscale,            layer: platform,  providers: "eks,baremetal,doks", wave: 3, category: networking }
   tetragon:                     { chart: tetragon,                            repoURL: https://helm.cilium.io,                                                        namespace: kube-system,          layer: core,      providers: "eks,baremetal,doks", wave: 2, category: security }
   velero:                       { chart: velero,                              repoURL: https://vmware-tanzu.github.io/helm-charts,                                    namespace: velero,               layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: storage }
+  vertical-pod-autoscaler:      { chart: vertical-pod-autoscaler,             repoURL: https://kubernetes.github.io/autoscaler,                                       namespace: vpa,                  layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: compute }
   victoria-logs:                { chart: victoria-logs-single,                repoURL: https://victoriametrics.github.io/helm-charts,                                 namespace: monitoring,           layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability }
   victoria-logs-collector:      { chart: victoria-logs-collector,             repoURL: https://victoriametrics.github.io/helm-charts,                                 namespace: monitoring,           layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability }
   victoria-metrics-k8s-stack:   { chart: victoria-metrics-k8s-stack,          repoURL: https://victoriametrics.github.io/helm-charts,                                 namespace: monitoring,           layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability }
@@ -205,7 +206,7 @@ content: |
   it in `enable`; every other entry is always installed. Every platform-layer entry, longhorn,
   and local-path-provisioner are optional; zot, rook, csi-driver-nfs, democratic-csi,
   falco, tetragon, argocd-agent, argocd-agent-principal, authentik, keycloak, oauth2-proxy,
-  kube-prometheus-stack, victoria-metrics-k8s-stack, grafana, arc, openbao, tailscale-operator, chaos-mesh, velero, victoria-logs, and
+  kube-prometheus-stack, victoria-metrics-k8s-stack, grafana, arc, openbao, tailscale-operator, chaos-mesh, velero, vertical-pod-autoscaler, victoria-logs, and
   victoria-traces are opt-in. victoria-logs-collector is installed only when victoria-logs is enabled. rook-ceph-cluster is
   installed only when rook is enabled, and arc-runners only when arc is enabled. prometheus-operator-crds is installed only when
   kube-prometheus-stack or victoria-metrics-k8s-stack is enabled; the two are never enabled together.
