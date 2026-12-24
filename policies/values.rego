@@ -12,12 +12,14 @@ secret_keys := {
 	"oauth2ProxyClientId", "oauth2ProxyClientSecret", "oauth2ProxyCookieSecret", "democraticCsiConfig",
 	"grafanaAdminPassword", "arcGithubAppId", "arcGithubAppInstallationId", "arcGithubAppPrivateKey",
 	"openbaoSealKey", "tailscaleOauthClientId", "tailscaleOauthClientSecret",
+	"veleroRepoPassword", "veleroCredentials",
 }
 
 allowed_keys := {
 	"clusterName", "provider", "kubernetesVersion", "apiServerHost", "apiServerPort",
 	"domain", "region", "vpcId", "lbIpPool", "coreOnly", "disable", "enable", "defaultStorageClass", "secretRefs",
 	"pullThroughCacheIp", "argocdAgent", "authentik", "keycloak", "oauth2Proxy", "nfs", "democraticCsi", "arc", "monitor",
+	"velero",
 }
 
 types := {
@@ -27,7 +29,7 @@ types := {
 	"disable": "array", "enable": "array", "defaultStorageClass": "string", "secretRefs": "object",
 	"pullThroughCacheIp": "string", "argocdAgent": "object",
 	"authentik": "object", "keycloak": "object", "oauth2Proxy": "object", "nfs": "object", "democraticCsi": "object",
-	"arc": "object", "monitor": "object",
+	"arc": "object", "monitor": "object", "velero": "object",
 }
 
 disabled := {d | some d in object.get(input, "disable", [])}
@@ -66,6 +68,8 @@ required contains k if {
 	some name, k in identity
 	name in enabled_opt_ins
 }
+
+required contains "velero" if "velero" in enabled_opt_ins
 
 # Each baremetal CSI driver's settings key, keyed by catalog name.
 csi := {"csi-driver-nfs": "nfs", "democratic-csi": "democraticCsi"}
@@ -118,6 +122,19 @@ required_refs contains "argocdAgentJwtKey" if "argocd-agent-principal" in enable
 required_refs contains "grafanaAdminPassword" if "grafana" in enabled_opt_ins
 
 required_refs contains "openbaoSealKey" if "openbao" in enabled_opt_ins
+
+required_refs contains "veleroRepoPassword" if "velero" in enabled_opt_ins
+
+# Only AWS S3 from EKS can use Pod Identity instead of a credentials file.
+required_refs contains "veleroCredentials" if {
+	"velero" in enabled_opt_ins
+	not velero_pod_identity
+}
+
+velero_pod_identity if {
+	input.provider == "eks"
+	not object.get(input, "velero", {}).s3Url
+}
 
 required_refs contains ref if {
 	"tailscale-operator" in enabled_opt_ins
@@ -284,6 +301,24 @@ valid_proxy(p) if is_string(p.issuerUrl)
 deny contains "arc needs githubConfigUrl (string) and optionally maxRunners (number)" if {
 	"arc" in enabled_opt_ins
 	not valid_arc(object.get(input, "arc", {}))
+}
+
+deny contains "velero is only allowed when velero is enabled" if {
+	input.velero
+	not "velero" in enabled_opt_ins
+}
+
+deny contains "velero needs bucket and region (strings), and optionally s3Url (http or https URL) and schedule (cron string)" if {
+	"velero" in enabled_opt_ins
+	not valid_velero(object.get(input, "velero", {}))
+}
+
+valid_velero(v) if {
+	object.keys(v) - {"bucket", "region", "s3Url", "schedule"} == set()
+	regex.match(`^\S+$`, v.bucket)
+	regex.match(`^\S+$`, v.region)
+	regex.match(`^https?://\S+$`, object.get(v, "s3Url", "https://unset"))
+	regex.match(`\S`, object.get(v, "schedule", "unset"))
 }
 
 valid_arc(a) if {

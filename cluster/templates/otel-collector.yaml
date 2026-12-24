@@ -1,0 +1,145 @@
+{{- /* Cluster collector and shared Instrumentation, run by the OpenTelemetry operator (ADR 78). */ -}}
+{{- if and (eq .Values.layer "core") (eq (include "apps.otelCollector" .) "true") }}
+{{- $stack := include "apps.metricsStack" . }}
+{{- $logs := has "victoria-logs" .Values.enable }}
+{{- $traces := has "victoria-traces" .Values.enable }}
+{{- $common := list "memory_limiter" "k8s_attributes" }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: otel-collector
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+rules:
+  - apiGroups: [""]
+    resources: [pods, namespaces]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: otel-collector
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: otel-collector
+subjects:
+  # The operator creates this ServiceAccount, and the Service, as <collector name>-collector.
+  - kind: ServiceAccount
+    name: otel-collector
+    namespace: opentelemetry
+---
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata:
+  name: otel
+  namespace: opentelemetry
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  mode: deployment
+  replicas: 2
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+  observability:
+    metrics:
+      enableMetrics: {{ ternary true false (ne $stack "") }}
+  config:
+    receivers:
+      otlp:
+        protocols:
+          grpc: { endpoint: "0.0.0.0:4317" }
+          http: { endpoint: "0.0.0.0:4318" }
+    processors:
+      memory_limiter: { check_interval: 1s, limit_percentage: 80, spike_limit_percentage: 25 }
+      k8s_attributes:
+        extract:
+          metadata:
+            - k8s.namespace.name
+            - k8s.pod.name
+            - k8s.deployment.name
+            - k8s.statefulset.name
+            - k8s.daemonset.name
+            - k8s.node.name
+        pod_association:
+          - sources: [{ from: resource_attribute, name: k8s.pod.ip }]
+          - sources: [{ from: connection }]
+      batch: {}
+      {{- if $logs }}
+      # The fields victoria-logs-collector uses, so one query finds a pod's logs from both.
+      transform/logs:
+        log_statements:
+          - context: resource
+            statements:
+              - set(attributes["kubernetes.pod_name"], attributes["k8s.pod.name"])
+              - set(attributes["kubernetes.pod_namespace"], attributes["k8s.namespace.name"])
+      {{- end }}
+    exporters:
+      {{- with $stack }}
+      otlp_http/metrics:
+        metrics_endpoint: {{ ternary "http://kube-prometheus-stack-prometheus.monitoring:9090/api/v1/otlp/v1/metrics" "http://vmsingle-victoria-metrics-k8s-stack.monitoring:8428/opentelemetry/v1/metrics" (eq . "kube-prometheus-stack") }}
+      {{- end }}
+      {{- if $logs }}
+      otlp_http/logs:
+        logs_endpoint: http://victoria-logs.monitoring:9428/insert/opentelemetry/v1/logs
+        headers:
+          VL-Stream-Fields: kubernetes.pod_namespace,kubernetes.pod_name,service.name
+      {{- end }}
+      {{- if $traces }}
+      otlp_http/traces:
+        traces_endpoint: http://victoria-traces.monitoring:10428/insert/opentelemetry/v1/traces
+      {{- end }}
+    service:
+      # Only signals with a backend: a sender of any other gets an error, not silence.
+      pipelines:
+        {{- if $stack }}
+        metrics:
+          receivers: [otlp]
+          processors: {{ toJson (append $common "batch") }}
+          exporters: [otlp_http/metrics]
+        {{- end }}
+        {{- if $logs }}
+        logs:
+          receivers: [otlp]
+          processors: {{ toJson (concat $common (list "transform/logs" "batch")) }}
+          exporters: [otlp_http/logs]
+        {{- end }}
+        {{- if $traces }}
+        traces:
+          receivers: [otlp]
+          processors: {{ toJson (append $common "batch") }}
+          exporters: [otlp_http/traces]
+        {{- end }}
+---
+# Pods opt in with instrumentation.opentelemetry.io/inject-<language>: opentelemetry/default.
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: default
+  namespace: opentelemetry
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  exporter:
+    endpoint: http://otel-collector.opentelemetry:4318
+  propagators: [tracecontext, baggage]
+  env:
+    - name: OTEL_EXPORTER_OTLP_PROTOCOL
+      value: http/protobuf
+    - name: OTEL_TRACES_EXPORTER
+      value: {{ ternary "otlp" "none" $traces }}
+    - name: OTEL_METRICS_EXPORTER
+      value: {{ ternary "otlp" "none" (ne $stack "") }}
+    # Container output is collected already; a pod that sets this to otlp sends its logs here too.
+    - name: OTEL_LOGS_EXPORTER
+      value: none
+{{- end }}

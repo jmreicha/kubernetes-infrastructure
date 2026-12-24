@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Fail unless mise.toml's Helm and Kustomize are the ones the pinned Argo CD bundles, since
+# renders with other versions prove nothing (ADR 26). Usage: scripts/check-argo-tools
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+
+# ARGO_TOOL_VERSIONS_FILE lets the tests run offline.
+if [ -n "${ARGO_TOOL_VERSIONS_FILE:-}" ]; then
+  release="Argo CD"
+  bundled=$(cat "$ARGO_TOOL_VERSIONS_FILE")
+else
+  cache="$root/.cache/helm"
+  mkdir -p "$cache"
+  # Isolated Helm config, so local repos never affect the lookup.
+  export HELM_REPOSITORY_CONFIG="$cache/repositories.yaml" HELM_REPOSITORY_CACHE="$cache/repo" HELM_CACHE_HOME="$cache/home"
+  repo=$(yq '.catalog[] | select(.name == "argo-cd") | .repoURL' "$root/cluster/values.yaml")
+  chart=$(yq '.catalog[] | select(.name == "argo-cd") | .version' "$root/cluster/values.yaml")
+  app=$(helm show chart argo-cd --repo "$repo" --version "$chart" | yq .appVersion)
+  release="Argo CD $app"
+  bundled=$(curl -fsSL --retry 3 --max-time 30 "https://raw.githubusercontent.com/argoproj/argo-cd/$app/hack/tool-versions.sh")
+fi
+
+fail=0
+for tool in helm kustomize; do
+  have=$(yq -p toml -oy ".tools.$tool" "$root/mise.toml")
+  # Argo CD names each version by major, such as helm4_version.
+  want=$(sed -n "s/^$tool${have%%.*}_version=//p" <<<"$bundled")
+  if [ "$have" != "$want" ]; then
+    echo "$tool $have in mise.toml does not match ${want:-no known version} bundled by $release" >&2
+    fail=1
+  fi
+done
+exit $fail

@@ -44,6 +44,13 @@ skipMonitors: false
 arc:
   githubConfigUrl: ""
   maxRunners: 5
+# Backups (when velero is enabled): an S3-compatible bucket, and a cron schedule for backing up.
+velero:
+  bucket: ""
+  region: ""
+  # Endpoint of a store other than AWS S3.
+  s3Url: ""
+  schedule: ""
 
 # Upstream registries the pull-through cache (zot) mirrors, by host.
 pullThroughCacheRegistries:
@@ -68,6 +75,7 @@ privilegedNamespaces:
     monitoring,
     tailscale,
     chaos-mesh,
+    velero,
   ]
 
 # Cluster-scoped kinds the platform AppProject may create.
@@ -82,6 +90,8 @@ platformClusterKinds:
   - { group: scheduling.k8s.io, kind: PriorityClass }
   # An IngressClass only names a controller (tailscale-operator, ADR 70).
   - { group: networking.k8s.io, kind: IngressClass }
+  # Only names a CSI driver to snapshot with (velero, ADR 74).
+  - { group: snapshot.storage.k8s.io, kind: VolumeSnapshotClass }
   - { group: cdi.kubevirt.io, kind: CDI }
   - { group: operators.coreos.com, kind: OLMConfig }
   - { group: everest.percona.com, kind: DataImporter }
@@ -232,6 +242,32 @@ catalog:
           allowVolumeExpansion: true
           parameters:
             type: gp3
+      # The chart drops the snapshotter when the snapshot CRDs don't exist yet at render time.
+      sidecars:
+        snapshotter:
+          forceEnable: true
+
+  # DOKS is left out: DigitalOcean manages its own CSI driver and snapshots.
+  - name: snapshot-controller
+    chart: snapshot-controller
+    repoURL: https://piraeus.io/helm-charts
+    version: 5.4.1
+    namespace: kube-system
+    layer: core
+    providers: [eks, baremetal]
+    wave: 1
+    category: storage
+    monitor: |
+      controller:
+        serviceMonitor:
+          create: true
+    values: |
+      installCRDs: true
+      # Deleting the CRDs would delete every VolumeSnapshot in the cluster.
+      keepCRDs: true
+      # Only converts old v1beta group snapshots, which no cluster here has.
+      webhook:
+        enabled: false
 
   - name: longhorn
     chart: longhorn
@@ -675,6 +711,10 @@ catalog:
           probeSelectorNilUsesHelmValues: false
           ruleSelectorNilUsesHelmValues: false
           scrapeConfigSelectorNilUsesHelmValues: false
+          # The cluster collector writes here (ADR 78); without these labels, series can't be told apart by pod.
+          enableOTLPReceiver: true
+          otlp:
+            promoteResourceAttributes: [k8s.namespace.name, k8s.pod.name]
 
   - name: victoria-metrics-k8s-stack
     chart: victoria-metrics-k8s-stack
@@ -730,16 +770,121 @@ catalog:
         dashboards:
           enabled: true
           searchNamespace: ALL
-      {{- with include "apps.metricsStack" . }}
+      {{- $stack := include "apps.metricsStack" . }}
+      {{- $logs := has "victoria-logs" .Values.enable }}
+      {{- $traces := has "victoria-traces" .Values.enable }}
+      {{- if $logs }}
+      plugins:
+        # renovate: datasource=github-releases depName=VictoriaMetrics/victorialogs-datasource
+        - victoriametrics-logs-datasource@0.36.1
+      {{- end }}
+      {{- if or $stack $logs $traces }}
       datasources:
         datasources.yaml:
           apiVersion: 1
           datasources:
+            {{- with $stack }}
             - name: {{ ternary "Prometheus" "VictoriaMetrics" (eq . "kube-prometheus-stack") }}
               type: prometheus
               isDefault: true
               url: {{ ternary "http://kube-prometheus-stack-prometheus.monitoring:9090" "http://vmsingle-victoria-metrics-k8s-stack.monitoring:8428" (eq . "kube-prometheus-stack") }}
+            {{- end }}
+            {{- if $logs }}
+            - name: VictoriaLogs
+              type: victoriametrics-logs-datasource
+              uid: victoria-logs
+              url: http://victoria-logs.monitoring:9428
+              {{- if $traces }}
+              jsonData:
+                otelPreset:
+                  enabled: true
+                  tracesDatasourceUid: victoria-traces
+                  detection:
+                    traceIdField: trace_id
+              {{- end }}
+            {{- end }}
+            {{- if $traces }}
+            - name: VictoriaTraces
+              type: jaeger
+              uid: victoria-traces
+              url: http://victoria-traces.monitoring:10428/select/jaeger
+              {{- if $logs }}
+              jsonData:
+                tracesToLogsV2:
+                  datasourceUid: victoria-logs
+                  spanStartTimeShift: -5m
+                  spanEndTimeShift: 5m
+                  # OpenTelemetry resource attributes, and the fields the collector stores them as.
+                  tags:
+                    - { key: k8s.namespace.name, value: kubernetes.pod_namespace }
+                    - { key: k8s.pod.name, value: kubernetes.pod_name }
+              {{- end }}
+            {{- end }}
       {{- end }}
+
+  # Logs and traces (ADR 75). The names are fixed because the collector, Grafana, and apps use them.
+  - name: victoria-logs
+    chart: victoria-logs-single
+    repoURL: https://victoriametrics.github.io/helm-charts
+    version: 0.13.15
+    namespace: monitoring
+    layer: core
+    optIn: true
+    providers: [eks, baremetal, doks]
+    wave: 2
+    category: observability
+    monitor: |
+      server:
+        serviceMonitor:
+          enabled: true
+    monitorByDefault: true
+    values: |
+      server:
+        fullnameOverride: victoria-logs
+        # A full volume would stop ingestion.
+        retentionMaxDiskUsagePercent: 80
+
+  - name: victoria-logs-collector
+    chart: victoria-logs-collector
+    repoURL: https://victoriametrics.github.io/helm-charts
+    version: 0.3.11
+    namespace: monitoring
+    layer: core
+    providers: [eks, baremetal, doks]
+    wave: 2
+    category: observability
+    when: '{{ has "victoria-logs" .Values.enable }}'
+    monitor: |
+      podMonitor:
+        enabled: true
+    monitorByDefault: true
+    values: |
+      remoteWrite:
+        - url: http://victoria-logs.monitoring:9428
+      tolerations:
+        - operator: Exists
+
+  - name: victoria-traces
+    chart: victoria-traces-single
+    repoURL: https://victoriametrics.github.io/helm-charts
+    version: 0.1.13
+    namespace: monitoring
+    layer: core
+    optIn: true
+    providers: [eks, baremetal, doks]
+    wave: 2
+    category: observability
+    monitor: |
+      server:
+        serviceMonitor:
+          enabled: true
+    monitorByDefault: true
+    values: |
+      server:
+        fullnameOverride: victoria-traces
+        extraArgs:
+          # A full volume would stop ingestion.
+          retention.maxDiskUsagePercent: 80
 
   - name: opentelemetry-operator
     chart: opentelemetry-operator
@@ -927,6 +1072,123 @@ catalog:
           enabled: true
           serviceMonitor:
             enabled: true
+
+  # Backups (ADR 74): one S3-compatible bucket; bootstrap seeds the passwords.
+  - name: velero
+    chart: velero
+    repoURL: https://vmware-tanzu.github.io/helm-charts
+    version: 12.2.6
+    namespace: velero
+    layer: platform
+    optIn: true
+    providers: [eks, baremetal, doks]
+    wave: 4
+    category: storage
+    monitor: |
+      metrics:
+        serviceMonitor: { enabled: true, autodetect: false }
+        nodeAgentPodMonitor: { enabled: true, autodetect: false }
+        prometheusRule:
+          enabled: true
+          autodetect: false
+          spec:
+            - alert: VeleroBackupNotSuccessful
+              expr: velero_backup_last_status{schedule!=""} != 1
+              for: 15m
+              labels: { severity: warning }
+              annotations:
+                summary: The last Velero backup from schedule {{ $labels.schedule }} did not succeed.
+    monitorByDefault: true
+    values: |
+      # Argo CD applies the chart's CRDs, so the kubectl hook Job isn't needed.
+      upgradeCRDs: false
+      initContainers:
+        - name: velero-plugin-for-aws
+          # Each plugin minor supports one Velero minor (1.14 goes with 1.18).
+          # renovate: datasource=docker depName=velero/velero-plugin-for-aws
+          image: velero/velero-plugin-for-aws:v1.14.5
+          volumeMounts:
+            - { mountPath: /target, name: plugins }
+      {{- if (.Values.secretRefs | default dict).veleroCredentials }}
+      credentials:
+        useSecret: true
+        existingSecret: velero-credentials
+      {{- else }}
+      # EKS Pod Identity on the velero-server ServiceAccount.
+      credentials:
+        useSecret: false
+      {{- end }}
+      # Volumes go through CSI, not the cloud provider's snapshot API.
+      snapshotsEnabled: false
+      deployNodeAgent: true
+      configuration:
+        features: EnableCSI
+        defaultSnapshotMoveData: true
+        backupStorageLocation:
+          - name: default
+            provider: aws
+            default: true
+            bucket: {{ .Values.velero.bucket | quote }}
+            prefix: {{ .Values.clusterName | quote }}
+            config:
+              region: {{ .Values.velero.region | quote }}
+              {{- with .Values.velero.s3Url }}
+              s3Url: {{ . | quote }}
+              s3ForcePathStyle: "true"
+              # Ceph, Backblaze B2, and others reject the AWS SDK's default checksums.
+              checksumAlgorithm: ""
+              {{- end }}
+      {{- with .Values.velero.schedule }}
+      schedules:
+        all-namespaces:
+          schedule: {{ . | quote }}
+          template:
+            includedNamespaces: ["*"]
+            ttl: 720h
+      {{- end }}
+      {{- $driver := get (dict "eks" "ebs.csi.aws.com" "doks" "dobs.csi.digitalocean.com") .Values.provider }}
+      {{- if eq .Values.provider "baremetal" }}
+      {{- if has "rook" .Values.enable }}{{ $driver = "rook-ceph.rbd.csi.ceph.com" }}
+      {{- else if not (has "longhorn" .Values.disable) }}{{ $driver = "driver.longhorn.io" }}{{ end }}
+      {{- end }}
+      {{- with $driver }}
+      extraObjects:
+        - apiVersion: snapshot.storage.k8s.io/v1
+          kind: VolumeSnapshotClass
+          metadata:
+            name: velero
+            labels:
+              velero.io/csi-volumesnapshot-class: "true"
+          driver: {{ . }}
+          # The snapshot only lives until its data is in the bucket.
+          deletionPolicy: Delete
+          {{- if eq . "driver.longhorn.io" }}
+          parameters:
+            # Longhorn's default type needs its own backup target.
+            type: snap
+          {{- else if eq . "rook-ceph.rbd.csi.ceph.com" }}
+          parameters:
+            clusterID: rook-ceph
+            csi.storage.k8s.io/snapshotter-secret-name: rook-csi-rbd-provisioner
+            csi.storage.k8s.io/snapshotter-secret-namespace: rook-ceph
+          {{- end }}
+      {{- end }}
+
+  # Changes nothing until a workload has a VerticalPodAutoscaler (ADR 76).
+  - name: vertical-pod-autoscaler
+    chart: vertical-pod-autoscaler
+    repoURL: https://kubernetes.github.io/autoscaler
+    version: 0.9.0
+    namespace: vpa
+    layer: platform
+    optIn: true
+    providers: [eks, baremetal, doks]
+    wave: 4
+    category: compute
+    values: |
+      admissionController:
+        mutatingWebhookConfiguration:
+          failurePolicy: Ignore
 
   # -- observability --
   - name: k6-operator

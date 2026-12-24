@@ -46,11 +46,11 @@ How the boundary is enforced:
 
 Optionality works the same way in every layer. Each catalog entry is one of:
 
-| Kind     | Default       | Cluster values               | Entries                                                                                                                                                                                                                                                                                                                                                                                      |
-| -------- | ------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Required | Installed     | Can't be turned off          | Everything not listed below                                                                                                                                                                                                                                                                                                                                                                  |
-| Optional | Installed     | `disable: [name]` removes it | Every platform component except the identity add-ons, `longhorn`, `local-path-provisioner`                                                                                                                                                                                                                                                                                                   |
-| Opt-in   | Not installed | `enable: [name]` adds it     | `zot` (bare metal pull-through cache), `rook` (bare metal Ceph), `csi-driver-nfs` and `democratic-csi` (bare metal NFS and iSCSI), `falco`, `tetragon`, `argocd-agent`, `argocd-agent-principal`, `authentik`, `keycloak`, `oauth2-proxy`, `kube-prometheus-stack` or `victoria-metrics-k8s-stack`, `grafana`, `arc` (GitHub Actions runners), `openbao`, `tailscale-operator`, `chaos-mesh` |
+| Kind     | Default       | Cluster values               | Entries                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------- | ------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Required | Installed     | Can't be turned off          | Everything not listed below                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Optional | Installed     | `disable: [name]` removes it | Every platform component except the identity add-ons, `longhorn`, `local-path-provisioner`                                                                                                                                                                                                                                                                                                                                                                            |
+| Opt-in   | Not installed | `enable: [name]` adds it     | `zot` (bare metal pull-through cache), `rook` (bare metal Ceph), `csi-driver-nfs` and `democratic-csi` (bare metal NFS and iSCSI), `falco`, `tetragon`, `argocd-agent`, `argocd-agent-principal`, `authentik`, `keycloak`, `oauth2-proxy`, `kube-prometheus-stack` or `victoria-metrics-k8s-stack`, `grafana`, `arc` (GitHub Actions runners), `openbao`, `tailscale-operator`, `chaos-mesh`, `velero`, `vertical-pod-autoscaler`, `victoria-logs`, `victoria-traces` |
 
 Naming anything else in either list is rejected. A name the provider doesn't offer, such as
 `kubevirt` on EKS, is accepted and does nothing.
@@ -66,6 +66,13 @@ Naming anything else in either list is rejected. A name the provider doesn't off
   adds a non-default `nfs-csi` StorageClass. `enable: [democratic-csi]` adds a non-default
   `iscsi` StorageClass against TrueNAS, a ZFS host, or Synology; `democraticCsi.driver` names the
   driver and its whole config is one `op://` reference. Nodes need the Talos `iscsi-tools` extension.
+- **Volume snapshots.** EKS and bare metal always run the CSI snapshot controller, which owns the
+  snapshot CRDs. Only `velero` installs a VolumeSnapshotClass; otherwise add one for the driver in use.
+  local-path-provisioner volumes can't be snapshotted. See ADR 72.
+- **Backups.** `enable: [velero]` with `velero.bucket` and `velero.region` backs up cluster objects
+  and volume data to an S3-compatible bucket; `velero.s3Url` points it at a store other than AWS S3.
+  Nothing is backed up until you set `velero.schedule` or create a Backup. Secrets in the bucket
+  aren't encrypted by Velero, so restrict and encrypt the bucket. See ADR 74.
 - **Identity.** `authentik`, `keycloak`, and `oauth2-proxy` are opt-in platform add-ons.
   Authentik and Keycloak use an external Postgres (`<name>.postgresHost`); oauth2-proxy signs
   in through `oauth2Proxy.issuerUrl`. Secrets come from 1Password. None is exposed or configured
@@ -77,6 +84,17 @@ Naming anything else in either list is rejected. A name the provider doesn't off
   With a stack on, core infrastructure (Cilium, Argo CD, cert-manager, external-secrets, storage,
   DNS, Karpenter, runtime inspection, kube-state-metrics) gets ServiceMonitors by default;
   `monitor.add` and `monitor.remove` adjust that per cluster. See ADR 68.
+- **Logs and traces.** `enable: [victoria-logs]` collects every container's logs, and
+  `enable: [victoria-traces]` stores OpenTelemetry traces. Each works with either
+  metrics stack or none. Grafana gets a datasource for each, and links them when both are on. See
+  ADR 75.
+- **Telemetry from applications.** With any metrics, logs, or traces backend on, the OpenTelemetry
+  operator runs a cluster collector and a shared Instrumentation. Applications plug in with one
+  annotation or one address, whatever the backend. See [Send telemetry from your
+  application](send-telemetry.md) and ADR 78.
+- **Resource recommendations.** `enable: [vertical-pod-autoscaler]` changes nothing until a workload
+  has a VerticalPodAutoscaler. Start with `updateMode: "Off"`, and don't combine it with KEDA on CPU
+  or memory. See ADR 76.
 - **CI runners.** `enable: [arc]` with `arc.githubConfigUrl` installs Actions Runner Controller
   and one runner scale set named after the cluster (`runs-on: <clusterName>`), registered with a
   GitHub App from 1Password, in Kubernetes container mode, up to `arc.maxRunners` (default 5).
@@ -107,7 +125,8 @@ Naming anything else in either list is rejected. A name the provider doesn't off
 
 Changes are verified by render tests (helm template, kubeconform, conftest Rego), API
 tests (server-side dry-run against kwok), and a risk check that compares the rendered base
-and head trees; see `docs/spec/verification`.
+and head trees. `scripts/verify-e2e` runs telemetry, backup, and VPA on a kind cluster, on
+demand. See `docs/spec/verification`.
 
 ## Decisions
 
@@ -116,8 +135,10 @@ Decisions are recorded as ADRs in [`docs/adr/`](adr/), managed with
 
 ## Known gaps
 
-- No backup tool (Velero dropped); no object storage on bare metal.
-- No e2e tests yet; version upgrades are checked only by render, API, and risk tests.
+- No object storage on bare metal, so backups there need an S3-compatible store outside the cluster.
+- The e2e test covers telemetry, backup and restore, and VPA only, on demand (ADR 79). Other version
+  upgrades are checked only by render, API, and risk tests.
+- No restore has been tried on Longhorn, Rook Ceph, EBS, or DigitalOcean volumes.
 - The risk check's Rego is unit-tested, but it hasn't yet run against a real risky base commit.
 - KubeVirt and CDI come from a small community publisher; watch for lag behind upstream.
 - Operator-created workloads (KubeVirt's virt-handler, database pods) aren't in any render, so only the dryrun Constraints see them.

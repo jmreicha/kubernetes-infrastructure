@@ -18,7 +18,7 @@ INPUT:
     MUST: "carry `argocdAgent.principalAddress` and `argocdAgent.principalPort`, where the hub's principal listens, and `secretRefs.argocdAgentCa`, `secretRefs.argocdAgentCert`, and `secretRefs.argocdAgentKey`, op:// references to the agent CA and this cluster's client certificate, whose CN is the agent name"
   - WHEN: argocd-agent-principal is enabled
     MUST: "carry `secretRefs.argocdAgentCa`, `secretRefs.argocdAgentCert`, `secretRefs.argocdAgentKey`, and `secretRefs.argocdAgentJwtKey`, op:// references to the agent CA, the principal's server certificate, and its JWT signing key"
-  - MAY: "carry `domain`, the DNS zone external-dns manages; external-dns is installed only when it is present"
+  - MAY: "carry `domain`, the DNS zone external-dns manages"
   - MUST: "carry `secretRefs.onepasswordCredentials` and `secretRefs.onepasswordToken`, each an op:// reference"
   - WHEN: kargo is not disabled
     MUST: "carry `secretRefs.kargoAdminPasswordHash` and `secretRefs.kargoTokenSigningKey`, each an op:// reference"
@@ -38,9 +38,11 @@ INPUT:
   - MAY: "carry `enable`, a list of catalog entries marked `optIn`, which are installed only when listed here"
   - WHEN: zot is enabled
     MUST: "carry `pullThroughCacheIp`, an address in `lbIpPool` that the zot LoadBalancer Service takes and nodes use as their registry mirror"
-  - WHEN: provider is baremetal and csi-driver-nfs is enabled
+  - WHEN: csi-driver-nfs is enabled and the Catalog offers it for the provider
+    USES: ../../root@Catalog
     MUST: "carry `nfs.server` and `nfs.share`, the NFS export the `nfs-csi` StorageClass provisions on"
-  - WHEN: provider is baremetal and democratic-csi is enabled
+  - WHEN: democratic-csi is enabled and the Catalog offers it for the provider
+    USES: ../../root@Catalog
     MUST: "carry `democraticCsi.driver`, the democratic-csi driver name such as `freenas-api-iscsi`, and `secretRefs.democraticCsiConfig`, an op:// reference to the whole driver config file"
   - WHEN: authentik is enabled
     MUST: "carry `authentik.postgresHost` (string), optionally `authentik.postgresPort` (number, default 5432), and `secretRefs.authentikSecretKey` and `secretRefs.authentikPostgresPassword`, each an op:// reference"
@@ -50,14 +52,29 @@ INPUT:
     MUST: "carry `oauth2Proxy.issuerUrl`, the OIDC issuer URL, and `secretRefs.oauth2ProxyClientId`, `secretRefs.oauth2ProxyClientSecret`, and `secretRefs.oauth2ProxyCookieSecret`, each an op:// reference"
   - WHEN: grafana is enabled
     MUST: "carry `secretRefs.grafanaAdminPassword`, an op:// reference"
-  - MAY: "carry `monitor.add` and `monitor.remove`, lists of catalog entries to monitor beyond the defaults, or not at all; they take effect only while a metrics stack is enabled"
+  - MAY: "carry `monitor.add` and `monitor.remove`, lists of catalog entries to monitor beyond the defaults, or not at all"
+  - WHEN: no metrics stack is enabled
+    MUST: "give `monitor.add` and `monitor.remove` no effect"
   - WHEN: tailscale-operator is enabled
     MUST: "carry `secretRefs.tailscaleOauthClientId` and `secretRefs.tailscaleOauthClientSecret`, op:// references to a Tailscale OAuth client"
+  - WHEN: velero is enabled
+    MUST: "carry `velero.bucket` and `velero.region`, the S3-compatible bucket backups go to"
+  - WHEN: velero is enabled
+    MAY: "carry `velero.s3Url`, the endpoint of a store other than AWS S3"
+  - WHEN: velero is enabled
+    MAY: "carry `velero.schedule`, a cron expression"
+  - WHEN: velero is enabled
+    MUST: "carry `secretRefs.veleroRepoPassword`, an op:// reference to the password that encrypts volume data"
+  - WHEN: velero is enabled and `velero.s3Url` is present
+    MUST: "carry `secretRefs.veleroCredentials`, an op:// reference to an AWS-style credentials file"
+  - WHEN: velero is enabled on a provider without Pod Identity
+    MUST: "carry `secretRefs.veleroCredentials`, an op:// reference to an AWS-style credentials file"
   - WHEN: openbao is enabled
     MUST: "carry `secretRefs.openbaoSealKey`, an op:// reference to a 32-byte key in hex (64 characters)"
   - WHEN: arc is enabled
     MUST: "carry `arc.githubConfigUrl` (string), the org, repository, or enterprise URL runners register at, optionally `arc.maxRunners` (number, default 5), and `secretRefs.arcGithubAppId`, `secretRefs.arcGithubAppInstallationId`, and `secretRefs.arcGithubAppPrivateKey`, each an op:// reference"
-  - WHEN: provider is baremetal, both longhorn and local-path-provisioner are disabled, and rook is not enabled
+  - WHEN: the Catalog offers longhorn for the provider, both longhorn and local-path-provisioner are disabled, and rook is not enabled
+    USES: ../../root@Catalog
     MUST: "carry `defaultStorageClass`, the name of a StorageClass provided outside this project"
   - WHEN: "`disable` or `enable` names an entry that the catalog does not offer for this provider"
     MUST: accept it as having no effect
@@ -72,21 +89,24 @@ ERROR:
     MUST: be rejected, naming the entry and listing the names that may be disabled or enabled
   - WHEN: "`pullThroughCacheIp` is present while zot is not enabled"
     MUST: be rejected
-  - WHEN: provider is eks and zot is enabled
+  - WHEN: provider is eks and `enable` names the pull-through cache registry
     MUST: be rejected, pointing to an ECR pull-through cache configured outside the cluster
-  - WHEN: provider is baremetal, rook is enabled, and longhorn is not disabled
+  - WHEN: the Catalog offers rook for the provider, rook is enabled, and longhorn is not disabled
+    USES: ../../root@Catalog
     MUST: be rejected, asking for longhorn to be disabled, because Ceph's StorageClass replaces Longhorn's as the default
   - WHEN: "`monitor.add` or `monitor.remove` names an entry that has no `monitor` values"
     MUST: be rejected, naming the entry and listing the entries that can be monitored
   - WHEN: kube-prometheus-stack and victoria-metrics-k8s-stack are both enabled
     MUST: be rejected, because each is a full metrics stack scraping the same targets
-  - WHEN: "`defaultStorageClass` is present while longhorn or local-path-provisioner is not disabled, rook is enabled, or provider is not baremetal"
+  - WHEN: "`defaultStorageClass` is present while longhorn or local-path-provisioner is not disabled, rook is enabled, or the Catalog does not offer longhorn for the provider"
+    USES: ../../root@Catalog
     MUST: be rejected, because the cluster would have two candidate default StorageClasses
-  - WHEN: "`authentik`, `keycloak`, `oauth2Proxy`, `arc`, `nfs`, or `democraticCsi` is present while that component is not enabled"
+  - WHEN: "`authentik`, `keycloak`, `oauth2Proxy`, `arc`, `velero`, `nfs`, or `democraticCsi` is present while that component is not enabled"
     MUST: be rejected
   - WHEN: clusterName does not match the file name without .yaml
     MUST: be rejected, naming both values
   - MUST: be rejected, naming the offending key, for any key not listed in this spec
 SIDE-EFFECT:
-  - MUST-NOT: carry a secret value; it carries only op:// references, which SecretSeed resolves
+  - MUST-NOT: "carry a secret value"
+  - MUST: "carry each secret only as an op:// reference, which SecretSeed resolves"
     SEE: ./bootstrap@SecretSeed

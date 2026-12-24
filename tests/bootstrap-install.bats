@@ -18,7 +18,7 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
 @test "seeds every secret the cluster needs" {
   run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml"
   [ "$status" -eq 0 ]
-  for s in op-credentials onepassword-token kargo-admin cloudflare-api-token kubechecks-tokens keycloak democratic-csi-driver-config grafana; do
+  for s in op-credentials onepassword-token kargo-admin cloudflare-api-token kubechecks-tokens keycloak democratic-csi-driver-config grafana velero-repo-credentials velero-credentials; do
     grep -q "name: $s" "$APPLIED" || {
       echo "missing $s"
       return 1
@@ -34,7 +34,7 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
 }
 
 @test "existing secrets are left alone on a re-run" {
-  STUB_EXISTING_SECRETS="op-credentials onepassword-token kargo-admin cloudflare-api-token kubechecks-tokens keycloak democratic-csi-driver-config grafana operator-oauth" \
+  STUB_EXISTING_SECRETS="op-credentials onepassword-token kargo-admin cloudflare-api-token kubechecks-tokens keycloak democratic-csi-driver-config grafana operator-oauth velero-repo-credentials velero-credentials" \
     run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml"
   [ "$status" -eq 0 ]
   refute grep -q '^op read' "$CALLS"
@@ -88,6 +88,21 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
   [ "$status" -eq 0 ]
   grep -q '^op read --no-newline op://infra/eks-openbao/seal-key$' "$CALLS"
   grep -q 'kubectl create secret generic openbao-seal -n openbao --from-file=key=' "$CALLS"
+}
+
+@test "seeds velero's repository password without a trailing newline, and its credentials file" {
+  run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml"
+  [ "$status" -eq 0 ]
+  grep -q '^op read --no-newline op://infra/lab-velero/repo-password$' "$CALLS"
+  grep -q 'kubectl create secret generic velero-repo-credentials -n velero --from-file=repository-password=' "$CALLS"
+  grep -q 'kubectl create secret generic velero-credentials -n velero --from-file=cloud=' "$CALLS"
+}
+
+@test "skips velero's credentials file when it signs in with Pod Identity" {
+  run scripts/bootstrap-cluster "$work/clusters/eks.yaml"
+  [ "$status" -eq 0 ]
+  grep -q 'generic velero-repo-credentials -n velero' "$CALLS"
+  refute grep -q 'generic velero-credentials' "$CALLS"
 }
 
 @test "eks: removes the VPC CNI and skips the cloudflare secret" {

@@ -1,10 +1,13 @@
 ---
 number: 9
-title: "Install charts only, config objects later"
+title: Install charts only, config objects later
 status: accepted
 date: 2026-10-11
 tags:
   - system
+links:
+  - target: 78
+    kind: amendedby
 ---
 
 # Install charts only, config objects later

@@ -1,0 +1,44 @@
+# Cluster values for scripts/verify-e2e: the observability, backup, and VPA opt-ins on kind.
+clusterName: e2e
+provider: baremetal
+kubernetesVersion: "1.34"
+# kind's control plane node, since Cilium replaces kube-proxy.
+apiServerHost: verify-e2e-control-plane
+apiServerPort: 6443
+lbIpPool: [172.31.255.0/28]
+defaultStorageClass: csi-hostpath-sc
+enable:
+  [
+    victoria-metrics-k8s-stack,
+    victoria-logs,
+    victoria-traces,
+    grafana,
+    velero,
+    vertical-pod-autoscaler,
+  ]
+disable:
+  [
+    longhorn,
+    local-path-provisioner,
+    strimzi,
+    openeverest,
+    kubevirt,
+    crossplane,
+    keda,
+    reloader,
+    argocd-image-updater,
+    k6-operator,
+    atlas-operator,
+    kargo,
+    kubechecks,
+  ]
+velero:
+  bucket: backups
+  region: us-east-1
+  s3Url: http://s3.s3:7070
+secretRefs:
+  onepasswordCredentials: op://unused/unused/unused
+  onepasswordToken: op://unused/unused/unused
+  grafanaAdminPassword: op://unused/unused/unused
+  veleroRepoPassword: op://unused/unused/unused
+  veleroCredentials: op://unused/unused/unused

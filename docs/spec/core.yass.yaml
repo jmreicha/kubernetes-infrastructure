@@ -22,15 +22,69 @@ SIDE-EFFECT:
   - MUST: render no Application for any other catalog entry
   - MUST: "install cert-manager with its CRDs (`crds.enabled=true`)"
   - MUST: install Gatekeeper with its controller and audit enabled and no constraints
+  - WHEN: the provider is eks or baremetal
+    MUST: "install the snapshot controller as the only owner of the `snapshot.storage.k8s.io` and `groupsnapshot.storage.k8s.io` CRDs"
+  - WHEN: the provider is eks or baremetal
+    MUST: "keep the snapshot CRDs in the cluster if the Application that installed them is removed"
+  - WHEN: the provider is eks or baremetal
+    MUST-NOT: "install the snapshot controller's conversion webhook or any VolumeSnapshotClass"
   - WHEN: falco is enabled
     MUST: install Falco with its default ruleset and the modern eBPF driver
   - WHEN: tetragon is enabled
     MUST: install Tetragon in kube-system with its default configuration and no TracingPolicies
   - MUST: install the OpenTelemetry operator with no OpenTelemetryCollector resources
   - WHEN: kube-prometheus-stack is enabled
-    MUST: "install it in `monitoring` with Prometheus, Alertmanager, node-exporter, its default rules and dashboard ConfigMaps, and its operator webhook certificate from cert-manager; selecting every ServiceMonitor, PodMonitor, Probe, and PrometheusRule in the cluster; without its own CRDs, Grafana, or kube-state-metrics; and without scraping kube-proxy, etcd, the controller manager, or the scheduler"
+    MUST: "install it in `monitoring` with Prometheus, Alertmanager, node-exporter, its default rules and dashboard ConfigMaps, and its operator webhook certificate from cert-manager"
+  - WHEN: kube-prometheus-stack is enabled
+    MUST: "have it select every ServiceMonitor, PodMonitor, Probe, and PrometheusRule in the cluster"
+  - WHEN: kube-prometheus-stack is enabled
+    MUST-NOT: "install its own CRDs, Grafana, or kube-state-metrics"
+  - WHEN: kube-prometheus-stack is enabled
+    MUST-NOT: "scrape kube-proxy, etcd, the controller manager, or the scheduler with it"
   - WHEN: victoria-metrics-k8s-stack is enabled
-    MUST: "install it in `monitoring` with the VictoriaMetrics operator (converting prometheus-operator objects, webhook certificate from cert-manager), VMSingle, VMAgent, VMAlert, Alertmanager, node-exporter, and its default rules; without Grafana, kube-state-metrics, or its dashboard sync job; and without scraping kube-proxy, etcd, the controller manager, or the scheduler"
+    MUST: "install it in `monitoring` with the VictoriaMetrics operator, VMSingle, VMAgent, VMAlert, Alertmanager, node-exporter, and its default rules"
+  - WHEN: victoria-metrics-k8s-stack is enabled
+    MUST: "have the VictoriaMetrics operator convert prometheus-operator objects"
+  - WHEN: victoria-metrics-k8s-stack is enabled
+    MUST: "take the VictoriaMetrics operator webhook certificate from cert-manager"
+  - WHEN: victoria-metrics-k8s-stack is enabled
+    MUST-NOT: "install its Grafana, kube-state-metrics, or dashboard sync job"
+  - WHEN: victoria-metrics-k8s-stack is enabled
+    MUST-NOT: "scrape kube-proxy, etcd, the controller manager, or the scheduler with it"
+  - WHEN: victoria-logs is enabled
+    MUST: "install single-node VictoriaLogs on a volume from the default StorageClass, dropping the oldest logs once the volume is 80 percent full"
+  - WHEN: victoria-logs is enabled
+    MUST: "collect every container's logs on every node, control plane nodes included, into VictoriaLogs"
+  - WHEN: victoria-traces is enabled
+    MUST: "install single-node VictoriaTraces on a volume from the default StorageClass, dropping the oldest spans once the volume is 80 percent full"
+  - WHEN: victoria-traces is enabled
+    MUST: "accept OpenTelemetry spans over HTTP on port 10428"
+  - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST: "have the OpenTelemetry operator run a cluster collector that applications reach at `otel-collector.opentelemetry`, with OTLP over gRPC on port 4317 and over HTTP on port 4318"
+  - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST: "add the pod, namespace, and workload names of the sender to everything the collector receives"
+  - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST: "create one Instrumentation, `opentelemetry/default`, that sends to the collector"
+  - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST-NOT: "instrument a pod that has no annotation asking for it"
+  - WHEN: a metrics stack is enabled
+    MUST: "have the collector forward metrics to it"
+  - WHEN: victoria-logs is enabled
+    MUST: "have the collector forward logs to it, under the same pod and namespace fields as collected container logs"
+  - WHEN: victoria-traces is enabled
+    MUST: "have the collector forward traces to it"
+  - WHEN: no backend for a signal is enabled
+    MUST: "refuse that signal at the collector, so the sender sees an error instead of silent loss"
+  - WHEN: no metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST-NOT: "run a collector"
+  - WHEN: victoria-logs or victoria-traces is enabled
+    MUST: "run it the same way with either metrics stack, or with none"
+  - WHEN: grafana and victoria-logs are both enabled
+    MUST: "give Grafana a VictoriaLogs datasource, with its plugin at a pinned version"
+  - WHEN: grafana and victoria-traces are both enabled
+    MUST: "give Grafana a Jaeger datasource that reads VictoriaTraces"
+  - WHEN: grafana, victoria-logs, and victoria-traces are all enabled
+    MUST: "link each span to its pod's logs, and each log line that has a `trace_id` to its trace"
   - WHEN: grafana is enabled
     MUST: "install Grafana in `monitoring` with no route, its admin credentials read from the Secret seeded by SecretSeed, a dashboard sidecar watching every namespace, and a default datasource for whichever metrics stack is enabled"
     SEE: ./bootstrap@SecretSeed
@@ -54,6 +108,7 @@ SIDE-EFFECT:
   - MUST: install Karpenter with settings.clusterName from clusterName
   - MUST: install the AWS Load Balancer Controller with clusterName, region, and vpcId
   - MUST: "install the EBS CSI driver with a gp3 StorageClass marked default, created through the chart's storageClasses value"
+  - MUST: "run the EBS CSI driver's snapshotter sidecar whether or not the snapshot CRDs exist when the chart renders"
   - WHEN: the cluster values carry a domain
     MUST: configure external-dns with the aws provider (Route53), domainFilters set to domain, and policy sync so records never go stale
   - MUST-NOT: set an IRSA role annotation on any ServiceAccount
@@ -84,7 +139,13 @@ SIDE-EFFECT:
   - WHEN: longhorn is not disabled
     MUST: install Longhorn with its StorageClass marked default, and render no local-path-provisioner Application
   - WHEN: rook is enabled
-    MUST: "install the Rook operator and a Ceph cluster over every node and unused device, with only the `ceph-block` RBD pool, whose StorageClass is marked default, and no CephFS or object store; render no local-path-provisioner Application"
+    MUST: "install the Rook operator and a Ceph cluster over every node and unused device"
+  - WHEN: rook is enabled
+    MUST: "provide only the `ceph-block` RBD pool, with its StorageClass marked default"
+  - WHEN: rook is enabled
+    MUST-NOT: "install CephFS or an object store"
+  - WHEN: rook is enabled
+    MUST: "render no local-path-provisioner Application"
   - WHEN: csi-driver-nfs is enabled
     MUST: "install the NFS CSI driver with a StorageClass `nfs-csi` on `nfs.server`:`nfs.share`, not marked default"
   - WHEN: democratic-csi is enabled

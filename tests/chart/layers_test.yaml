@@ -2,12 +2,30 @@
 suite: layers
 templates: [templates/applications.yaml]
 tests:
-  - it: eks core layer renders exactly 19 Applications
+  - it: eks core layer renders exactly 23 Applications
     values: [../../examples/eks.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 19 }
+      - hasDocuments: { count: 23 }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-logs, any: true }
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: victoria-logs-collector,
+            any: true,
+          }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-traces, any: true }
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: snapshot-controller,
+            any: true,
+          }
       - containsDocument:
           {
             kind: Application,
@@ -91,12 +109,14 @@ tests:
             name: opentelemetry-operator,
             any: true,
           }
-  - it: eks platform layer renders exactly 14 Applications
+  - it: eks platform layer renders exactly 15 Applications
     values: [../../examples/eks.yaml]
     set:
       layer: platform
     asserts:
-      - hasDocuments: { count: 14 }
+      - hasDocuments: { count: 15 }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: velero, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: chaos-mesh, any: true }
       - containsDocument:
@@ -130,12 +150,19 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: reloader, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: strimzi, any: true }
-  - it: eks-minimal core layer renders exactly 14 Applications
+  - it: eks-minimal core layer renders exactly 15 Applications
     values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 14 }
+      - hasDocuments: { count: 15 }
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: snapshot-controller,
+            any: true,
+          }
       - containsDocument:
           {
             kind: Application,
@@ -205,12 +232,30 @@ tests:
       layer: platform
     asserts:
       - hasDocuments: { count: 0 }
-  - it: baremetal core layer renders exactly 18 Applications
+  - it: baremetal core layer renders exactly 22 Applications
     values: [../../examples/baremetal.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 18 }
+      - hasDocuments: { count: 22 }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-logs, any: true }
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: victoria-logs-collector,
+            any: true,
+          }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-traces, any: true }
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: snapshot-controller,
+            any: true,
+          }
       - containsDocument:
           {
             kind: Application,
@@ -277,12 +322,21 @@ tests:
             name: opentelemetry-operator,
             any: true,
           }
-  - it: baremetal platform layer renders exactly 14 Applications
+  - it: baremetal platform layer renders exactly 16 Applications
     values: [../../examples/baremetal.yaml]
     set:
       layer: platform
     asserts:
-      - hasDocuments: { count: 14 }
+      - hasDocuments: { count: 16 }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: velero, any: true }
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: vertical-pod-autoscaler,
+            any: true,
+          }
       - containsDocument:
           {
             kind: Application,
@@ -321,12 +375,19 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: reloader, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: strimzi, any: true }
-  - it: baremetal-minimal core layer renders exactly 12 Applications
+  - it: baremetal-minimal core layer renders exactly 13 Applications
     values: [../../examples/baremetal-minimal.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 12 }
+      - hasDocuments: { count: 13 }
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: snapshot-controller,
+            any: true,
+          }
       - containsDocument:
           {
             kind: Application,
@@ -401,7 +462,7 @@ tests:
     values: [../../examples/baremetal.yaml]
     set: { layer: platform, disable: [kubevirt] }
     asserts:
-      - hasDocuments: { count: 12 }
+      - hasDocuments: { count: 14 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: strimzi, any: true }
   - it: an unknown layer fails rendering
@@ -557,3 +618,25 @@ tests:
       - equal:
           { path: spec.source.helm.valuesObject.principal.tls.server.allowGenerate, value: false }
       - equal: { path: spec.source.helm.valuesObject.principal.jwt.allowGenerate, value: false }
+  - it: the snapshot controller owns the snapshot CRDs and keeps them on removal
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core }
+    documentSelector: { path: metadata.name, value: snapshot-controller }
+    asserts:
+      - equal: { path: spec.destination.namespace, value: kube-system }
+      - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "1" }
+      - equal: { path: spec.source.helm.valuesObject.installCRDs, value: true }
+      - equal: { path: spec.source.helm.valuesObject.keepCRDs, value: true }
+      - equal: { path: spec.source.helm.valuesObject.webhook.enabled, value: false }
+      - notExists: { path: spec.source.helm.valuesObject.volumeSnapshotClasses }
+  - it: the EBS CSI driver runs its snapshotter even if it renders before the snapshot CRDs exist
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core }
+    documentSelector: { path: metadata.name, value: aws-ebs-csi-driver }
+    asserts:
+      - equal: { path: spec.source.helm.valuesObject.sidecars.snapshotter.forceEnable, value: true }
+  - it: doks renders no snapshot controller, since DigitalOcean manages its storage
+    values: [../../examples/doks.yaml]
+    set: { layer: core }
+    asserts:
+      - notEqual: { path: metadata.name, value: snapshot-controller }

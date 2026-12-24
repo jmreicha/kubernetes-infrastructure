@@ -3,9 +3,9 @@
 description: >
   How a change to this repository is verified before merge, without a real cluster. Two
   tiers: render (static checks over fully rendered manifests) and API (server-side
-  validation against a real kube-apiserver with no kubelet). End-to-end testing on a
-  Talos-in-Docker cluster, nightly and per pull request, is planned but not yet specified;
-  see docs/design.md.
+  validation against a real kube-apiserver with no kubelet). A third, e2e, runs the
+  observability, backup, and VPA entries on a local kind cluster, on demand. Testing the whole
+  platform on Talos is planned but not yet specified; see docs/design.md.
 version: v1
 related:
   - https://github.com/yannh/kubeconform
@@ -17,12 +17,15 @@ spec: Verification
 INPUT:
   - MUST: "accept one fixture values file per provider, `examples/eks.yaml` and `examples/baremetal.yaml`, each with a domain set and nothing disabled"
     CONFORMS: ./values@ClusterValues::INPUT
-  - MUST: "accept one further fixture per provider with no domain and every platform-layer Application disabled, `examples/<provider>-minimal.yaml`; the baremetal one also disables longhorn, so local-path-provisioner is exercised"
+  - MUST: "accept one further fixture per provider with no domain and every platform-layer Application disabled, `examples/<provider>-minimal.yaml`"
+  - MUST: "disable longhorn in `examples/baremetal-minimal.yaml`, so local-path-provisioner is exercised"
   - MUST: "accept `examples/baremetal-rook.yaml`, the baremetal minimal fixture with rook enabled in place of longhorn"
   - MUST: run on every pull request, including Renovate pull requests that change a pinned version
 RETURN:
-  - MUST: pass only when every check of both tiers passes for every fixture
+  - MUST: pass only when every check of the render and API tiers passes for every fixture
   - MUST: on failure, report each failing check with the fixture, the Application, and the offending resource
+  - MUST: offer an end-to-end run on demand, outside the pull request checks
+    SEE: Verification.E2e
 SIDE-EFFECT:
   - MUST-NOT: contact a real cluster, AWS, Cloudflare, or 1Password
   - MUST: delete every API-tier cluster it creates, whether the run passes or fails
@@ -50,11 +53,24 @@ RETURN:
 SIDE-EFFECT:
   - MUST: "pin the CustomResourceDefinition/catalog tag in the repository, where Renovate updates it like any other pin"
   - MUST: report, without failing, APIs deprecated or removed in the next Kubernetes minor version
-  - MUST: fail when the Catalog table in root.yass.yaml and the catalog in cluster/values.yaml disagree on any entry's name, namespace, layer, providers, or wave
+  - MUST: fail when the Catalog in root.yass.yaml and the catalog in cluster/values.yaml disagree on any entry's name, namespace, layer, providers, or wave
   - MUST: validate the generated Talos patches with talosctl against a freshly generated Talos config
   - MUST: prove its own failure paths end to end, with a deliberately broken catalog and a deliberately risky change
-  - MUST: "provide Rego policies that fail on: a targetRevision that is not an exact version; a missing or out-of-order sync-wave; an Application in the wrong AppProject; an Application missing automated sync, prune, selfHeal, retry, CreateNamespace, or ServerSideApply; a Gateway API CRD rendered by any Application other than envoy-gateway; a missing privileged PSA label on a baremetal namespace that requires one; an IRSA role annotation on eks; a Secret with inline data rendered by the cluster/ chart; a non-hook resource that differs between two renders and is not in its Application's ignoreDifferences; and a cluster-scoped kind rendered by a platform-layer Application that platformClusterKinds does not allow; and an image with no tag or digest, or tagged `latest`; and a monitored Application whose chart renders no ServiceMonitor, PodMonitor, or PrometheusRule"
+  - MUST: "provide a Rego policy that fails on a targetRevision that is not an exact version"
+  - MUST: "provide a Rego policy that fails on a missing or out-of-order sync-wave"
+  - MUST: "provide a Rego policy that fails on an Application in the wrong AppProject"
+  - MUST: "provide a Rego policy that fails on an Application missing automated sync, prune, selfHeal, retry, CreateNamespace, or ServerSideApply"
+  - MUST: "provide a Rego policy that fails on a Gateway API CRD rendered by any Application other than envoy-gateway"
+  - MUST: "provide a Rego policy that fails on a missing privileged PSA label on a baremetal namespace that requires one"
+  - MUST: "provide a Rego policy that fails on an IRSA role annotation on eks"
+  - MUST: "provide a Rego policy that fails on a Secret with inline data rendered by the cluster/ chart"
+  - MUST: "provide a Rego policy that fails on a non-hook resource that differs between two renders and is not in its Application's ignoreDifferences"
+  - MUST: "provide a Rego policy that fails on a cluster-scoped kind rendered by a platform-layer Application that platformClusterKinds does not allow"
+  - MUST: "provide a Rego policy that fails on an image with no tag or digest, or tagged `latest`"
+  - MUST: "provide a Rego policy that fails on a monitored Application whose chart renders no ServiceMonitor, PodMonitor, or PrometheusRule"
 ERROR:
+  - WHEN: the Helm or Kustomize version in mise.toml is not the one the pinned Argo CD release bundles
+    MUST: fail, naming the tool and both versions
   - WHEN: a chart cannot be fetched at its pinned version
     MUST: fail, naming the chart, repoURL, and version
   - MUST: fail and report the check that could not run
@@ -87,3 +103,25 @@ ERROR:
   - WHEN: either commit cannot be rendered
     MUST: fail, naming the commit and the render error
   - MUST: fail and report the comparison that could not run
+---
+spec: Verification.E2e
+INPUT:
+  - MUST: "install catalog entries on a kind cluster at their pinned versions, with the values their Applications pass and with their hooks run in phases, as Argo CD runs them"
+  - MUST: "enforce network policies, although the platform runs them in audit mode, so a missing allow rule fails the test"
+  - MUST: generate every credential at random for the run
+RETURN:
+  - MUST: "pass only when an application with one annotation has its traces and metrics stored under its pod's name"
+  - MUST: "pass only when the logs that application prints are found by the pod and namespace fields Grafana links to"
+  - MUST: pass only when the application can reach the collector and can't reach a backend directly
+  - MUST: pass only when Grafana can query VictoriaLogs and VictoriaTraces
+  - MUST: pass only when VPA recommends resources for the application
+  - MUST: pass only when a namespace that was backed up and deleted is restored with the same volume data
+  - MUST-NOT: claim to cover the snapshots of Longhorn, Rook Ceph, EBS, or DigitalOcean, because it uses a test storage driver
+SIDE-EFFECT:
+  - MUST: "name its own kind context in every call, and leave the current kubectl context as it found it"
+  - MUST-NOT: contact any other cluster
+  - WHEN: "`KEEP=1` is not set"
+    MUST: "delete the cluster, whether the run passes or fails"
+ERROR:
+  - WHEN: a check does not pass in time
+    MUST: fail, naming the check and the last output it saw

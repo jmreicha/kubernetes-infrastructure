@@ -61,3 +61,14 @@ tests:
     asserts:
       - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "0" }
       - equal: { path: spec.project, value: core }
+  - it: Prometheus accepts OTLP metrics and labels them with the sending pod
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core, enable: [kube-prometheus-stack] }
+    documentSelector: { path: metadata.name, value: kube-prometheus-stack }
+    asserts:
+      - equal:
+          path: spec.source.helm.valuesObject.prometheus.prometheusSpec.enableOTLPReceiver
+          value: true
+      - contains:
+          path: spec.source.helm.valuesObject.prometheus.prometheusSpec.otlp.promoteResourceAttributes
+          content: k8s.pod.name

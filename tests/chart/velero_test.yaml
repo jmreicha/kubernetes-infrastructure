@@ -1,0 +1,113 @@
+# Velero (ADR 74): where backups go, how it signs in, and which volumes it can snapshot.
+suite: velero
+templates: [templates/applications.yaml]
+set: { layer: platform, enable: [velero], velero: { bucket: backups, region: us-west-2 } }
+tests:
+  - it: is off by default
+    values: [../../examples/doks.yaml]
+    set: { enable: [] }
+    asserts:
+      - notEqual: { path: metadata.name, value: velero }
+  - it: keeps each cluster's backups under its own prefix in the bucket
+    values: [../../examples/eks-minimal.yaml]
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - equal:
+          path: spec.source.helm.valuesObject.configuration.backupStorageLocation
+          value:
+            - name: default
+              provider: aws
+              default: true
+              bucket: backups
+              prefix: eks-minimal
+              config: { region: us-west-2 }
+  - it: reaches another S3-compatible store by path, without the checksums some reject
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { velero.s3Url: https://s3.example.com }
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - equal:
+          path: spec.source.helm.valuesObject.configuration.backupStorageLocation[0].config
+          value:
+            region: us-west-2
+            s3Url: https://s3.example.com
+            s3ForcePathStyle: "true"
+            checksumAlgorithm: ""
+  - it: copies volume data off the cluster
+    values: [../../examples/eks-minimal.yaml]
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - equal:
+          { path: spec.source.helm.valuesObject.configuration.defaultSnapshotMoveData, value: true }
+      - equal: { path: spec.source.helm.valuesObject.deployNodeAgent, value: true }
+  - it: uses Pod Identity when no credentials are given
+    values: [../../examples/eks-minimal.yaml]
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - equal: { path: spec.source.helm.valuesObject.credentials, value: { useSecret: false } }
+  - it: uses the seeded credentials when given
+    values: [../../examples/eks-minimal.yaml]
+    set: { secretRefs.veleroCredentials: op://v/velero/credentials }
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - equal:
+          path: spec.source.helm.valuesObject.credentials
+          value: { useSecret: true, existingSecret: velero-credentials }
+  - it: has no Schedule unless one is set
+    values: [../../examples/eks-minimal.yaml]
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - notExists: { path: spec.source.helm.valuesObject.schedules }
+  - it: backs up every namespace on the given schedule
+    values: [../../examples/eks-minimal.yaml]
+    set: { velero.schedule: 0 3 * * * }
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - equal:
+          path: spec.source.helm.valuesObject.schedules.all-namespaces
+          value:
+            schedule: 0 3 * * *
+            template: { includedNamespaces: ["*"], ttl: 720h }
+  - it: snapshots EBS volumes on eks
+    values: [../../examples/eks-minimal.yaml]
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - lengthEqual: { path: spec.source.helm.valuesObject.extraObjects, count: 1 }
+      - equal:
+          path: 'spec.source.helm.valuesObject.extraObjects[0].metadata.labels["velero.io/csi-volumesnapshot-class"]'
+          value: "true"
+      - equal:
+          { path: "spec.source.helm.valuesObject.extraObjects[0].driver", value: ebs.csi.aws.com }
+  - it: snapshots DigitalOcean volumes on doks
+    values: [../../examples/doks.yaml]
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - equal:
+          path: spec.source.helm.valuesObject.extraObjects[0].driver
+          value: dobs.csi.digitalocean.com
+  - it: takes in-cluster Longhorn snapshots, not Longhorn's own backups
+    values: [../../examples/baremetal.yaml]
+    set: { enable: [velero] }
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - equal:
+          path: spec.source.helm.valuesObject.extraObjects[0].driver
+          value: driver.longhorn.io
+      - equal:
+          path: spec.source.helm.valuesObject.extraObjects[0].parameters
+          value: { type: snap }
+  - it: snapshots Ceph volumes when rook is on
+    values: [../../examples/baremetal-rook.yaml]
+    set: { enable: [rook, velero] }
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - lengthEqual: { path: spec.source.helm.valuesObject.extraObjects, count: 1 }
+      - equal:
+          path: spec.source.helm.valuesObject.extraObjects[0].driver
+          value: rook-ceph.rbd.csi.ceph.com
+  - it: has no snapshot class when Longhorn is disabled, since local-path can't be snapshotted
+    values: [../../examples/baremetal.yaml]
+    set: { enable: [velero], disable: [longhorn] }
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - notExists: { path: spec.source.helm.valuesObject.extraObjects }

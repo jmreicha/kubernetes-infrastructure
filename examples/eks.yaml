@@ -31,7 +31,7 @@ domain: eks.example.com
 # Opt-in components to add: zot, rook, csi-driver-nfs, democratic-csi (baremetal), falco,
 # tetragon, argocd-agent, argocd-agent-principal, authentik, keycloak, oauth2-proxy,
 # kube-prometheus-stack or victoria-metrics-k8s-stack (not both), grafana, arc, openbao,
-# tailscale-operator, chaos-mesh.
+# tailscale-operator, chaos-mesh, velero, vertical-pod-autoscaler, victoria-logs, victoria-traces.
 enable:
   - argocd-agent-principal # accept argocd-agent spokes from other clusters
   - falco # runtime inspection
@@ -41,6 +41,9 @@ enable:
   - grafana # dashboards; needs grafanaAdminPassword
   - openbao # secrets manager; needs openbaoSealKey
   - chaos-mesh # chaos experiments in namespaces annotated chaos-mesh.org/inject=enabled
+  - victoria-logs # container logs from every node
+  - victoria-traces # OpenTelemetry traces
+  - velero # backups to S3; needs velero, veleroRepoPassword
 
 # Optional components to remove: any platform component, longhorn, local-path-provisioner.
 # disable: [kargo]
@@ -88,6 +91,15 @@ oauth2Proxy:
 # arc:
 #   githubConfigUrl: https://github.com/example-org
 #   maxRunners: 5
+
+# S3-compatible bucket for backups (with velero). s3Url is for stores other than AWS S3, and without
+# schedule nothing is backed up until you create a Backup or Schedule. On EKS with AWS S3, Velero
+# signs in with a Pod Identity association for ServiceAccount velero/velero-server.
+velero:
+  bucket: eks-example-backups
+  region: us-west-2
+  # s3Url: https://s3.example.com
+  schedule: 0 3 * * *
 
 # 1Password references read by bootstrap with `op read`; never secret values.
 secretRefs:
@@ -146,3 +158,10 @@ secretRefs:
   # Tailscale OAuth client that owns tag:k8s-operator (with tailscale-operator).
   # tailscaleOauthClientId: op://infra/eks-tailscale/client-id
   # tailscaleOauthClientSecret: op://infra/eks-tailscale/client-secret
+
+  # Password that encrypts volume backups (with velero). Losing it makes them unreadable, and it
+  # can't change after the first backup.
+  veleroRepoPassword: op://infra/eks-velero/repo-password
+
+  # AWS-style credentials file for the bucket (with velero, unless Pod Identity is used).
+  # veleroCredentials: op://infra/eks-velero/credentials

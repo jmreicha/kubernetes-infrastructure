@@ -1,0 +1,19 @@
+# Vertical Pod Autoscaler (ADR 76).
+suite: vertical-pod-autoscaler
+templates: [templates/applications.yaml]
+set: { layer: platform }
+tests:
+  - it: is off by default
+    values: [../../examples/eks-minimal.yaml]
+    set: { coreOnly: false }
+    asserts:
+      - notEqual: { path: metadata.name, value: vertical-pod-autoscaler }
+  - it: enabling it lets pods start when its webhook is down
+    values: [../../examples/eks-minimal.yaml]
+    set: { enable: [vertical-pod-autoscaler] }
+    documentSelector: { path: metadata.name, value: vertical-pod-autoscaler }
+    asserts:
+      - equal: { path: spec.destination.namespace, value: vpa }
+      - equal:
+          path: spec.source.helm.valuesObject.admissionController.mutatingWebhookConfiguration.failurePolicy
+          value: Ignore

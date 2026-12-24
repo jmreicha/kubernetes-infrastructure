@@ -6,6 +6,8 @@ Argo CD. One values file per cluster; everything else is shared and pinned.
 
 ## How it works
 
+![The platform team edits one cluster file; Argo CD reads the repo and installs the core layer, then the platform layer](docs/diagrams/platform-overview.drawio.svg)
+
 A cluster comes up in three layers, each waiting for the one before it to be Synced and Healthy:
 
 | Layer     | What                                                                | Installed by                      |
@@ -27,7 +29,21 @@ A cluster comes up in three layers, each waiting for the one before it to be Syn
   change before it merges.
 
 The specs in [`root.yass.yaml`](root.yass.yaml) and [`docs/spec/`](docs/spec/) are the contract the code
-is built against; [`docs/design.md`](docs/design.md) explains the design, and [`docs/adr/`](docs/adr/) records the decisions behind it.
+is built against; [`docs/design.md`](docs/design.md) explains the design, [`docs/send-telemetry.md`](docs/send-telemetry.md) shows application teams how to plug in, and [`docs/adr/`](docs/adr/) records the decisions behind it.
+
+## What applications get
+
+Application teams add a resource to their own namespace, and the platform runs what's behind it:
+
+![What an application adds, which components act on it, and what the application gets, for telemetry, secrets, storage, traffic, scaling, Kafka, databases, and VMs](docs/diagrams/platform-app-view.drawio.svg)
+
+Both diagrams are pages of [`platform-overview.drawio`](docs/diagrams/platform-overview.drawio). Edit that file,
+then export each page again:
+
+```bash
+drawio --export --embed-diagram --optimize-svg --format svg --border 10 --page-index 1 --output docs/diagrams/platform-overview.drawio.svg docs/diagrams/platform-overview.drawio
+drawio --export --embed-diagram --optimize-svg --format svg --border 10 --page-index 2 --output docs/diagrams/platform-app-view.drawio.svg docs/diagrams/platform-overview.drawio
+```
 
 ## Layout
 
@@ -102,7 +118,7 @@ Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back 
   `scripts/talos-registry-patch clusters/<name>.yaml` to the Talos machine config.
 - **Upgrade a project:** Renovate opens the PR; to do it by hand, bump `version` in
   `cluster/values.yaml`.
-- **Add a project:** add a catalog entry to `cluster/values.yaml` and to the `Catalog` table in
+- **Add a project:** add a catalog entry to `cluster/values.yaml` and to the `Catalog` in
   `root.yass.yaml`, add any per-project rules to the spec under `docs/spec/`, and update the expected
   Applications in `tests/chart/layers_test.yaml`.
 
@@ -113,6 +129,7 @@ Everything runs through prek:
 ```bash
 prek run --all-files                       # fast: format, lint, specs, Rego, chart, and bats tests
 prek run --all-files --hook-stage manual   # render every fixture, kwok API dry-run (Docker), risk check
+mise exec -- scripts/verify-e2e            # telemetry, backup, and VPA on a kind cluster (Docker)
 ```
 
 Commits run the fast hooks; CI (`.github/workflows/ci.yaml`, job Lint/Test) runs both.

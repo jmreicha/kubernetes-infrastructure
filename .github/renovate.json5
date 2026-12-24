@@ -1,6 +1,9 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["config:base", "helpers:pinGitHubActionDigests", ":disableDependencyDashboard"],
+  // archive/ isn't deployed, and its PRs would use up prConcurrentLimit. Setting this also replaces
+  // the preset's list, which skips tests/ and the CRD catalog pin in it.
+  ignorePaths: ["archive/**", "**/node_modules/**"],
   // Catalog pins in cluster/values.yaml (root.yass.yaml GitOpsConventions).
   customManagers: [
     {
@@ -52,6 +55,15 @@
     },
     {
       customType: "regex",
+      description: "Grafana plugins pinned in catalog values; their tags have a v that the pin doesn't",
+      managerFilePatterns: ["/^cluster/values\\.yaml$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s+- [^\\s@]+@(?<currentValue>\\S+)",
+      ],
+      extractVersionTemplate: "^v(?<version>.+)$",
+    },
+    {
+      customType: "regex",
       description: "prek version in CI, kept in step with mise.toml",
       managerFilePatterns: ["/^\\.github/workflows/ci\\.yaml$/"],
       matchStrings: ["prek-version: (?<currentValue>\\S+)"],
@@ -69,27 +81,77 @@
       depNameTemplate: "CustomResourceDefinition/catalog",
       packageNameTemplate: "CustomResourceDefinition/catalog",
     },
+    {
+      customType: "regex",
+      description: "Test storage driver for scripts/verify-e2e",
+      managerFilePatterns: ["/^tests/tool-versions\\.env$/"],
+      matchStrings: ["CSI_HOSTPATH_REF=(?<currentValue>\\S+)"],
+      datasourceTemplate: "github-tags",
+      depNameTemplate: "kubernetes-csi/csi-driver-host-path",
+      packageNameTemplate: "kubernetes-csi/csi-driver-host-path",
+    },
   ],
   labels: ["dependencies"],
   minimumReleaseAge: "7 days",
   packageRules: [
+    // Tooling merges itself once every check is green (ADR 73). Catalog updates never do: Argo CD
+    // deploys them. platformAutomerge is off because GitHub waits only for the required checks.
+    {
+      matchManagers: ["mise"],
+      automerge: true,
+      platformAutomerge: false,
+    },
+    {
+      // Not the e2e tier's pins: CI doesn't run it, so green checks say nothing about them.
+      matchFileNames: ["tests/tool-versions.env"],
+      matchDepNames: ["CustomResourceDefinition/catalog"],
+      automerge: true,
+      platformAutomerge: false,
+    },
+    {
+      matchManagers: ["pre-commit", "github-actions"],
+      matchUpdateTypes: ["minor", "patch", "pin", "digest"],
+      groupName: "auto-update",
+      automerge: true,
+      platformAutomerge: false,
+    },
+    {
+      // These follow the pinned Argo CD (ADR 26); scripts/check-argo-tools fails when they drift.
+      matchManagers: ["mise"],
+      matchDepNames: ["helm", "kustomize"],
+      enabled: false,
+    },
+    {
+      // kubectl stays on the clusters' Kubernetes minor version.
+      matchManagers: ["mise"],
+      matchDepNames: ["kubectl"],
+      matchUpdateTypes: ["major", "minor"],
+      enabled: false,
+    },
+    {
+      // Velero supports one minor of its AWS plugin at a time; read the plugin's table when it bumps.
+      matchDepNames: ["velero", "velero/velero-plugin-for-aws"],
+      groupName: "velero",
+    },
+    {
+      // Later charts carry a VPA that doesn't support Kubernetes 1.34 (ADR 76). Raise with the clusters.
+      matchDepNames: ["vertical-pod-autoscaler"],
+      allowedVersions: "<0.10.0",
+    },
     {
       // mise.toml and ci.yaml pin prek separately; bump them in one PR.
       groupName: "prek",
-      matchPackageNames: ["prek", "j178/prek"],
-    },
-    {
       automerge: true,
-      automergeSchedule: ["before 3:00am"],
-      automergeType: "branch",
-      groupName: "auto-update",
-      ignoreTests: true,
-      managers: ["pre-commit"],
-      matchUpdateTypes: ["minor", "patch", "pin", "digest"],
+      platformAutomerge: false,
+      matchPackageNames: ["prek", "j178/prek"],
     },
   ],
   "pre-commit": {
     enabled: true,
+  },
+  // Images in the e2e fixture.
+  kubernetes: {
+    managerFilePatterns: ["/^tests/e2e/(app|s3)\\.yaml$/"],
   },
   prConcurrentLimit: 5,
   recreateClosed: true,
