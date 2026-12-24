@@ -31,7 +31,7 @@ domain: do.example.com
 # Opt-in components to add: zot, rook, csi-driver-nfs, democratic-csi (baremetal), falco,
 # tetragon, argocd-agent, argocd-agent-principal, authentik, keycloak, oauth2-proxy,
 # kube-prometheus-stack or victoria-metrics-k8s-stack (not both), grafana, arc, openbao,
-# tailscale-operator, chaos-mesh.
+# tailscale-operator, chaos-mesh, velero.
 enable:
   - argocd-agent # report this cluster's Argo CD to a hub; needs argocdAgent
   - tetragon # runtime inspection
@@ -84,6 +84,15 @@ argocdAgent:
 arc:
   githubConfigUrl: https://github.com/example-org
   maxRunners: 5
+
+# S3-compatible bucket for backups (with velero). s3Url is for stores other than AWS S3, and without
+# schedule nothing is backed up until you create a Backup or Schedule. On EKS with AWS S3, Velero
+# signs in with a Pod Identity association for ServiceAccount velero/velero-server.
+# velero:
+#   bucket: example-backups
+#   region: us-east-1
+#   s3Url: https://s3.example.com
+#   schedule: 0 3 * * *
 
 # 1Password references read by bootstrap with `op read`; never secret values.
 secretRefs:
@@ -142,3 +151,10 @@ secretRefs:
   # Tailscale OAuth client that owns tag:k8s-operator (with tailscale-operator).
   # tailscaleOauthClientId: op://infra/doks-tailscale/client-id
   # tailscaleOauthClientSecret: op://infra/doks-tailscale/client-secret
+
+  # Password that encrypts volume backups (with velero). Losing it makes them unreadable, and it
+  # can't change after the first backup.
+  # veleroRepoPassword: op://infra/doks-velero/repo-password
+
+  # AWS-style credentials file for the bucket (with velero, unless Pod Identity is used).
+  # veleroCredentials: op://infra/doks-velero/credentials

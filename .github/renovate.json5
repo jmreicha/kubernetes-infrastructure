@@ -109,6 +109,11 @@
       enabled: false,
     },
     {
+      // Velero supports one minor of its AWS plugin at a time; read the plugin's table when it bumps.
+      matchDepNames: ["velero", "velero/velero-plugin-for-aws"],
+      groupName: "velero",
+    },
+    {
       // mise.toml and ci.yaml pin prek separately; bump them in one PR.
       groupName: "prek",
       automerge: true,

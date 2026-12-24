@@ -2,7 +2,7 @@
 ---
 description: >
   The platform layer. What applications consume: provisioning, autoscaling, restarts,
-  image updates, PR validation, load testing, schema migrations, environment promotion, Kafka,
+  image updates, backups, PR validation, load testing, schema migrations, environment promotion, Kafka,
   databases, and on bare metal, virtual machines.
 version: v1
 ---
@@ -55,6 +55,22 @@ SIDE-EFFECT:
     SEE: ./bootstrap@SecretSeed
   - WHEN: chaos-mesh is enabled
     MUST: "install Chaos Mesh in `chaos-mesh` with its daemon on containerd at `/run/containerd/containerd.sock`, webhook and daemon certificates from cert-manager, experiments limited to namespaces annotated `chaos-mesh.org/inject=enabled`, the dashboard in token security mode with no route, and the DNS chaos server"
+  - WHEN: velero is enabled
+    MUST: "install Velero with one backup location, the S3-compatible bucket `velero.bucket` in `velero.region`, under the prefix clusterName"
+  - WHEN: velero is enabled
+    MUST: "copy volume data out of CSI snapshots into the bucket, so a backup survives the loss of the storage system"
+  - WHEN: velero is enabled and a CSI driver this project knows backs the default StorageClass
+    MUST: "give that driver a VolumeSnapshotClass labelled for Velero"
+  - WHEN: velero is enabled
+    MUST: "encrypt volume data with the repository password seeded by SecretSeed, never the default password Velero publishes"
+  - WHEN: velero is enabled and `velero.s3Url` is present
+    MUST: "reach the bucket at `velero.s3Url` with path-style addressing"
+  - WHEN: velero is enabled and `velero.schedule` is present
+    MUST: "back up every namespace on that cron schedule, keeping each backup for 30 days"
+  - WHEN: velero is enabled and `velero.schedule` is not present
+    MUST-NOT: "create a Schedule"
+  - WHEN: velero is enabled and `secretRefs.veleroCredentials` is not present
+    MUST: "sign in to S3 through EKS Pod Identity"
   - WHEN: tailscale-operator is enabled
     MUST: "install the Tailscale operator in `tailscale` with its CRDs and the `tailscale` IngressClass, authenticated by the OAuth client in the Secret seeded by SecretSeed, as tailnet device `<clusterName>-tailscale-operator`, with the API server proxy off and no Connector"
     SEE: ./bootstrap@SecretSeed

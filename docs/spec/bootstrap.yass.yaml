@@ -89,6 +89,10 @@ RETURN:
   - WHEN: tailscale-operator is enabled
     USES: ../../root@Catalog
     MUST: "yield, in the namespace the Catalog gives it, the Secret `operator-oauth` holding `client_id` and `client_secret`, read without trailing newlines because the operator doesn't trim them"
+  - WHEN: velero is enabled
+    MUST: "yield, in namespace `velero`, the Secret `velero-repo-credentials` holding the repository password as `repository-password`, read without a trailing newline because Velero uses every byte"
+  - WHEN: velero is enabled and `secretRefs.veleroCredentials` is present
+    MUST: "yield, in namespace `velero`, the Secret `velero-credentials` holding the credentials file as `cloud`"
   - WHEN: openbao is enabled
     MUST: "yield, in namespace `openbao`, the Secret `openbao-seal` holding the static seal key as `key`, read without a trailing newline because OpenBao doesn't trim it"
   - WHEN: arc is enabled

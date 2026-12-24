@@ -186,6 +186,7 @@ content:
   strimzi:                      { chart: strimzi-kafka-operator,              repoURL: https://strimzi.io/charts,                                                     namespace: strimzi,              layer: platform,  providers: "eks,baremetal,doks", wave: 3, category: data }
   tailscale-operator:           { chart: tailscale-operator,                  repoURL: https://pkgs.tailscale.com/helmcharts,                                         namespace: tailscale,            layer: platform,  providers: "eks,baremetal,doks", wave: 3, category: networking }
   tetragon:                     { chart: tetragon,                            repoURL: https://helm.cilium.io,                                                        namespace: kube-system,          layer: core,      providers: "eks,baremetal,doks", wave: 2, category: security }
+  velero:                       { chart: velero,                              repoURL: https://vmware-tanzu.github.io/helm-charts,                                    namespace: velero,               layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: storage }
   victoria-metrics-k8s-stack:   { chart: victoria-metrics-k8s-stack,          repoURL: https://victoriametrics.github.io/helm-charts,                                 namespace: monitoring,           layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability }
   zot:                          { chart: zot,                                 repoURL: https://zotregistry.dev/helm-charts,                                           namespace: zot,                  layer: core,      providers: "baremetal",          wave: 2, category: system }
 ---
@@ -201,7 +202,7 @@ content: |
   it in `enable`; every other entry is always installed. Every platform-layer entry, longhorn,
   and local-path-provisioner are optional; zot, rook, csi-driver-nfs, democratic-csi,
   falco, tetragon, argocd-agent, argocd-agent-principal, authentik, keycloak, oauth2-proxy,
-  kube-prometheus-stack, victoria-metrics-k8s-stack, grafana, arc, openbao, tailscale-operator, and chaos-mesh are opt-in. rook-ceph-cluster is
+  kube-prometheus-stack, victoria-metrics-k8s-stack, grafana, arc, openbao, tailscale-operator, chaos-mesh, and velero are opt-in. rook-ceph-cluster is
   installed only when rook is enabled, and arc-runners only when arc is enabled. prometheus-operator-crds is installed only when
   kube-prometheus-stack or victoria-metrics-k8s-stack is enabled; the two are never enabled together.
   An entry may carry `monitor`, values that make its chart render a ServiceMonitor or PodMonitor,
@@ -209,8 +210,8 @@ content: |
   monitored if it is monitorByDefault or listed in the cluster values' `monitor.add`, and not listed
   in `monitor.remove`; its `monitor` values are merged over its values. Monitored by default:
   cilium, argo-cd, cert-manager, external-secrets, falco, tetragon, external-dns,
-  aws-load-balancer-controller, aws-ebs-csi-driver, longhorn, rook-ceph-cluster, karpenter, and
-  kube-state-metrics. An entry without `monitor` renders no ServiceMonitor or PodMonitor.
+  aws-load-balancer-controller, aws-ebs-csi-driver, longhorn, rook-ceph-cluster, karpenter,
+  kube-state-metrics, and velero. An entry without `monitor` renders no ServiceMonitor or PodMonitor.
   local-path-provisioner is installed only when longhorn is disabled and rook is not enabled.
   local-path-provisioner and the gatekeeper-library templates are sourced from git; every other
   entry is a Helm chart.

@@ -44,6 +44,14 @@ skipMonitors: false
 arc:
   githubConfigUrl: ""
   maxRunners: 5
+# Backups (when velero is enabled): an S3-compatible bucket, and a cron schedule for backing up.
+velero:
+  bucket: ""
+  region: ""
+  # Endpoint of a store other than AWS S3.
+  s3Url: ""
+  schedule: ""
+
 # Upstream registries the pull-through cache (zot) mirrors, by host.
 pullThroughCacheRegistries:
   docker.io: https://registry-1.docker.io
@@ -67,6 +75,7 @@ privilegedNamespaces:
     monitoring,
     tailscale,
     chaos-mesh,
+    velero,
   ]
 
 # Cluster-scoped kinds the platform AppProject may create.
@@ -81,6 +90,8 @@ platformClusterKinds:
   - { group: scheduling.k8s.io, kind: PriorityClass }
   # An IngressClass only names a controller (tailscale-operator, ADR 70).
   - { group: networking.k8s.io, kind: IngressClass }
+  # Only names a CSI driver to snapshot with (velero, ADR 74).
+  - { group: snapshot.storage.k8s.io, kind: VolumeSnapshotClass }
   - { group: cdi.kubevirt.io, kind: CDI }
   - { group: operators.coreos.com, kind: OLMConfig }
   - { group: everest.percona.com, kind: DataImporter }
@@ -952,6 +963,107 @@ catalog:
           enabled: true
           serviceMonitor:
             enabled: true
+
+  # Backups (ADR 74): one S3-compatible bucket; bootstrap seeds the passwords.
+  - name: velero
+    chart: velero
+    repoURL: https://vmware-tanzu.github.io/helm-charts
+    version: 12.2.6
+    namespace: velero
+    layer: platform
+    optIn: true
+    providers: [eks, baremetal, doks]
+    wave: 4
+    category: storage
+    monitor: |
+      metrics:
+        serviceMonitor: { enabled: true, autodetect: false }
+        nodeAgentPodMonitor: { enabled: true, autodetect: false }
+        prometheusRule:
+          enabled: true
+          autodetect: false
+          spec:
+            - alert: VeleroBackupNotSuccessful
+              expr: velero_backup_last_status{schedule!=""} != 1
+              for: 15m
+              labels: { severity: warning }
+              annotations:
+                summary: The last Velero backup from schedule {{ $labels.schedule }} did not succeed.
+    monitorByDefault: true
+    values: |
+      # Argo CD applies the chart's CRDs, so the kubectl hook Job isn't needed.
+      upgradeCRDs: false
+      initContainers:
+        - name: velero-plugin-for-aws
+          # Each plugin minor supports one Velero minor (1.14 goes with 1.18).
+          # renovate: datasource=docker depName=velero/velero-plugin-for-aws
+          image: velero/velero-plugin-for-aws:v1.14.5
+          volumeMounts:
+            - { mountPath: /target, name: plugins }
+      {{- if (.Values.secretRefs | default dict).veleroCredentials }}
+      credentials:
+        useSecret: true
+        existingSecret: velero-credentials
+      {{- else }}
+      # EKS Pod Identity on the velero-server ServiceAccount.
+      credentials:
+        useSecret: false
+      {{- end }}
+      # Volumes go through CSI, not the cloud provider's snapshot API.
+      snapshotsEnabled: false
+      deployNodeAgent: true
+      configuration:
+        features: EnableCSI
+        defaultSnapshotMoveData: true
+        backupStorageLocation:
+          - name: default
+            provider: aws
+            default: true
+            bucket: {{ .Values.velero.bucket | quote }}
+            prefix: {{ .Values.clusterName | quote }}
+            config:
+              region: {{ .Values.velero.region | quote }}
+              {{- with .Values.velero.s3Url }}
+              s3Url: {{ . | quote }}
+              s3ForcePathStyle: "true"
+              # Ceph, Backblaze B2, and others reject the AWS SDK's default checksums.
+              checksumAlgorithm: ""
+              {{- end }}
+      {{- with .Values.velero.schedule }}
+      schedules:
+        all-namespaces:
+          schedule: {{ . | quote }}
+          template:
+            includedNamespaces: ["*"]
+            ttl: 720h
+      {{- end }}
+      {{- $driver := get (dict "eks" "ebs.csi.aws.com" "doks" "dobs.csi.digitalocean.com") .Values.provider }}
+      {{- if eq .Values.provider "baremetal" }}
+      {{- if has "rook" .Values.enable }}{{ $driver = "rook-ceph.rbd.csi.ceph.com" }}
+      {{- else if not (has "longhorn" .Values.disable) }}{{ $driver = "driver.longhorn.io" }}{{ end }}
+      {{- end }}
+      {{- with $driver }}
+      extraObjects:
+        - apiVersion: snapshot.storage.k8s.io/v1
+          kind: VolumeSnapshotClass
+          metadata:
+            name: velero
+            labels:
+              velero.io/csi-volumesnapshot-class: "true"
+          driver: {{ . }}
+          # The snapshot only lives until its data is in the bucket.
+          deletionPolicy: Delete
+          {{- if eq . "driver.longhorn.io" }}
+          parameters:
+            # Longhorn's default type needs its own backup target.
+            type: snap
+          {{- else if eq . "rook-ceph.rbd.csi.ceph.com" }}
+          parameters:
+            clusterID: rook-ceph
+            csi.storage.k8s.io/snapshotter-secret-name: rook-csi-rbd-provisioner
+            csi.storage.k8s.io/snapshotter-secret-namespace: rook-ceph
+          {{- end }}
+      {{- end }}
 
   # -- observability --
   - name: k6-operator

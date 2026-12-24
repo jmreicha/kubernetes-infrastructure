@@ -393,3 +393,40 @@ test_tailscale_with_oauth_client_passes if {
 		}),
 	})
 }
+
+velero_catalog := array.concat(catalog, [{"name": "velero", "layer": "platform", "optIn": true}])
+
+velero_eks := object.union(base_eks, {
+	"enable": ["velero"], "velero": {"bucket": "b", "region": "us-west-2"},
+	"secretRefs": object.union(base_eks.secretRefs, {"veleroRepoPassword": "op://v/velero/repo-password"}),
+})
+
+test_velero_on_eks_passes_without_credentials if count(values.deny) == 0 with data.catalog as velero_catalog with input as velero_eks
+
+test_velero_needs_its_settings_and_repo_password if {
+	d := values.deny with data.catalog as velero_catalog with input as object.union(object.remove(velero_eks, ["velero", "secretRefs"]), {"secretRefs": base_eks.secretRefs})
+	d["missing required key: velero"]
+	d["missing required key: secretRefs.veleroRepoPassword"]
+}
+
+test_velero_needs_credentials_for_another_store if {
+	d := values.deny with data.catalog as velero_catalog with input as object.union(velero_eks, {"velero": {"s3Url": "https://s3.example.com"}})
+	d["missing required key: secretRefs.veleroCredentials"]
+}
+
+test_velero_needs_credentials_off_eks if {
+	d := values.deny with data.catalog as velero_catalog with input as object.union(velero_eks, {"provider": "doks"})
+	d["missing required key: secretRefs.veleroCredentials"]
+}
+
+test_velero_settings_without_enable_denied if {
+	d := values.deny with data.catalog as velero_catalog with input as object.union(velero_eks, {"enable": []})
+	d["velero is only allowed when velero is enabled"]
+}
+
+test_velero_settings_shape_checked if {
+	every bad in [{"bucket": ""}, {"region": 1}, {"s3Url": "s3.example.com"}, {"schedule": 3}, {"buckett": "b"}] {
+		d := values.deny with data.catalog as velero_catalog with input as object.union(velero_eks, {"velero": bad})
+		d["velero needs bucket and region (strings), and optionally s3Url (http or https URL) and schedule (cron string)"]
+	}
+}

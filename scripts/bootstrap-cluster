@@ -126,6 +126,11 @@ opted_in keycloak && seed keycloak keycloak \
 opted_in tailscale-operator && SEED_NO_NEWLINE=1 seed tailscale operator-oauth \
   "client_id=$(val .secretRefs.tailscaleOauthClientId)" "client_secret=$(val .secretRefs.tailscaleOauthClientSecret)"
 opted_in openbao && SEED_NO_NEWLINE=1 seed openbao openbao-seal "key=$(val .secretRefs.openbaoSealKey)"
+# Velero would otherwise encrypt volume data with a password it publishes, and it doesn't trim this one.
+opted_in velero && SEED_NO_NEWLINE=1 seed velero velero-repo-credentials \
+  "repository-password=$(val .secretRefs.veleroRepoPassword)"
+opted_in velero && [ -n "$(val '.secretRefs.veleroCredentials // ""')" ] \
+  && seed velero velero-credentials "cloud=$(val .secretRefs.veleroCredentials)"
 # arc-runners reads the GitHub App by these keys (githubConfigSecret).
 opted_in arc && seed arc-runners arc-github-app "github_app_id=$(val .secretRefs.arcGithubAppId)" \
   "github_app_installation_id=$(val .secretRefs.arcGithubAppInstallationId)" \

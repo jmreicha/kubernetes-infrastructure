@@ -57,6 +57,18 @@ INPUT:
     MUST: "give `monitor.add` and `monitor.remove` no effect"
   - WHEN: tailscale-operator is enabled
     MUST: "carry `secretRefs.tailscaleOauthClientId` and `secretRefs.tailscaleOauthClientSecret`, op:// references to a Tailscale OAuth client"
+  - WHEN: velero is enabled
+    MUST: "carry `velero.bucket` and `velero.region`, the S3-compatible bucket backups go to"
+  - WHEN: velero is enabled
+    MAY: "carry `velero.s3Url`, the endpoint of a store other than AWS S3"
+  - WHEN: velero is enabled
+    MAY: "carry `velero.schedule`, a cron expression"
+  - WHEN: velero is enabled
+    MUST: "carry `secretRefs.veleroRepoPassword`, an op:// reference to the password that encrypts volume data"
+  - WHEN: velero is enabled and `velero.s3Url` is present
+    MUST: "carry `secretRefs.veleroCredentials`, an op:// reference to an AWS-style credentials file"
+  - WHEN: velero is enabled on a provider without Pod Identity
+    MUST: "carry `secretRefs.veleroCredentials`, an op:// reference to an AWS-style credentials file"
   - WHEN: openbao is enabled
     MUST: "carry `secretRefs.openbaoSealKey`, an op:// reference to a 32-byte key in hex (64 characters)"
   - WHEN: arc is enabled
@@ -89,7 +101,7 @@ ERROR:
   - WHEN: "`defaultStorageClass` is present while longhorn or local-path-provisioner is not disabled, rook is enabled, or the Catalog does not offer longhorn for the provider"
     USES: ../../root@Catalog
     MUST: be rejected, because the cluster would have two candidate default StorageClasses
-  - WHEN: "`authentik`, `keycloak`, `oauth2Proxy`, `arc`, `nfs`, or `democraticCsi` is present while that component is not enabled"
+  - WHEN: "`authentik`, `keycloak`, `oauth2Proxy`, `arc`, `velero`, `nfs`, or `democraticCsi` is present while that component is not enabled"
     MUST: be rejected
   - WHEN: clusterName does not match the file name without .yaml
     MUST: be rejected, naming both values
