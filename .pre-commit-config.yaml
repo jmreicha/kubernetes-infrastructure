@@ -54,8 +54,8 @@ repos:
         priority: 2
 
   # --- Read-only checks ---
-  - repo: https://github.com/jdx/jactionlint
-    rev: v2.1.0
+  - repo: https://github.com/jdx/arbitre
+    rev: v3.0.0
     hooks:
       - id: jactionlint
         name: lint gha workflow files (jactionlint)
