@@ -43,6 +43,8 @@ SIDE-EFFECT:
   - MUST: seed every Secret before any core Application is applied
     SEE: SecretSeed
   - MUST: apply the AppProjects and the cluster root Application last, rendered from the cluster/ chart with layer=cluster
+  - WHEN: "the cluster values carry `valuesRepo`"
+    MUST: "render every root Application with two sources, the cluster/ chart from this repo and the values file from `valuesRepo` as `$values`, and let the core AppProject read `valuesRepo.url`"
 ERROR:
   - WHEN: the kubeconfig context cannot reach the API server
     MUST: fail before installing anything, naming the context
@@ -61,7 +63,7 @@ INVARIANT:
 ---
 spec: SecretSeed
 INPUT:
-  - MUST: "read each secret with `op read`, using the op:// reference named for it in the cluster values"
+  - MUST: "read each secret with `op read`, using the op:// reference named for it in the cluster values, with `${OP_VAULT}` replaced by the environment's `OP_VAULT`"
     CONFORMS: ./values@ClusterValues::INPUT
 RETURN:
   - MUST: "yield, in namespace `onepassword`, the Connect credentials and operator token Secrets the connect chart expects"
@@ -102,11 +104,15 @@ RETURN:
     MUST: "yield, in the namespace the Catalog gives it, the Secret `grafana` holding the admin user `admin` and the admin password"
   - WHEN: the cluster values carry a domain and kubechecks is not disabled
     MUST: "yield, in namespace `kubechecks`, a Secret holding the GitHub token read with `op read` and an Argo CD API token for a local `kubechecks` account, generated once Argo CD is running"
+  - WHEN: "`secretRefs.valuesRepoToken` is present"
+    MUST: "yield, in namespace `argocd`, the repository Secret `values-repo` labelled `argocd.argoproj.io/secret-type=repository`, holding `valuesRepo.url`, a user name, and the token read without a trailing newline"
 SIDE-EFFECT:
   - MUST: create each namespace and Secret before the Application that reads it is applied
   - MUST: leave a Secret that already exists unchanged, so a re-run changes nothing and generates no new Argo CD token
   - MUST-NOT: write any secret value to git, to a file, or to a log
 ERROR:
+  - WHEN: "a reference names its vault as `${OP_VAULT}` and `OP_VAULT` is unset"
+    MUST: fail before touching the cluster, naming OP_VAULT
   - WHEN: "`op read` fails for any reference"
     MUST: fail the bootstrap layer before any core Application is applied, naming the reference and never printing a value
   - MUST: fail the bootstrap layer and report the step

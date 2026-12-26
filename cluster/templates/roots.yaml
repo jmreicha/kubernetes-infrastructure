@@ -24,17 +24,38 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
+  {{- $file := required "clusterValuesFile is required" $.Values.clusterValuesFile }}
+  {{- $repo := $.Values.valuesRepo | default dict }}
+  {{- /* Values kept in another repo come in as a second source, so this chart stays the same for every cluster. */}}
+  {{- if $repo.url }}
+  sources:
+    - repoURL: {{ $.Values.gitRepo }}
+      targetRevision: {{ $.Values.gitRevision }}
+      path: cluster
+      helm:
+        valueFiles:
+          - $values/{{ $file }}
+        parameters:
+          - name: layer
+            value: {{ .layer }}
+          - name: clusterValuesFile
+            value: {{ $file }}
+    - repoURL: {{ $repo.url }}
+      targetRevision: {{ $repo.revision | default "main" }}
+      ref: values
+  {{- else }}
   source:
     repoURL: {{ $.Values.gitRepo }}
     targetRevision: {{ $.Values.gitRevision }}
     path: cluster
     helm:
       valueFiles:
-        - ../{{ required "clusterValuesFile is required" $.Values.clusterValuesFile }}
+        - ../{{ $file }}
       parameters:
         - name: layer
           value: {{ .layer }}
         - name: clusterValuesFile
-          value: {{ $.Values.clusterValuesFile }}
+          value: {{ $file }}
+  {{- end }}
   {{- include "apps.syncPolicy" . | nindent 2 }}
 {{- end }}

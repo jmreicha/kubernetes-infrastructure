@@ -430,3 +430,21 @@ test_velero_settings_shape_checked if {
 		d["velero needs bucket and region (strings), and optionally s3Url (http or https URL) and schedule (cron string)"]
 	}
 }
+
+values_repo := {"url": "https://github.com/example/infra-live.git", "revision": "main", "path": "kubernetes/clusters/a.yaml"}
+
+test_values_repo_passes if {
+	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"valuesRepo": values_repo, "secretRefs": object.union(base_bm.secretRefs, {"valuesRepoToken": "op://${OP_VAULT}/infra-live-argocd/token"})})
+}
+
+test_values_repo_needs_url_and_path if {
+	values.deny["valuesRepo needs url (an https Git URL) and path (string)"] with data.catalog as catalog with input as object.union(base_bm, {"valuesRepo": {"revision": "main"}})
+}
+
+test_values_repo_path_must_name_the_cluster if {
+	values.deny["valuesRepo.path must end in /a.yaml, the file named for clusterName"] with data.catalog as catalog with input as object.union(base_bm, {"valuesRepo": object.union(values_repo, {"path": "kubernetes/clusters/other.yaml"})})
+}
+
+test_values_repo_token_without_repo_denied if {
+	values.deny["secretRefs.valuesRepoToken is only allowed with valuesRepo"] with data.catalog as catalog with input as object.union(base_bm, {"secretRefs": object.union(base_bm.secretRefs, {"valuesRepoToken": "op://v/i/f"})})
+}

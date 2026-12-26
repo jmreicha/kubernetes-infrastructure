@@ -7,7 +7,10 @@ version: v1
 ---
 spec: ClusterValues
 INPUT:
-  - MUST: "be a YAML mapping at `clusters/<cluster-name>.yaml`"
+  - MUST: "be a YAML mapping at `clusters/<cluster-name>.yaml`, or at `valuesRepo.path` in the repo `valuesRepo.url`"
+  - MAY: "carry `valuesRepo`, with `url` (an https Git URL), `path` (ending in `/<cluster-name>.yaml`), and optionally `revision` (default `main`), naming another repo that holds this file, so that repo can keep the values for its clusters while this one keeps the platform"
+  - WHEN: "`valuesRepo` names a private repo"
+    MUST: "carry `secretRefs.valuesRepoToken`, an op:// reference to a read-only token for it"
   - MUST: "carry `clusterName`, a string equal to `<cluster-name>` in the file name"
   - MUST: "carry `provider`, exactly one of `eks`, `baremetal`, or `doks`"
   - WHEN: provider is eks or baremetal
@@ -109,4 +112,5 @@ ERROR:
 SIDE-EFFECT:
   - MUST-NOT: "carry a secret value"
   - MUST: "carry each secret only as an op:// reference, which SecretSeed resolves"
+  - MAY: "name the vault in a reference as `${OP_VAULT}`, so one values file serves whichever vault the environment names"
     SEE: ./bootstrap@SecretSeed

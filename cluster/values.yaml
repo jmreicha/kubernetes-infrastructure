@@ -6,6 +6,8 @@ gitRepo: https://github.com/jmreicha/kubernetes-infrastructure.git
 gitRevision: main
 # Path from the repo root to this cluster's values file; set by bootstrap.sh.
 clusterValuesFile: ""
+# The Git repo holding clusterValuesFile, when it isn't this one: {url, revision, path}.
+valuesRepo: {}
 
 # Cluster values defaults (see docs/spec/values).
 provider: ""
