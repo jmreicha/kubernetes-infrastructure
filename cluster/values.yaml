@@ -14,8 +14,6 @@ provider: ""
 clusterName: ""
 domain: ""
 coreOnly: false
-# Catalog entries marked `optional` are installed unless named here.
-disable: []
 # Catalog entries marked `optIn` are installed only when named here.
 enable: []
 pullThroughCacheIp: ""
@@ -279,7 +277,7 @@ catalog:
     version: 1.13.0
     namespace: longhorn-system
     layer: core
-    optional: true
+    optIn: true
     providers: [baremetal]
     wave: 1
     category: storage
@@ -294,7 +292,7 @@ catalog:
       preUpgradeChecker:
         jobEnabled: false
 
-  # Rook Ceph replaces Longhorn (values policy requires longhorn disabled); enable: [rook] adds both.
+  # Rook Ceph, in place of Longhorn; enable: [rook] adds both entries.
   - name: rook
     chart: rook-ceph
     repoURL: https://charts.rook.io/release
@@ -401,11 +399,10 @@ catalog:
     version: v0.0.39
     namespace: local-path-storage
     layer: core
-    optional: true
+    optIn: true
     providers: [baremetal]
     wave: 1
     category: storage
-    when: '{{ and (has "longhorn" .Values.disable) (not (has "rook" .Values.enable)) }}'
     values: |
       storageClass:
         defaultClass: true
@@ -1034,7 +1031,7 @@ catalog:
     version: 0.2.0
     namespace: kubevirt
     layer: platform
-    optional: true
+    optIn: true
     providers: [baremetal]
     wave: 3
     category: compute
@@ -1050,11 +1047,11 @@ catalog:
     version: 0.3.0
     namespace: cdi
     layer: platform
-    optional: true
+    optIn: true
     providers: [baremetal]
     wave: 4
     category: compute
-    when: '{{ not (has "kubevirt" .Values.disable) }}'
+    when: '{{ has "kubevirt" .Values.enable }}'
 
   - name: keda
     chart: keda
@@ -1062,7 +1059,7 @@ catalog:
     version: 2.21.0
     namespace: keda
     layer: platform
-    optional: true
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 4
     category: compute
@@ -1154,7 +1151,7 @@ catalog:
       {{- $driver := get (dict "eks" "ebs.csi.aws.com" "doks" "dobs.csi.digitalocean.com") .Values.provider }}
       {{- if eq .Values.provider "baremetal" }}
       {{- if has "rook" .Values.enable }}{{ $driver = "rook-ceph.rbd.csi.ceph.com" }}
-      {{- else if not (has "longhorn" .Values.disable) }}{{ $driver = "driver.longhorn.io" }}{{ end }}
+      {{- else if has "longhorn" .Values.enable }}{{ $driver = "driver.longhorn.io" }}{{ end }}
       {{- end }}
       {{- with $driver }}
       extraObjects:
@@ -1202,7 +1199,7 @@ catalog:
     version: 4.6.0
     namespace: k6-operator-system
     layer: platform
-    optional: true
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 4
     category: observability
@@ -1256,7 +1253,7 @@ catalog:
     version: 1.2.0
     namespace: strimzi
     layer: platform
-    optional: true
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 3
     category: data
@@ -1269,7 +1266,7 @@ catalog:
     version: 1.16.2
     namespace: everest-system
     layer: platform
-    optional: true
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 3
     category: data
@@ -1308,7 +1305,7 @@ catalog:
     version: 0.8.1
     namespace: atlas-operator
     layer: platform
-    optional: true
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 4
     category: data
@@ -1339,7 +1336,7 @@ catalog:
     version: 2.4.2
     namespace: crossplane-system
     layer: platform
-    optional: true
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 4
     category: system
@@ -1350,7 +1347,7 @@ catalog:
     version: 2.2.18
     namespace: reloader
     layer: platform
-    optional: true
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 4
     category: system
@@ -1365,7 +1362,7 @@ catalog:
     version: 1.3.1
     namespace: argocd
     layer: platform
-    optional: true
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 4
     category: system
@@ -1381,7 +1378,7 @@ catalog:
     version: 1.12.3
     namespace: kargo
     layer: platform
-    optional: true
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 4
     category: system
@@ -1407,7 +1404,7 @@ catalog:
     version: 3.1.0
     namespace: kubechecks
     layer: platform
-    optional: true
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 4
     category: system

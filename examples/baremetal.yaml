@@ -22,17 +22,23 @@ apiServerPort: 7445
 # CIDRs Cilium LB-IPAM hands out to LoadBalancer Services, announced over L2 (baremetal only).
 lbIpPool: [10.10.0.0/28]
 
-# DNS zone this cluster owns; without it, external-dns and kubechecks aren't installed.
+# DNS zone this cluster owns; external-dns is installed with it, and kubechecks needs it.
 domain: lab.example.com
 
 # Stop after the core layer (no platform components).
 # coreOnly: true
 
-# Opt-in components to add: zot, rook, csi-driver-nfs, democratic-csi (baremetal), falco,
-# tetragon, argocd-agent, argocd-agent-principal, authentik, keycloak, oauth2-proxy,
-# kube-prometheus-stack or victoria-metrics-k8s-stack (not both), grafana, arc, openbao,
-# tailscale-operator, chaos-mesh, velero, vertical-pod-autoscaler, victoria-logs, victoria-traces.
+# What this cluster runs on top of the required components; nothing below is on by default.
+# Bare metal picks exactly one default storage: longhorn, rook, or local-path-provisioner here,
+# or defaultStorageClass.
+# Core: zot, csi-driver-nfs, democratic-csi (baremetal), falco, tetragon, argocd-agent,
+# argocd-agent-principal, kube-prometheus-stack or victoria-metrics-k8s-stack (not both), grafana,
+# victoria-logs, victoria-traces.
+# Platform: strimzi, openeverest, atlas-operator, keda, k6-operator, crossplane, reloader,
+# argocd-image-updater, kargo, kubechecks, kubevirt and cdi (baremetal), authentik, keycloak,
+# oauth2-proxy, arc, openbao, tailscale-operator, chaos-mesh, velero, vertical-pod-autoscaler.
 enable:
+  - longhorn # default storage, replicated; needs the Talos extensions iscsi-tools and util-linux-tools
   - zot # pull-through registry cache; needs pullThroughCacheIp
   - csi-driver-nfs # NFS StorageClass nfs-csi; needs nfs
   - democratic-csi # iSCSI StorageClass iscsi; needs democraticCsi
@@ -44,15 +50,23 @@ enable:
   - victoria-traces # OpenTelemetry traces
   - velero # backups to S3; needs velero and the Secrets velero-repo-credentials, velero-credentials
   - vertical-pod-autoscaler # resource recommendations
-
-# Optional components to remove: any platform component, longhorn, local-path-provisioner.
-# disable: [kargo]
+  - strimzi # Kafka operator
+  - openeverest # PostgreSQL, MySQL, and MongoDB operators
+  - atlas-operator # database schema migrations
+  - keda # event-driven autoscaling
+  - k6-operator # load tests
+  - crossplane # cloud resources as Kubernetes objects
+  - reloader # restarts pods when their config changes
+  - argocd-image-updater # image updates through Argo CD
+  - kargo # promotion between environments; needs the Secret kargo-admin
+  - kubechecks # Argo CD diffs on pull requests; needs domain and the Secret kubechecks-vcs-token
+  - kubevirt # virtual machines
+  - cdi # disk images for kubevirt; needs kubevirt
 
 # Monitors beyond the defaults (core infrastructure), or none; only with a metrics stack (ADR 68).
 # monitor: { add: [kargo], remove: [cilium] }
 
-# Your own default StorageClass; baremetal only, with longhorn and local-path-provisioner
-# both disabled and rook not enabled.
+# Your own default StorageClass; baremetal only, in place of a storage component in enable.
 # defaultStorageClass: nfs
 
 # Address in lbIpPool for zot's LoadBalancer; nodes mirror registries through it (with zot).

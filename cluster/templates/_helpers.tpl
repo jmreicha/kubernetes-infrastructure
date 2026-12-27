@@ -1,7 +1,22 @@
-{{/* Whether a catalog entry is installed: provider, disable/enable lists (optIn entries need enable), and its `when` template. */}}
+{{/* Fails the render on values that would drop running components: a clean render makes Argo CD prune them (ADR 83). */}}
+{{- define "apps.checkValues" -}}
+{{- if hasKey .Values "disable" -}}
+{{- fail "disable is gone: nothing optional is installed by default; remove it and list every entry to keep in enable" -}}
+{{- end -}}
+{{- if eq .Values.provider "baremetal" -}}
+{{- $storage := list -}}
+{{- range list "longhorn" "rook" "local-path-provisioner" }}{{ if has . ($.Values.enable | default list) }}{{ $storage = append $storage . }}{{ end }}{{ end -}}
+{{- with .Values.defaultStorageClass }}{{ $storage = append $storage . }}{{ end -}}
+{{- if ne (len $storage) 1 -}}
+{{- fail (printf "bare metal needs exactly one default storage: longhorn, rook, or local-path-provisioner in enable, or defaultStorageClass; got %v" $storage) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Whether a catalog entry is installed: its provider, the enable list for optIn entries, and its `when` template. */}}
 {{- define "apps.enabled" -}}
 {{- $e := .entry -}}{{- $v := .root.Values -}}
-{{- $ok := and (has $v.provider $e.providers) (not (has $e.name ($v.disable | default list))) -}}
+{{- $ok := has $v.provider $e.providers -}}
 {{- if $e.optIn -}}{{- $ok = and $ok (has $e.name ($v.enable | default list)) -}}{{- end -}}
 {{- if and $ok $e.when -}}{{- $ok = eq (tpl $e.when .root | trim) "true" -}}{{- end -}}
 {{- $ok -}}

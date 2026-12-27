@@ -9,7 +9,7 @@ secret_keys := {"onepasswordCredentials", "onepasswordToken", "valuesRepoToken"}
 
 allowed_keys := {
 	"clusterName", "provider", "kubernetesVersion", "apiServerHost", "apiServerPort",
-	"domain", "region", "vpcId", "lbIpPool", "coreOnly", "disable", "enable", "defaultStorageClass", "secretRefs",
+	"domain", "region", "vpcId", "lbIpPool", "coreOnly", "enable", "defaultStorageClass", "secretRefs",
 	"pullThroughCacheIp", "argocdAgent", "authentik", "keycloak", "oauth2Proxy", "nfs", "democraticCsi", "arc", "monitor",
 	"velero", "valuesRepo", "gitRevision",
 }
@@ -18,22 +18,13 @@ types := {
 	"clusterName": "string", "provider": "string", "kubernetesVersion": "string",
 	"apiServerHost": "string", "apiServerPort": "number", "domain": "string",
 	"region": "string", "vpcId": "string", "lbIpPool": "array", "coreOnly": "boolean",
-	"disable": "array", "enable": "array", "defaultStorageClass": "string", "secretRefs": "object",
+	"enable": "array", "defaultStorageClass": "string", "secretRefs": "object",
 	"pullThroughCacheIp": "string", "argocdAgent": "object",
 	"authentik": "object", "keycloak": "object", "oauth2Proxy": "object", "nfs": "object", "democraticCsi": "object",
 	"arc": "object", "monitor": "object", "velero": "object", "valuesRepo": "object", "gitRevision": "string",
 }
 
-disabled := {d | some d in object.get(input, "disable", [])}
-
-enabled(name) if not name in disabled
-
-# Catalog entries marked optional are on unless disabled; optIn entries are off unless enabled.
-disableable contains e.name if {
-	some e in data.catalog
-	e.optional
-}
-
+# Catalog entries marked optIn are off unless enabled; every other entry is always installed.
 enableable contains e.name if {
 	some e in data.catalog
 	e.optIn
@@ -78,11 +69,12 @@ required contains "lbIpPool" if input.provider == "baremetal"
 
 required contains "pullThroughCacheIp" if "zot" in enabled_opt_ins
 
-required contains "defaultStorageClass" if {
-	input.provider == "baremetal"
-	not "rook" in enabled_opt_ins
-	{"longhorn", "local-path-provisioner"} & disabled == {"longhorn", "local-path-provisioner"}
-}
+required contains "domain" if "kubechecks" in enabled_opt_ins
+
+# Each provides the default StorageClass. The chart checks this too (apps.checkValues).
+storage_choices contains s if some s in ({"longhorn", "rook", "local-path-provisioner"} & enabled_opt_ins)
+
+storage_choices contains "defaultStorageClass" if object.get(input, "defaultStorageClass", "") != ""
 
 required_refs contains k if some k in {"onepasswordCredentials", "onepasswordToken"}
 
@@ -97,7 +89,7 @@ deny contains sprintf("missing required key: secretRefs.%s", [k]) if {
 }
 
 deny contains sprintf("unknown key: %s", [k]) if {
-	some k in object.keys(input)
+	some k in (object.keys(input) - {"disable"})
 	not k in allowed_keys
 }
 
@@ -122,25 +114,34 @@ deny contains sprintf("secretRefs.%s must be an op:// reference", [k]) if {
 	not startswith(v, "op://")
 }
 
-deny contains sprintf("disable: %s cannot be disabled; allowed: %v", [d, sort(disableable)]) if {
-	some d in disabled
-	not d in disableable
+deny contains "disable is gone: nothing optional is installed by default; remove it and list every entry to keep in enable" if {
+	"disable" in object.keys(input)
 }
 
-deny contains "defaultStorageClass is only allowed on baremetal without longhorn, local-path-provisioner, or rook" if {
+deny contains "defaultStorageClass is only allowed on baremetal; core provides the default StorageClass elsewhere" if {
 	input.defaultStorageClass
-	not "defaultStorageClass" in required
+	input.provider != "baremetal"
+}
+
+storage_rule := concat(" ", [
+	"bare metal needs exactly one default storage: longhorn, rook, or local-path-provisioner in enable,",
+	"or defaultStorageClass; got %v",
+])
+
+deny contains sprintf(storage_rule, [sort(storage_choices)]) if {
+	input.provider == "baremetal"
+	count(storage_choices) != 1
+}
+
+deny contains "cdi is only installed with kubevirt; add kubevirt to enable" if {
+	input.provider == "baremetal"
+	"cdi" in enabled_opt_ins
+	not "kubevirt" in enabled_opt_ins
 }
 
 deny contains sprintf("enable: %s is not opt-in; allowed: %v", [e, sort(enableable)]) if {
 	some e in enabled_opt_ins
 	not e in enableable
-}
-
-deny contains "rook replaces longhorn as the default StorageClass; add longhorn to disable" if {
-	input.provider == "baremetal"
-	"rook" in enabled_opt_ins
-	enabled("longhorn")
 }
 
 deny contains "kube-prometheus-stack and victoria-metrics-k8s-stack scrape the same targets; enable only one" if {

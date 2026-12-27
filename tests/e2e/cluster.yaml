@@ -16,22 +16,6 @@ enable:
     velero,
     vertical-pod-autoscaler,
   ]
-disable:
-  [
-    longhorn,
-    local-path-provisioner,
-    strimzi,
-    openeverest,
-    kubevirt,
-    crossplane,
-    keda,
-    reloader,
-    argocd-image-updater,
-    k6-operator,
-    atlas-operator,
-    kargo,
-    kubechecks,
-  ]
 velero:
   bucket: backups
   region: us-east-1

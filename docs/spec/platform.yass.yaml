@@ -15,9 +15,10 @@ INPUT:
 RETURN:
   - MUST: complete only when every Application rendered by this layer is Synced and Healthy
 SIDE-EFFECT:
-  - MUST: "render one Application for every catalog entry whose layer is `platform` and whose providers include the cluster's provider, in AppProject `platform`"
-  - MUST: render no Application for a catalog entry named in the cluster values' disable list
-  - WHEN: kubevirt is disabled
+  - MUST: "render one Application for every catalog entry whose layer is `platform`, whose providers include the cluster's provider, and which the cluster values' `enable` list names, in AppProject `platform`"
+  - WHEN: arc is enabled
+    MUST: render the arc-runners Application too
+  - WHEN: kubevirt is not enabled
     MUST: render no cdi Application, because CDI is installed only alongside KubeVirt
   - WHEN: the cluster values carry no domain
     MUST: render no kubechecks Application, because it has no webhook address

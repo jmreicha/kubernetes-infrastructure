@@ -15,10 +15,11 @@ related:
 ---
 spec: Verification
 INPUT:
-  - MUST: "accept one fixture values file per provider, `examples/eks.yaml` and `examples/baremetal.yaml`, each with a domain set and nothing disabled"
+  - MUST: "accept one fixture values file per provider, `examples/eks.yaml` and `examples/baremetal.yaml`, each with a domain set and platform-layer entries enabled"
     CONFORMS: ./values@ClusterValues::INPUT
-  - MUST: "accept one further fixture per provider with no domain and every platform-layer Application disabled, `examples/<provider>-minimal.yaml`"
-  - MUST: "disable longhorn in `examples/baremetal-minimal.yaml`, so local-path-provisioner is exercised"
+  - MUST: "enable every `optIn` entry in at least one fixture, so no entry goes unchecked because it is off by default"
+  - MUST: "accept one further fixture per provider with no domain and no platform-layer entry enabled, `examples/<provider>-minimal.yaml`"
+  - MUST: "enable local-path-provisioner in place of longhorn in `examples/baremetal-minimal.yaml`"
   - MUST: "accept `examples/baremetal-rook.yaml`, the baremetal minimal fixture with rook enabled in place of longhorn"
   - MUST: run on every pull request, including Renovate pull requests that change a pinned version
 RETURN:
@@ -55,7 +56,7 @@ RETURN:
     MUST: skip that resource in this tier rather than fail, because the API tier validates it against the pinned chart's own CRD
     SEE: Verification.Api
   - MUST: pass only when every conftest Rego policy under policies/ passes against every rendered manifest
-  - MUST: "fail when the rendered Applications for a fixture are not exactly the catalog entries for its provider and layer, minus external-dns when it has no domain and minus its disabled entries"
+  - MUST: "fail when the rendered Applications for a fixture are not exactly the catalog entries for its provider and layer, minus external-dns when it has no domain and minus the opt-in entries it does not enable"
 SIDE-EFFECT:
   - MUST: "pin the CustomResourceDefinition/catalog tag in the repository, where Renovate updates it like any other pin"
   - MUST: report, without failing, APIs deprecated or removed in the next Kubernetes minor version

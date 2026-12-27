@@ -30,7 +30,6 @@ INPUT:
     SHOULD: "set `apiServerHost` to `localhost` and `apiServerPort` to `7445`, the Talos KubePrism endpoint"
   - MUST: "carry `kubernetesVersion`, the cluster's Kubernetes minor version, such as `1.34`"
   - MAY: "carry `coreOnly: true`, which stops installation after the core layer"
-  - MAY: "carry `disable`, a list of catalog entries marked `optional`, which are then not installed on this cluster"
   - MAY: "carry `enable`, a list of catalog entries marked `optIn`, which are installed only when listed here"
   - WHEN: zot is enabled
     MUST: "carry `pullThroughCacheIp`, an address in `lbIpPool` that the zot LoadBalancer Service takes and nodes use as their registry mirror"
@@ -57,10 +56,15 @@ INPUT:
     MAY: "carry `velero.schedule`, a cron expression"
   - WHEN: arc is enabled
     MUST: "carry `arc.githubConfigUrl` (string), the org, repository, or enterprise URL runners register at, optionally `arc.maxRunners` (number, default 5)"
-  - WHEN: the Catalog offers longhorn for the provider, both longhorn and local-path-provisioner are disabled, and rook is not enabled
+  - WHEN: the Catalog offers longhorn for the provider
     USES: ../../root@Catalog
-    MUST: "carry `defaultStorageClass`, the name of a StorageClass provided outside this project"
-  - WHEN: "`disable` or `enable` names an entry that the catalog does not offer for this provider"
+    MUST: "choose exactly one default storage: one of longhorn, rook, or local-path-provisioner in `enable`, or `defaultStorageClass`, the name of a StorageClass provided outside this project"
+  - WHEN: kubechecks is enabled
+    MUST: "carry `domain`, because kubechecks needs a webhook address"
+  - WHEN: cdi is enabled and the Catalog offers it for the provider
+    USES: ../../root@Catalog
+    MUST: "also list kubevirt in `enable`"
+  - WHEN: "`enable` names an entry that the catalog does not offer for this provider"
     MUST: accept it as having no effect
 RETURN:
   - MUST: yield the values passed to the cluster/ chart for every layer of this cluster
@@ -69,22 +73,27 @@ ERROR:
     MUST: be rejected, naming the missing key
   - WHEN: a key is present with the wrong type, provider is outside the accepted set, or a secretRefs value does not begin with op://
     MUST: be rejected, naming the key and the expected form
-  - WHEN: "`disable` names an entry not marked `optional`, or `enable` names an entry not marked `optIn`"
-    MUST: be rejected, naming the entry and listing the names that may be disabled or enabled
+  - WHEN: "`disable` is present"
+    MUST: "be rejected, saying that nothing optional is installed by default and that the entries to keep go in `enable`"
+  - WHEN: "`enable` names an entry not marked `optIn`"
+    MUST: be rejected, naming the entry and listing the names that may be enabled
   - WHEN: "`pullThroughCacheIp` is present while zot is not enabled"
     MUST: be rejected
   - WHEN: provider is eks and `enable` names the pull-through cache registry
     MUST: be rejected, pointing to an ECR pull-through cache configured outside the cluster
-  - WHEN: the Catalog offers rook for the provider, rook is enabled, and longhorn is not disabled
+  - WHEN: the Catalog offers longhorn for the provider, and the values choose no default storage or more than one
     USES: ../../root@Catalog
-    MUST: be rejected, asking for longhorn to be disabled, because Ceph's StorageClass replaces Longhorn's as the default
+    MUST: "be rejected, naming the choices: longhorn, rook, local-path-provisioner, and `defaultStorageClass`"
+  - WHEN: "`disable` is present, or the Catalog offers longhorn for the provider and the values don't choose exactly one default storage"
+    USES: ../../root@Catalog
+    MUST: also fail every render of the cluster/ chart with the same guidance, because Argo CD prunes whatever a successful render leaves out
   - WHEN: "`monitor.add` or `monitor.remove` names an entry that has no `monitor` values"
     MUST: be rejected, naming the entry and listing the entries that can be monitored
   - WHEN: kube-prometheus-stack and victoria-metrics-k8s-stack are both enabled
     MUST: be rejected, because each is a full metrics stack scraping the same targets
-  - WHEN: "`defaultStorageClass` is present while longhorn or local-path-provisioner is not disabled, rook is enabled, or the Catalog does not offer longhorn for the provider"
+  - WHEN: "`defaultStorageClass` is present and the Catalog does not offer longhorn for the provider"
     USES: ../../root@Catalog
-    MUST: be rejected, because the cluster would have two candidate default StorageClasses
+    MUST: be rejected, because core already provides the default StorageClass there
   - WHEN: "`authentik`, `keycloak`, `oauth2Proxy`, `arc`, `velero`, `nfs`, or `democraticCsi` is present while that component is not enabled"
     MUST: be rejected
   - WHEN: clusterName does not match the file name without .yaml

@@ -58,9 +58,9 @@ tests:
     template: templates/kubechecks-token.yaml
     asserts:
       - hasDocuments: { count: 0 }
-  - it: renders nothing when kubechecks is disabled
+  - it: renders nothing when kubechecks is not enabled
     values: [../../examples/baremetal.yaml]
-    set: { disable: [kubechecks] }
+    set: { enable: [longhorn] }
     template: templates/kubechecks-token.yaml
     asserts:
       - hasDocuments: { count: 0 }

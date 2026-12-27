@@ -164,7 +164,7 @@ tests:
           }
     asserts:
       - failedTemplate: {}
-  - it: optional and optIn together are rejected
+  - it: optional, which optIn replaced, is rejected
     values: [../../examples/eks.yaml]
     set:
       layer: core
@@ -180,7 +180,6 @@ tests:
             wave: 2,
             category: system,
             optional: true,
-            optIn: true,
           }
     asserts:
       - failedTemplate: {}

@@ -22,36 +22,27 @@ vpcId: vpc-0123456789abcdef0
 # CIDRs Cilium LB-IPAM hands out to LoadBalancer Services, announced over L2 (baremetal only).
 # lbIpPool: [10.10.0.0/28]
 
-# DNS zone this cluster owns; without it, external-dns and kubechecks aren't installed.
+# DNS zone this cluster owns; external-dns is installed with it, and kubechecks needs it.
 # domain: example.com
 
 # Stop after the core layer (no platform components).
 # coreOnly: true
 
-# Opt-in components to add: zot, rook, csi-driver-nfs, democratic-csi (baremetal), falco,
-# tetragon, argocd-agent, argocd-agent-principal, authentik, keycloak, oauth2-proxy,
-# kube-prometheus-stack or victoria-metrics-k8s-stack (not both), grafana, arc, openbao,
-# tailscale-operator, chaos-mesh, velero, vertical-pod-autoscaler, victoria-logs, victoria-traces.
+# What this cluster runs on top of the required components; nothing below is on by default.
+# Bare metal picks exactly one default storage: longhorn, rook, or local-path-provisioner here,
+# or defaultStorageClass.
+# Core: zot, csi-driver-nfs, democratic-csi (baremetal), falco, tetragon, argocd-agent,
+# argocd-agent-principal, kube-prometheus-stack or victoria-metrics-k8s-stack (not both), grafana,
+# victoria-logs, victoria-traces.
+# Platform: strimzi, openeverest, atlas-operator, keda, k6-operator, crossplane, reloader,
+# argocd-image-updater, kargo, kubechecks, kubevirt and cdi (baremetal), authentik, keycloak,
+# oauth2-proxy, arc, openbao, tailscale-operator, chaos-mesh, velero, vertical-pod-autoscaler.
 # enable: [falco]
-
-# Optional components to remove: any platform component, longhorn, local-path-provisioner.
-disable:
-  - strimzi
-  - openeverest
-  - crossplane
-  - keda
-  - reloader
-  - argocd-image-updater
-  - k6-operator
-  - atlas-operator
-  - kargo
-  - kubechecks
 
 # Monitors beyond the defaults (core infrastructure), or none; only with a metrics stack (ADR 68).
 # monitor: { add: [kargo], remove: [cilium] }
 
-# Your own default StorageClass; baremetal only, with longhorn and local-path-provisioner
-# both disabled and rook not enabled.
+# Your own default StorageClass; baremetal only, in place of a storage component in enable.
 # defaultStorageClass: nfs
 
 # Address in lbIpPool for zot's LoadBalancer; nodes mirror registries through it (with zot).

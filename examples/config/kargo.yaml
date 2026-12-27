@@ -1,4 +1,4 @@
-# Unless kargo is disabled.
+# With kargo.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:

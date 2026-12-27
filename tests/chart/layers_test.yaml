@@ -458,11 +458,11 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: cilium, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: argo-cd, any: true }
-  - it: disabling kubevirt drops cdi too
+  - it: cdi is not installed without kubevirt
     values: [../../examples/baremetal.yaml]
-    set: { layer: platform, disable: [kubevirt] }
+    set: { layer: platform, enable: [longhorn, strimzi, cdi] }
     asserts:
-      - hasDocuments: { count: 14 }
+      - hasDocuments: { count: 1 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: strimzi, any: true }
   - it: an unknown layer fails rendering
