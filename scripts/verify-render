@@ -10,7 +10,7 @@ schemas="$root/.cache/kubeconform"
 mkdir -p "$schemas"
 
 check() { # values-file -> 0 when every render-tier check passes for that fixture
-  local values=$1 dir=$2 fail=0 minor skip builtin set locations
+  local values=$1 dir=$2 fail=0 minor skip builtin set locations start=$SECONDS
   minor=$(yq .kubernetesVersion "$values")
   rm -rf "$dir" && mkdir -p "$dir"
   "$root/scripts/check-values" "$values" || return 1
@@ -40,6 +40,7 @@ check() { # values-file -> 0 when every render-tier check passes for that fixtur
   # Look ahead: removals in the next minor are reported, not failed, so upgrades aren't a surprise.
   echo "APIs removed or deprecated in Kubernetes ${minor%.*}.$((${minor#*.} + 1)) (report only):"
   "$root/scripts/check-apis" --report-only "$dir/charts" "${minor%.*}.$((${minor#*.} + 1))"
+  echo "checked in $((SECONDS - start))s"
   return $fail
 }
 
@@ -49,6 +50,7 @@ for values in "$root"/examples/*.yaml; do
   { check "$values" "$out/$f" || touch "$out/$f.failed"; } >"$out/$f.log" 2>&1 &
 done
 wait
+echo "== every fixture rendered and checked in ${SECONDS}s" >&2
 
 fail=0
 "$root/scripts/check-argo-tools" || fail=1

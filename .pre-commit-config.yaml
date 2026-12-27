@@ -144,6 +144,7 @@ repos:
         entry: mise exec -- sh -c 'scripts/verify-render .cache/render && scripts/verify-api .cache/render'
         language: system
         stages: [manual]
+        verbose: true
         always_run: true
         pass_filenames: false
         priority: 30
@@ -152,6 +153,7 @@ repos:
         entry: mise exec -- scripts/verify-risk origin/main
         language: system
         stages: [manual]
+        verbose: true
         always_run: true
         pass_filenames: false
         priority: 40
@@ -160,6 +162,7 @@ repos:
         entry: mise exec -- scripts/bats-tests --slow
         language: system
         stages: [manual]
+        verbose: true
         always_run: true
         pass_filenames: false
         priority: 50
