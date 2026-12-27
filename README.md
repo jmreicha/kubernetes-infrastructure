@@ -165,8 +165,10 @@ prek run --all-files --hook-stage manual   # render every fixture, kwok API dry-
 mise exec -- scripts/verify-e2e            # telemetry, backup, and VPA on a kind cluster (Docker)
 ```
 
-Commits run the fast hooks. CI (`.github/workflows/ci.yaml`) runs both, with each slow hook in its own
-job. The required check, `Lint/Test`, passes only when every job does.
+Commits run the fast hooks. On a commit, the bats hook runs only the test files that the change can
+reach (`scripts/bats-tests --list <files>` shows them), one per CPU. Set `BATS_JOBS` to use fewer CPUs.
+CI (`.github/workflows/ci.yaml`) runs both, with each slow hook in its own job. The required check,
+`Lint/Test`, passes only when every job does.
 
 ## Releases
 
