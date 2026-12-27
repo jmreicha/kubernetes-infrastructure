@@ -99,11 +99,13 @@ argocd-agent argocd-agent-principal'
   done
 }
 
-@test "the complete examples show the same fields under every setting they share" {
+@test "a complete example shows every field of its settings that the spec or another example has" {
   fields() { uncommented "$1" | yq -o json | jq -r 'paths | map(select(type == "string")) | select(length > 1) | join(".")' | sort -u; }
   fields eks >"$BATS_TEST_TMPDIR/all"
   fields baremetal >>"$BATS_TEST_TMPDIR/all"
   fields doks >>"$BATS_TEST_TMPDIR/all"
+  # The spec names nested fields too, so one missing from every example still counts.
+  grep -oE '`[a-z][A-Za-z]*\.[A-Za-z]+`' docs/spec/values.yass.yaml | tr -d '`' >>"$BATS_TEST_TMPDIR/all"
   for p in eks baremetal doks; do
     settings=$(settings_for $p)
     missing=$(comm -23 <(sort -u "$BATS_TEST_TMPDIR/all" | grep -E "^($(tr '\n' '|' <<<"$settings" | sed 's/|$//'))\.") <(fields $p))
@@ -160,4 +162,57 @@ argocd-agent argocd-agent-principal'
       fi
     done
   done
+}
+
+# scripts/catalog-docs in a scratch repo, with the Catalog's zot row changed by a sed expression.
+generate_with() {
+  repo=$BATS_TEST_TMPDIR/repo
+  mkdir -p "$repo/docs" "$repo/scripts"
+  cp scripts/catalog-docs "$repo/scripts/"
+  sed -E "/^  zot:/$1" root.yass.yaml >"$repo/root.yass.yaml"
+  echo old >"$repo/docs/catalog.md"
+  run "$repo/scripts/catalog-docs"
+}
+
+@test "the catalog page is tracked, so its links can't break" {
+  git ls-files --error-unmatch docs/catalog.md
+}
+
+@test "the catalog page generator writes every entry" {
+  generate_with 's/x^//'
+  [ "$status" -eq 0 ]
+  for name in $(yq '.catalog[].name' cluster/values.yaml); do
+    grep -q "^| \`$name\` " "$repo/docs/catalog.md" || {
+      echo "missing $name"
+      return 1
+    }
+  done
+}
+
+@test "the catalog page generator rejects a bad row, naming it, and leaves the page alone" {
+  for change in 's/, +about: "[^"]*"//' 's/install: "enable"/install: "enabled"/' 's/providers: "baremetal"/providers: "baremtal"/'; do
+    generate_with "$change"
+    # A change that matches nothing would test the good row.
+    if cmp -s root.yass.yaml "$repo/root.yass.yaml"; then
+      echo "matched nothing: $change"
+      return 1
+    fi
+    [ "$status" -ne 0 ] || {
+      echo "accepted: $change"
+      return 1
+    }
+    [[ "$output" == *zot* ]]
+    [ "$(cat "$repo/docs/catalog.md")" = old ]
+    [ "$(ls "$repo/docs")" = catalog.md ]
+  done
+}
+
+@test "a failed formatter leaves the catalog page alone" {
+  mkdir "$BATS_TEST_TMPDIR/bin"
+  printf '#!/bin/sh\nexit 3\n' >"$BATS_TEST_TMPDIR/bin/oxfmt"
+  chmod +x "$BATS_TEST_TMPDIR/bin/oxfmt"
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" generate_with 's/x^//'
+  [ "$status" -ne 0 ]
+  [ "$(cat "$repo/docs/catalog.md")" = old ]
+  [ "$(ls "$repo/docs")" = catalog.md ]
 }

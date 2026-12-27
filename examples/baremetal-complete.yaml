@@ -98,7 +98,7 @@ enable:
   - kubechecks # Argo CD diffs on pull requests; needs domain and the Secret kubechecks-vcs-token
   - arc # GitHub Actions runners; needs arc and the Secret arc-github-app
   - crossplane # cloud resources as Kubernetes objects
-  - reloader # restarts pods when their config changes
+  - reloader # restarts annotated workloads when their config changes
 
   # Identity, secrets, and access.
   - authentik # identity provider; needs authentik and the Secret authentik

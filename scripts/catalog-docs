@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=docs/catalog.md
-{
+page=$({
   cat <<'M'
 <!-- Generated from the Catalog in root.yass.yaml by scripts/catalog-docs. Edit the Catalog, not this file. -->
 
@@ -31,13 +31,18 @@ M
   yq -N 'select(.design == "Catalog") | .content' root.yass.yaml | yq -o json -I0 '.' | jq -r '
     {always: "Always", enable: "`enable`"} as $kinds
     | {eks: "EKS", baremetal: "bare metal", doks: "DigitalOcean"} as $providers
-    | to_entries | group_by(.value.category)[]
+    | to_entries
+    | (.[] | .key as $name | .value
+        | if (.about // "") == "" then error("\($name): about is missing")
+          elif (.install // "" | test("^(always|enable|with .+)$") | not) then error("\($name): install must be always, enable, or with ...")
+          elif (.providers // "" | split(",") | length == 0 or any(.[]; $providers[.] == null)) then error("\($name): unknown provider in \(.providers)")
+          else empty end),
+      (group_by(.value.category)[]
     | "", "## \(.[0].value.category | (.[0:1] | ascii_upcase) + .[1:])", "",
       "| Component | What it does | Installed | Layer | Providers |", "| --- | --- | --- | --- | --- |",
       (sort_by(.key)[] | .value as $v
         | ($v.install | $kinds[.] // ("With " + (ltrimstr("with ") | split(" or ") | map("`\(.)`") | join(" or ")))) as $install
         | ($v.providers | split(",") | if length == ($providers | length) then "All" else map($providers[.]) | join(", ") end) as $on
-        | "| `\(.key)` | \($v.about) | \($install) | \($v.layer) | \($on) |")'
-} >"$out.tmp"
-mv "$out.tmp" "$out"
-oxfmt "$out" >/dev/null
+        | "| `\(.key)` | \($v.about) | \($install) | \($v.layer) | \($on) |"))'
+} | oxfmt --stdin-filepath="$out")
+printf '%s\n' "$page" >"$out"

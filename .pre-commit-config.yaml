@@ -1,6 +1,6 @@
 ---
 # Hooks run by prek priority: lower first; equal priorities run concurrently.
-# 0-2 fixers (sequential where they touch the same files), 10 read-only checks, 20 tests.
+# 0-3 fixers (sequential where they touch the same files), 10 read-only checks, 20 tests.
 default_install_hook_types: [pre-commit, commit-msg]
 default_stages: [pre-commit]
 exclude: ^archive/
@@ -102,7 +102,7 @@ repos:
         language: system
         files: ^(root\.yass\.yaml|docs/catalog\.md|scripts/catalog-docs)$
         pass_filenames: false
-        priority: 0
+        priority: 3
       - id: yass
         name: validate and lint specs (yass)
         entry: mise exec github:shakefu/yass -- sh -c 'yass validate && yass lint'
@@ -137,7 +137,7 @@ repos:
         name: test bootstrap, talos patches, render helpers, renovate, catalog, adr (bats)
         entry: mise exec -- scripts/bats-tests
         language: system
-        files: ^(scripts|tests|examples|cluster|policies|docs/(design\.md|adr/|spec/)|\.github/(renovate\.json5|workflows/)|root\.yass\.yaml|mise\.toml|cog\.toml|\.pre-commit-config\.yaml)
+        files: ^(scripts|tests|examples|cluster|policies|docs/(design\.md|catalog\.md|adr/|spec/)|\.github/(renovate\.json5|workflows/)|root\.yass\.yaml|mise\.toml|cog\.toml|\.pre-commit-config\.yaml)
         # The script picks the tests the changed files reach; one batch so the suite never runs twice at once.
         require_serial: true
         priority: 20

@@ -46,7 +46,7 @@ Pinned versions are in `cluster/values.yaml`.
 | `aws-load-balancer-controller` | AWS load balancers for Services and Ingresses           | Always        | core      | EKS             |
 | `cilium`                       | Pod network, network policy, and kube-proxy replacement | Always        | bootstrap | EKS, bare metal |
 | `envoy-gateway`                | Gateway API ingress                                     | Always        | core      | EKS, bare metal |
-| `external-dns`                 | DNS records for Services, Ingresses, and routes         | With `domain` | core      | All             |
+| `external-dns`                 | DNS records for Services and Ingresses                  | With `domain` | core      | All             |
 | `tailscale-operator`           | Tailnet ingress                                         | `enable`      | platform  | All             |
 
 ## Observability
@@ -99,17 +99,17 @@ Pinned versions are in `cluster/values.yaml`.
 
 ## System
 
-| Component                | What it does                            | Installed  | Layer     | Providers  |
-| ------------------------ | --------------------------------------- | ---------- | --------- | ---------- |
-| `arc`                    | GitHub Actions runner controller        | `enable`   | platform  | All        |
-| `arc-runners`            | GitHub Actions runner pool              | With `arc` | platform  | All        |
-| `argo-cd`                | Syncs every component from Git          | Always     | bootstrap | All        |
-| `argocd-agent`           | Reports this cluster's Argo CD to a hub | `enable`   | core      | All        |
-| `argocd-agent-principal` | The hub that Argo CD agents report to   | `enable`   | core      | All        |
-| `argocd-image-updater`   | Image updates through Argo CD           | `enable`   | platform  | All        |
-| `crossplane`             | Cloud resources as Kubernetes objects   | `enable`   | platform  | All        |
-| `kargo`                  | Promotion between environments          | `enable`   | platform  | All        |
-| `kor`                    | Finds unused resources                  | Always     | core      | All        |
-| `kubechecks`             | Argo CD diffs on pull requests          | `enable`   | platform  | All        |
-| `reloader`               | Restarts pods when their config changes | `enable`   | platform  | All        |
-| `zot`                    | Pull-through registry cache             | `enable`   | core      | bare metal |
+| Component                | What it does                                           | Installed  | Layer     | Providers  |
+| ------------------------ | ------------------------------------------------------ | ---------- | --------- | ---------- |
+| `arc`                    | GitHub Actions runner controller                       | `enable`   | platform  | All        |
+| `arc-runners`            | GitHub Actions runner pool                             | With `arc` | platform  | All        |
+| `argo-cd`                | Syncs every component from Git                         | Always     | bootstrap | All        |
+| `argocd-agent`           | Reports this cluster's Argo CD to a hub                | `enable`   | core      | All        |
+| `argocd-agent-principal` | The hub that Argo CD agents report to                  | `enable`   | core      | All        |
+| `argocd-image-updater`   | Image updates through Argo CD                          | `enable`   | platform  | All        |
+| `crossplane`             | Cloud resources as Kubernetes objects                  | `enable`   | platform  | All        |
+| `kargo`                  | Promotion between environments                         | `enable`   | platform  | All        |
+| `kor`                    | Finds unused resources                                 | Always     | core      | All        |
+| `kubechecks`             | Argo CD diffs on pull requests                         | `enable`   | platform  | All        |
+| `reloader`               | Restarts annotated workloads when their config changes | `enable`   | platform  | All        |
+| `zot`                    | Pull-through registry cache                            | `enable`   | core      | bare metal |
