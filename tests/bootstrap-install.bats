@@ -65,3 +65,14 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
   [ "$(tail -c1 "$BATS_TEST_TMPDIR/seeded-onepassword-token-token" | od -An -c | tr -d ' ')" != '\n' ]
   [ -s "$BATS_TEST_TMPDIR/seeded-onepassword-token-token" ]
 }
+
+@test "every 1Password value is seeded without a trailing newline, whether a field or a file attachment" {
+  STUB_OP_FILE_NEWLINE=1 run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml" --no-wait
+  [ "$status" -eq 0 ]
+  for f in "$BATS_TEST_TMPDIR"/seeded-*; do
+    [ -s "$f" ]
+    [ "$(tail -c1 "$f" | od -An -c | tr -d ' ')" != '\n' ]
+  done
+  # A field gets no newline added either.
+  [ -z "$(grep '^op read ' "$CALLS" | grep -v -- '--no-newline')" ]
+}
