@@ -74,7 +74,7 @@ for minor in $minors; do
   for ns in argocd $(for d in "${mine[@]}"; do
     jq -r '.[].spec.destination.namespace' "$d/apps.json"
     grep -lE '^kind:[[:space:]]*"?Namespace"?[[:space:]]*(#.*)?$' "$d"/charts/*.yaml \
-      | xargs yq -N 'select(.kind == "Namespace") | .metadata.name'
+      | xargs -r yq -N 'select(.kind == "Namespace") | .metadata.name'
   done | sort -u); do
     kubectl --kubeconfig "$kc" create namespace "$ns" --dry-run=client -o yaml
     echo ---
