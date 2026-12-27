@@ -144,16 +144,24 @@ Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back 
   iSCSI StorageClasses next to the default one.
 - **Upgrading from a release that had `disable`:** every cluster has to do this, even one that never set
   `disable`. Newer releases install nothing optional by default, and Argo CD uninstalls what `enable`
-  doesn't list. Go in this order, because the old chart installs Longhorn when it reads values without
-  `disable`:
+  doesn't list. For a cluster pinned to a release
+  with its values in another repo (`valuesRepo`), go in this order, because the old chart installs
+  Longhorn when it reads values without `disable`:
   1. Commit and push a higher `gitRevision`, keep `disable` if you have it, and add to `enable` every
      formerly default component you run: `longhorn` or `local-path-provisioner`, `kubevirt`, `cdi`,
      `keda`, `k6-operator`, `strimzi`, `openeverest`, `atlas-operator`, `crossplane`, `reloader`,
-     `argocd-image-updater`, `kargo`, and `kubechecks`. Wait until `root-core` and `root-platform` show
-     the new revision. With `disable` still there they report an error and change nothing.
+     `argocd-image-updater`, `kargo`, and `kubechecks`. Wait until the `targetRevision` of
+     `root-core` and `root-platform` is the new release. With `disable` still there they report an error and change nothing.
   2. Delete `disable` in your copy, and rerun bootstrap with `--no-wait` before you push. That moves the
      `cluster` root, which `gitRevision` alone never does.
   3. Commit and push the deletion.
+
+  The other two setups differ:
+  - **`valuesRepo` without `gitRevision`:** the cluster tracks `main`, so it upgrades when `main` drops
+    `disable`. Add the `enable` entries before then, and delete `disable` after. Skip the bootstrap rerun.
+  - **Values file in this repo:** the chart and the values come from the same commit, so replace `disable`
+    with the `enable` entries in one commit.
+
 - **Identity:** `enable: [authentik]`, `[keycloak]`, or `[oauth2-proxy]`, with the settings shown
   commented out in every example and their Secrets from the config folder. Authentik and Keycloak need an external Postgres.
 - **Argo CD agent:** `enable: [argocd-agent]` with `argocdAgent.principalAddress` reports a
