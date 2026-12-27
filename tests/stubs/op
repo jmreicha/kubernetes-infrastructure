@@ -4,4 +4,9 @@ echo "op $*" >>"$CALLS"
   echo "op: item not found" >&2
   exit 1
 }
+# A file attachment's own trailing newline survives --no-newline.
+if [ "${STUB_OP_FILE_NEWLINE:-}" = 1 ]; then
+  printf 'SECRET-VALUE-for-%s\n' "${*: -1}"
+  exit 0
+fi
 echo "SECRET-VALUE-for-$2"

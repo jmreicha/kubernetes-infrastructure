@@ -116,6 +116,8 @@ seed() { # namespace secret key=op://ref|@file ...   ('@file' copies a non-secre
   for kv in "$@"; do
     local k=${kv%%=*} ref=${kv#*=}
     if [ "${ref:0:1}" = @ ]; then cp "${ref:1}" "$tmp/s$i"; else op read ${SEED_NO_NEWLINE:+--no-newline} "$(vault "$ref")" >"$tmp/s$i" || die "op read failed for $ref"; fi
+    # A token kept as a file attachment brings its own newline, which --no-newline leaves in.
+    if [ -n "${SEED_NO_NEWLINE:-}" ]; then printf '%s' "$(<"$tmp/s$i")" >"$tmp/s$i.t" && mv "$tmp/s$i.t" "$tmp/s$i"; fi
     args+=("--from-file=$k=$tmp/s$i")
     i=$((i + 1))
   done
@@ -126,7 +128,8 @@ seed() { # namespace secret key=op://ref|@file ...   ('@file' copies a non-secre
   rm -f "$tmp"/s*
 }
 seed onepassword op-credentials "1password-credentials.json=$(val .secretRefs.onepasswordCredentials)"
-seed onepassword onepassword-token "token=$(val .secretRefs.onepasswordToken)"
+# Connect rejects a token with a newline in its Authorization header.
+SEED_NO_NEWLINE=1 seed onepassword onepassword-token "token=$(val .secretRefs.onepasswordToken)"
 
 # Argo CD's read access to a private values repo, as a repository Secret (Argo CD declarative setup).
 if [ -n "$(val '.secretRefs.valuesRepoToken // ""')" ]; then
@@ -137,8 +140,13 @@ if [ -n "$(val '.secretRefs.valuesRepoToken // ""')" ]; then
     seed argocd values-repo "url=@$tmp/repo-url" "username=@$tmp/repo-user" "password=$(val .secretRefs.valuesRepoToken)"
 fi
 
-# 6. Argo CD.
-install argo-cd
+# 6. Argo CD. Once it manages itself, a Helm upgrade conflicts with its server-side apply, so a rerun
+# leaves it alone and only re-applies the roots (which is how a new gitRevision reaches the cluster root).
+if kubectl -n argocd get application argo-cd >/dev/null 2>&1; then
+  echo "bootstrap: Argo CD already manages itself; leaving it to Argo CD" >&2
+else
+  install argo-cd
+fi
 kubectl -n argocd rollout status deployment/argo-cd-argocd-server --timeout=10m >/dev/null
 
 # 7. Hand over: AppProjects and the cluster root, then wait for Argo CD to adopt both releases.

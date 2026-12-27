@@ -2,7 +2,15 @@
 # Test stub: records calls; behaviour steered by STUB_* env vars.
 echo "kubectl $*" >>"$CALLS"
 case "$*" in
-  *"create secret generic"*) printf 'kind: Secret\nmetadata:\n  name: %s\n' "$4" ;;
+  *"create secret generic"*)
+    # Keep what each key would hold, so tests can check the exact bytes.
+    for arg in "$@"; do
+      [[ "$arg" == --from-file=* ]] || continue
+      kv=${arg#--from-file=}
+      cp "${kv#*=}" "$BATS_TEST_TMPDIR/seeded-$4-${kv%%=*}"
+    done
+    printf 'kind: Secret\nmetadata:\n  name: %s\n' "$4"
+    ;;
   *"get daemonset cilium"*)
     [ "${STUB_CILIUM_PRESENT:-}" = 1 ]
     exit $?
@@ -20,6 +28,10 @@ case "$*" in
     exit $?
     ;;
   *"get daemonset aws-node"*) exit 1 ;;
+  *"get application argo-cd"*)
+    [ "${STUB_ARGO_ADOPTED:-}" = 1 ]
+    exit $?
+    ;;
   *exec*)
     cat >/dev/null
     echo "ARGO-TOKEN-VALUE"
