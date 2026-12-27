@@ -1,10 +1,13 @@
 ---
 number: 11
-title: "Seed secrets at bootstrap from 1Password"
-status: accepted
+title: Seed secrets at bootstrap from 1Password
+status: superseded
 date: 2026-10-11
 tags:
   - security
+links:
+  - target: 81
+    kind: supersededby
 ---
 
 # Seed secrets at bootstrap from 1Password
