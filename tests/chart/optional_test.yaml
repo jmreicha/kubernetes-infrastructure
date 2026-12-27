@@ -3,12 +3,12 @@ suite: optional
 templates: [templates/applications.yaml]
 tests:
   - it: an opt-in component is off by default
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: core, enable: [longhorn], pullThroughCacheIp: "" }
     asserts:
       - notEqual: { path: metadata.name, value: zot }
   - it: enabling zot renders it as a LoadBalancer on the requested IP
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: core, enable: [longhorn, zot], pullThroughCacheIp: 10.10.0.5 }
     documentSelector: { path: metadata.name, value: zot }
     asserts:
@@ -18,7 +18,7 @@ tests:
           value: 10.10.0.5
       - equal: { path: spec.source.helm.valuesObject.persistence, value: true }
   - it: zot mirrors each upstream registry on demand under its host name
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: core, enable: [longhorn, zot], pullThroughCacheIp: 10.10.0.5 }
     documentSelector: { path: metadata.name, value: zot }
     asserts:
@@ -26,12 +26,12 @@ tests:
           path: 'spec.source.helm.valuesObject.configFiles["config.json"]'
           pattern: '"urls":\s*\["https://registry-1.docker.io"\],\s*"onDemand":\s*true,\s*"tlsVerify":\s*true,\s*"content":\s*\[\{"prefix":\s*"\*\*",\s*"destination":\s*"/docker.io"\}\]'
   - it: no platform component is installed unless enabled
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: platform, enable: [] }
     asserts:
       - hasDocuments: { count: 0 }
   - it: the enabled storage is the only one installed
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: core, enable: [local-path-provisioner], pullThroughCacheIp: "" }
     asserts:
       - containsDocument:
@@ -41,28 +41,28 @@ tests:
           any: true
       - notEqual: { path: metadata.name, value: longhorn }
   - it: a leftover disable list fails every render, so Argo CD prunes nothing
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: cluster, disable: [] }
     asserts:
       - failedTemplate: { errorPattern: "disable is gone.*list.*enable" }
   - it: a leftover disable list fails the bootstrap layer too
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: bootstrap, disable: [kargo] }
     asserts:
       - failedTemplate: { errorPattern: "disable is gone" }
   - it: bare metal with no storage fails to render, naming the choices
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: platform, enable: [strimzi] }
     asserts:
       - failedTemplate:
           errorPattern: "exactly one default storage: longhorn, rook, or local-path-provisioner in enable, or defaultStorageClass"
   - it: bare metal with two storage choices fails to render
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: core, enable: [longhorn, rook] }
     asserts:
       - failedTemplate: { errorPattern: "exactly one default storage" }
   - it: bare metal with its own StorageClass installs none of ours
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: core, enable: [], defaultStorageClass: nfs }
     asserts:
       - notEqual: { path: metadata.name, value: longhorn }
@@ -86,7 +86,7 @@ tests:
     asserts:
       - equal: { path: spec.source.helm.valuesObject.driver.kind, value: modern_ebpf }
   - it: rook is off by default
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: core }
     asserts:
       - notEqual: { path: metadata.name, value: rook }

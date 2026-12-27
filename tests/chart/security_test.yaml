@@ -2,7 +2,7 @@
 suite: security
 tests:
   - it: a baseline namespace enforces baseline and warns and audits restricted
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: core }
     template: templates/applications.yaml
     documentSelector: { path: metadata.name, value: cert-manager }
@@ -14,7 +14,7 @@ tests:
             pod-security.kubernetes.io/warn: restricted
             pod-security.kubernetes.io/audit: restricted
   - it: falco is privileged on eks too
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: core }
     template: templates/applications.yaml
     documentSelector: { path: metadata.name, value: falco }
@@ -25,7 +25,7 @@ tests:
             value: privileged,
           }
   - it: apps sharing kube-system agree on privileged
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: core }
     template: templates/applications.yaml
     documentSelector: { path: metadata.name, value: karpenter }
@@ -36,7 +36,7 @@ tests:
             value: privileged,
           }
   - it: kubevirt is privileged and strimzi is baseline
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: platform }
     template: templates/applications.yaml
     asserts:
@@ -50,7 +50,7 @@ tests:
         documentSelector: { path: metadata.name, value: strimzi }
 
   - it: the core AppProject only sources this repo and core chart repos
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: bootstrap, clusterValuesFile: clusters/eks.yaml }
     template: templates/projects.yaml
     documentSelector: { path: metadata.name, value: core }
@@ -72,7 +72,7 @@ tests:
             content: { server: https://kubernetes.default.svc, namespace: "*" },
           }
   - it: the platform AppProject only sources platform chart repos
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: bootstrap, clusterValuesFile: clusters/baremetal.yaml }
     template: templates/projects.yaml
     documentSelector: { path: metadata.name, value: platform }
@@ -96,7 +96,7 @@ tests:
           }
 
   - it: cilium encrypts with WireGuard and runs policy audit mode
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
     template: templates/applications.yaml
     documentSelector: { path: metadata.name, value: cilium }
@@ -109,7 +109,7 @@ tests:
       - equal: { path: spec.source.helm.valuesObject.policyAuditMode, value: true }
 
   - it: core namespaces get default-deny ingress, never kube-system
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: core }
     template: templates/network-policies.yaml
     asserts:
@@ -132,7 +132,7 @@ tests:
       - hasDocuments: { count: 9 }
       - notEqual: { path: metadata.namespace, value: kube-system }
   - it: policies sync after every Application, whose sync creates their namespaces
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: core }
     template: templates/network-policies.yaml
     asserts:
@@ -140,7 +140,7 @@ tests:
           path: metadata.annotations["argocd.argoproj.io/sync-wave"]
           value: "5"
   - it: default-deny allows same namespace, the gateway, and control-plane entities
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: core }
     template: templates/network-policies.yaml
     documentSelector: { path: metadata.namespace, value: cert-manager }
@@ -153,7 +153,7 @@ tests:
                 [{ matchLabels: { k8s:io.kubernetes.pod.namespace: envoy-gateway-system } }]
             - fromEntities: [kube-apiserver, host, remote-node, health]
   - it: the gateway namespace accepts world and cluster traffic
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: core }
     template: templates/network-policies.yaml
     documentSelector: { path: metadata.namespace, value: envoy-gateway-system }
@@ -161,7 +161,7 @@ tests:
       - equal: { path: metadata.name, value: allow-gateway-ingress }
       - equal: { path: spec.ingress, value: [{ fromEntities: [world, cluster] }] }
   - it: argocd's policy comes from the cluster layer and admits kubechecks
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/eks.yaml, enable: [] }
     template: templates/network-policies.yaml
     documentSelector: { path: metadata.name, value: default-deny-ingress }
@@ -220,7 +220,7 @@ tests:
             fromEntities: [cluster]
             toPorts: [{ ports: [{ port: "53", protocol: ANY }] }]
   - it: the platform layer does not re-render argocd's policy
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: platform }
     template: templates/network-policies.yaml
     asserts:
@@ -235,7 +235,7 @@ tests:
           }
 
   - it: gatekeeper templates are installed from the library at a pinned commit
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: core }
     template: templates/applications.yaml
     documentSelector: { path: metadata.name, value: gatekeeper-templates-psp }
@@ -248,7 +248,7 @@ tests:
       - equal: { path: spec.source.path, value: library/pod-security-policy }
       - matchRegex: { path: spec.source.targetRevision, pattern: "^[0-9a-f]{40}$" }
   - it: constraints report in dryrun and skip privileged namespaces for host access
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: core }
     template: templates/constraints.yaml
     documentSelector: { path: kind, value: K8sPSPPrivilegedContainer }
@@ -257,20 +257,20 @@ tests:
       - contains: { path: spec.match.excludedNamespaces, content: falco }
       - contains: { path: spec.match.excludedNamespaces, content: kube-system }
   - it: every baseline constraint is rendered
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: core }
     template: templates/constraints.yaml
     asserts:
       - hasDocuments: { count: 6 }
       - equal: { path: spec.enforcementAction, value: dryrun }
   - it: doks gets no network policies, which would enforce immediately there
-    values: [../../examples/doks.yaml]
+    values: [../../examples/doks-complete.yaml]
     set: { layer: core }
     template: templates/network-policies.yaml
     asserts:
       - hasDocuments: { count: 0 }
   - it: the principal accepts agents from other clusters
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
     template: templates/network-policies.yaml
     documentSelector: { path: metadata.name, value: allow-agent-principal }

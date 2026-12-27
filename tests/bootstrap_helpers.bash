@@ -8,9 +8,9 @@ setup() {
   export PATH="$BATS_TEST_DIRNAME/stubs:$PATH" BOOTSTRAP_WAIT=0
   work=$(mktemp -d)
   mkdir -p "$work/clusters"
-  cp examples/baremetal.yaml "$work/clusters/baremetal.yaml"
-  yq '.clusterName = "eks"' examples/eks.yaml >"$work/clusters/eks.yaml"
-  cp examples/doks.yaml "$work/clusters/doks.yaml"
+  for p in baremetal eks doks; do
+    name=$p yq '.clusterName = strenv(name)' "examples/$p-complete.yaml" >"$work/clusters/$p.yaml"
+  done
 }
 teardown() { rm -rf "$CALLS" "$CALLS".*.values "$APPLIED" "$work"; }
 

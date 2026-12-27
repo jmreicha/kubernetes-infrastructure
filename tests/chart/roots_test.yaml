@@ -3,7 +3,7 @@ suite: roots
 templates: [templates/roots.yaml, templates/projects.yaml, templates/cilium-lb.yaml]
 tests:
   - it: cluster layer renders both layer roots
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
     template: templates/roots.yaml
     asserts:
@@ -13,14 +13,14 @@ tests:
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: root-platform, any: true }
   - it: coreOnly omits the platform root
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: cluster, coreOnly: true, clusterValuesFile: clusters/eks.yaml }
     template: templates/roots.yaml
     asserts:
       - hasDocuments: { count: 1 }
       - containsDocument: { kind: Application, apiVersion: argoproj.io/v1alpha1, name: root-core }
   - it: bootstrap layer renders only the cluster root, pointed at the cluster's values
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: bootstrap, clusterValuesFile: clusters/eks.yaml }
     template: templates/roots.yaml
     asserts:
@@ -28,7 +28,7 @@ tests:
       - equal: { path: metadata.name, value: cluster }
       - equal: { path: spec.source.helm.valueFiles, value: [../clusters/eks.yaml] }
   - it: bootstrap layer renders both AppProjects
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: bootstrap, clusterValuesFile: clusters/eks.yaml }
     template: templates/projects.yaml
     asserts:
@@ -38,27 +38,27 @@ tests:
       - containsDocument:
           { kind: AppProject, apiVersion: argoproj.io/v1alpha1, name: platform, any: true }
   - it: root Applications require clusterValuesFile
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: cluster }
     template: templates/roots.yaml
     asserts:
       - failedTemplate: { errorMessage: clusterValuesFile is required }
   - it: baremetal renders the LB-IPAM pool from lbIpPool
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/baremetal.yaml }
     template: templates/cilium-lb.yaml
     documentSelector: { path: kind, value: CiliumLoadBalancerIPPool }
     asserts:
       - equal: { path: spec.blocks, value: [{ cidr: 10.10.0.0/28 }] }
   - it: baremetal announces LB addresses over L2
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/baremetal.yaml }
     template: templates/cilium-lb.yaml
     documentSelector: { path: kind, value: CiliumL2AnnouncementPolicy }
     asserts:
       - equal: { path: spec.loadBalancerIPs, value: true }
   - it: eks renders no LB-IPAM pool
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
     template: templates/cilium-lb.yaml
     asserts:
@@ -153,7 +153,7 @@ tests:
       - exists: { path: spec.syncPolicy.automated }
       - equal: { path: spec.syncPolicy.retry.limit, value: -1 }
   - it: without a values repo there is no config Application
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
     template: templates/roots.yaml
     asserts:
@@ -184,7 +184,7 @@ tests:
             - group: "*"
               kind: "*"
   - it: without a values repo there is no config project
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: bootstrap, clusterValuesFile: clusters/eks.yaml }
     template: templates/projects.yaml
     asserts:

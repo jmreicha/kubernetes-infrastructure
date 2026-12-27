@@ -1,0 +1,143 @@
+# EKS, every option: each setting and component this provider supports. What's commented out
+# conflicts with something enabled here, or only applies to some clusters.
+# Copy what you need to clusters/<name>.yaml; examples/eks-minimal.yaml is the smallest place to start.
+
+# -- Cluster --
+
+# Must match the file name, without .yaml.
+clusterName: eks-complete
+provider: eks
+
+# Kubernetes minor version; API checks run against it.
+kubernetesVersion: "1.34"
+
+# API server endpoint, without https://; Cilium uses it in place of kube-proxy.
+apiServerHost: ABCDEF.gr7.us-west-2.eks.amazonaws.com
+apiServerPort: 443
+
+# For the AWS Load Balancer Controller.
+region: us-west-2
+vpcId: vpc-0123456789abcdef0
+
+# DNS zone this cluster owns. Setting it installs external-dns (Route 53).
+domain: eks.example.com
+
+# Stop after the core layer, so no platform component is installed.
+# coreOnly: true
+
+# -- Where the config comes from --
+
+# Release of kubernetes-platform to run. Without it, the cluster tracks main.
+# gitRevision: v0.5.0
+
+# Keep this file in a repo of its own; Argo CD also syncs every other manifest in its folder.
+# The path must end in /<clusterName>/values.yaml, and revision defaults to main.
+# valuesRepo:
+#   url: https://github.com/example-org/infra-live.git
+#   path: kubernetes/eks-complete/values.yaml
+#   revision: main
+
+# 1Password references that bootstrap reads with `op read`; never secret values. To name the vault in an
+# environment variable instead, see "Vault per environment" in the README.
+secretRefs:
+  # Connect server credentials and operator token.
+  onepasswordCredentials: op://infra/eks-connect/credentials
+  onepasswordToken: op://infra/eks-connect/token
+
+  # Read-only token for a private valuesRepo.
+  # valuesRepoToken: op://infra/eks-argocd/token
+
+# -- Components --
+
+# Nothing here is on by default; docs/catalog.md describes each. The Secrets named below come from
+# ExternalSecrets like the ones in examples/config/, in this file's folder. Argo CD syncs that folder
+# only when valuesRepo is set, so without it, create the Secrets yourself.
+enable:
+  # Metrics: pick at most one.
+  - kube-prometheus-stack # metrics, alerting, and node-exporter on Prometheus
+  # - victoria-metrics-k8s-stack # the same on VictoriaMetrics
+
+  # Dashboards, logs, and traces.
+  - grafana # needs the Secret grafana
+  - victoria-logs # container logs from every node
+  - victoria-traces # OpenTelemetry traces
+
+  # Runtime security.
+  - falco # alerts on suspicious system calls
+  - tetragon # eBPF process and network events
+
+  # Argo CD across clusters: a hub runs the principal, and each spoke runs the agent.
+  - argocd-agent-principal # needs the Secrets in examples/config/argocd-agent-principal.yaml
+  # - argocd-agent # needs argocdAgent and the Secrets argocd-agent-ca, argocd-agent-client-tls
+
+  # Data.
+  - strimzi # Kafka operator
+  - openeverest # PostgreSQL, MySQL, and MongoDB operators
+  - atlas-operator # database schema migrations
+
+  # Compute.
+  - keda # event-driven autoscaling
+  - vertical-pod-autoscaler # resource recommendations
+
+  # Delivery.
+  - kargo # promotion between environments; needs the Secret kargo-admin
+  - argocd-image-updater # image updates through Argo CD
+  - kubechecks # Argo CD diffs on pull requests; needs domain and the Secret kubechecks-vcs-token
+  - arc # GitHub Actions runners; needs arc and the Secret arc-github-app
+  - crossplane # cloud resources as Kubernetes objects
+  - reloader # restarts annotated workloads when their config changes
+
+  # Identity, secrets, and access.
+  - authentik # identity provider; needs authentik and the Secret authentik
+  - keycloak # identity provider; needs keycloak and the Secret keycloak
+  - oauth2-proxy # sign-in for apps without their own; needs oauth2Proxy and the Secret oauth2-proxy
+  - openbao # secrets manager; needs the Secret openbao-seal
+  - tailscale-operator # tailnet ingress; needs the Secret operator-oauth
+
+  # Backups and testing.
+  - velero # backups to S3; needs velero and the Secret velero-repo-credentials
+  - k6-operator # load tests
+  - chaos-mesh # chaos experiments, in namespaces annotated chaos-mesh.org/inject=enabled
+
+# -- Component settings --
+#
+# Settings named for a component are rejected while that component is off.
+
+# For the metrics stack: components to monitor beyond the defaults, and defaults to leave out (ADR 68).
+monitor:
+  add: [kargo]
+  remove: []
+
+# For argocd-agent: where the hub's principal listens.
+# argocdAgent:
+#   principalAddress: agent.hub.example.com
+#   principalPort: 443
+
+# For authentik: external Postgres; the database and user are both authentik. The port defaults to 5432.
+authentik:
+  postgresHost: authentik.cluster-abc.us-west-2.rds.amazonaws.com
+  postgresPort: 5432
+
+# For keycloak: external Postgres; the database and user are both keycloak. The port defaults to 5432.
+keycloak:
+  postgresHost: keycloak.cluster-abc.us-west-2.rds.amazonaws.com
+  postgresPort: 5432
+
+# For oauth2-proxy: the OIDC issuer users sign in with.
+oauth2Proxy:
+  issuerUrl: https://auth.eks.example.com/application/o/oauth2-proxy/
+
+# For arc: the org, repository, or enterprise runners register at, and the most to run (default 5).
+arc:
+  githubConfigUrl: https://github.com/example-org
+  maxRunners: 5
+
+# For velero: the backup bucket. Without schedule, nothing is backed up until you create a Backup. With AWS S3,
+# Velero signs in with a Pod Identity association for the ServiceAccount velero/velero-server.
+velero:
+  bucket: eks-example-backups
+  region: us-west-2
+  schedule: 0 3 * * *
+
+  # Endpoint of a store other than AWS S3; Velero then needs the Secret velero-credentials too.
+  # s3Url: https://s3.example.com

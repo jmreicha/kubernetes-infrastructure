@@ -50,14 +50,7 @@ installed, or opt-in, and installed only when `clusters/<name>.yaml` lists it: `
 Nothing opt-in is on by default, so that list plus the required entries is what the cluster runs. See
 ADR 83.
 
-These entries are opt-in:
-
-- **Storage (bare metal):** `longhorn`, `rook`, and `local-path-provisioner` (pick one), plus
-  `csi-driver-nfs` and `democratic-csi`.
-- **Other core entries:** `zot` (bare metal pull-through cache), `falco`, `tetragon`, `argocd-agent`,
-  `argocd-agent-principal`, `kube-prometheus-stack` or `victoria-metrics-k8s-stack`, `grafana`,
-  `victoria-logs`, and `victoria-traces`.
-- **Platform:** every entry. `arc-runners` has no name of its own to enable; it comes with `arc`.
+[The component catalog](catalog.md) lists every entry and what installs it.
 
 Naming a required or unknown entry is rejected. A name the provider doesn't offer, such as
 `kubevirt` on EKS, is accepted and does nothing.
