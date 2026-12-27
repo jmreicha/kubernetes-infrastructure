@@ -146,7 +146,9 @@ render bootstrap | kubectl apply -f - >/dev/null
 adopt=(argo-cd)
 [ "$provider" = doks ] || adopt=(cilium argo-cd)
 for app in "${adopt[@]}"; do
-  kubectl -n argocd wait "application/$app" --for=jsonpath='{.status.health.status}'=Healthy --timeout=10m >/dev/null \
+  # Argo CD creates these from the roots after handover, and a plain wait fails at once on NotFound.
+  kubectl -n argocd wait "application/$app" --for=create --timeout=10m >/dev/null \
+    && kubectl -n argocd wait "application/$app" --for=jsonpath='{.status.health.status}'=Healthy --timeout=10m >/dev/null \
     && kubectl -n argocd wait "application/$app" --for=jsonpath='{.status.sync.status}'=Synced --timeout=10m >/dev/null \
     || die "Application $app is not Synced and Healthy within 10m"
 done
@@ -157,7 +159,8 @@ $wait_layers || exit 0
 layers=core
 [ "$(val '.coreOnly // false')" = true ] || layers="core platform"
 for layer in $layers; do
-  if ! { kubectl -n argocd wait "application/root-$layer" --for=jsonpath='{.status.health.status}'=Healthy --timeout=30m >/dev/null \
+  if ! { kubectl -n argocd wait "application/root-$layer" --for=create --timeout=10m >/dev/null \
+    && kubectl -n argocd wait "application/root-$layer" --for=jsonpath='{.status.health.status}'=Healthy --timeout=30m >/dev/null \
     && kubectl -n argocd wait "application/root-$layer" --for=jsonpath='{.status.sync.status}'=Synced --timeout=5m >/dev/null; }; then
     bad=$(kubectl -n argocd get applications -l "layer=$layer" -o jsonpath='{range .items[?(@.status.health.status!="Healthy")]}{.metadata.name} {.status.health.status}{"\n"}{end}')
     die "$layer layer not Synced and Healthy within 30m:"$'\n'"$bad"
