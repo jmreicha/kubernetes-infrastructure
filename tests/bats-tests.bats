@@ -17,10 +17,10 @@ setup() {
   [ "$(yq '.repos[].hooks[] | select(.id == "slow-tests") | .entry' .pre-commit-config.yaml)" = "mise exec -- scripts/bats-tests --slow" ]
 }
 
-@test "a changed test file runs only itself" {
+@test "a changed test file runs itself, and the tests that read every test file" {
   run scripts/bats-tests --list tests/ci.bats
   [ "$status" -eq 0 ]
-  [ "$output" = tests/ci.bats ]
+  [ "$output" = "$(printf 'tests/bats-tests.bats\ntests/ci.bats')" ]
 }
 
 @test "a changed script runs the tests that name it, and those of scripts that call it" {
@@ -32,6 +32,18 @@ setup() {
   run scripts/bats-tests --list scripts/check-values
   [ "$status" -eq 0 ]
   grep -qx tests/bootstrap-install.bats <<<"$output"
+  refute_has tests/talos-patch.bats
+}
+
+@test "a changed script or test also runs every test that reads scripts or tests as a whole" {
+  # This file's filter guard reads every script and test, but names none of them.
+  for f in scripts/talos-registry-patch tests/ci.bats tests/bootstrap_helpers.bash; do
+    run scripts/bats-tests --list "$f"
+    [ "$status" -eq 0 ]
+    grep -qx tests/bats-tests.bats <<<"$output"
+  done
+  run scripts/bats-tests --list scripts/check-apis
+  grep -qx tests/bats-tests.bats <<<"$output"
   refute_has tests/talos-patch.bats
 }
 

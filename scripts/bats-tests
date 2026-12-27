@@ -20,14 +20,15 @@ jobs=${BATS_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
   exit 1
 }
 
-# A change can reach a test through the test itself, a script it names, or a script that calls that one.
+# A change can reach a test through the test itself, a script it names, a script that calls that one,
+# or a glob over scripts/ or tests/ (a test that reads them all as data).
 # Anything else (chart, examples, policies, helpers, stubs) may feed any test, so it runs them all.
 select_tests() {
   [ $# -gt 0 ] || {
     echo "$all"
     return
   }
-  local f queue="" seen=" " s name
+  local f queue="" seen=" " s name whole=false
   for f in "$@"; do
     case $f in
       tests/chart/* | tests/slow/*) ;;
@@ -35,14 +36,21 @@ select_tests() {
         echo "$all"
         return
         ;;
-      tests/*.bats) echo "$f" ;;
-      scripts/*) queue+="$f " ;;
+      tests/*.bats)
+        echo "$f"
+        whole=true
+        ;;
+      scripts/*)
+        queue+="$f "
+        whole=true
+        ;;
       *)
         echo "$all"
         return
         ;;
     esac
   done
+  if $whole; then grep -lE '(scripts|tests)/\*' tests/*.bats || true; fi
   while [ -n "${queue// /}" ]; do
     s=${queue%% *}
     queue=${queue#* }
