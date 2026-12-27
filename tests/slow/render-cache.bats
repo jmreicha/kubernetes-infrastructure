@@ -6,9 +6,11 @@ setup() {
 
 @test "four parallel renders of git- and Helm-sourced charts all succeed from a cold cache" {
   for i in 1 2 3 4; do
-    scripts/render "$PWD/examples/eks-minimal.yaml" "$BATS_TEST_TMPDIR/out$i" >/dev/null 2>&1 || touch "$BATS_TEST_TMPDIR/failed$i" &
+    scripts/render "$PWD/examples/eks-minimal.yaml" "$BATS_TEST_TMPDIR/out$i" >"$BATS_TEST_TMPDIR/log$i" 2>&1 || touch "$BATS_TEST_TMPDIR/failed$i" &
   done
   wait
+  # Show why a render failed; CI's intermittent failures were otherwise silent.
+  for i in 1 2 3 4; do [ ! -e "$BATS_TEST_TMPDIR/failed$i" ] || tail -20 "$BATS_TEST_TMPDIR/log$i"; done
   [ -z "$(ls "$BATS_TEST_TMPDIR"/failed* 2>/dev/null)" ]
   [ -s "$BATS_TEST_TMPDIR/out1/charts/gatekeeper-templates-psp.yaml" ]
 }

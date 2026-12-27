@@ -44,9 +44,11 @@ deny contains sprintf("%s changes volumeClaimTemplates", [k]) if {
 	object.get(base[k].spec, "volumeClaimTemplates", []) != object.get(head[k].spec, "volumeClaimTemplates", [])
 }
 
+# Everything outside metadata is immutable; labels and annotations change with every chart bump.
 deny contains sprintf("%s changes a StorageClass", [k]) if {
 	some k in changed
 	base[k].kind == "StorageClass"
+	object.remove(base[k], ["metadata"]) != object.remove(head[k], ["metadata"])
 }
 
 deny contains sprintf(

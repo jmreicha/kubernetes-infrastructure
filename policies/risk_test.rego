@@ -47,6 +47,13 @@ test_storage_class_changed_fails if {
 	contains(m, "StorageClass")
 }
 
+relabel(d, v) := object.union(d, {"metadata": object.union(d.metadata, {"labels": {"helm.sh/chart": v}, "annotations": {"a": v}})})
+
+# Chart bumps relabel every object they render; that alone mustn't block them.
+test_storage_class_relabelled_passes if {
+	count(risk.deny) == 0 with input as {"base": [relabel(sc("gp2"), "x-0.0.37")], "head": [relabel(sc("gp2"), "x-0.0.39")]}
+}
+
 test_destination_namespace_changed_fails if {
 	some m in risk.deny with input as {"base": [app("a")], "head": [app("b")]}
 	contains(m, "destination namespace")

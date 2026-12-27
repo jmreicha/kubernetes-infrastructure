@@ -18,16 +18,19 @@ matches() { # file -> one "depName packageName currentValue" line per match, all
   [ "$(matches cluster/values.yaml | wc -l | tr -d ' ')" = "$want" ]
 }
 
+# The catalog's own pin, so Renovate's bumps don't have to edit this test too.
+pin() { yq ".catalog[] | select(.name == \"$1\") | .version" cluster/values.yaml; }
+
 @test "OCI, https, and git entries each resolve to the right package" {
   out=$(matches cluster/values.yaml)
-  grep -qx 'kargo ghcr.io/akuity/kargo-charts 1.12.3 docker' <<<"$out"
-  grep -qx 'cilium https://helm.cilium.io 1.20.2 helm' <<<"$out"
-  grep -qx 'local-path-provisioner https://github.com/rancher/local-path-provisioner.git v0.0.37 git-tags' <<<"$out"
+  grep -qx "kargo ghcr.io/akuity/kargo-charts $(pin kargo) docker" <<<"$out"
+  grep -qx "cilium https://helm.cilium.io $(pin cilium) helm" <<<"$out"
+  grep -qx "local-path-provisioner https://github.com/rancher/local-path-provisioner.git $(pin local-path-provisioner) git-tags" <<<"$out"
 }
 
 @test "commit-pinned git entries resolve to a digest, not a tag" {
   out=$(matches cluster/values.yaml)
-  grep -qx 'gatekeeper-templates-psp https://github.com/open-policy-agent/gatekeeper-library.git f8e3b4e9ab3b7d1a28092da75c2c5e71aedfd4b9 git-refs' <<<"$out"
+  grep -qx "gatekeeper-templates-psp https://github.com/open-policy-agent/gatekeeper-library.git $(pin gatekeeper-templates-psp) git-refs" <<<"$out"
 }
 
 @test "image tags pinned in chart values resolve to their image" {
