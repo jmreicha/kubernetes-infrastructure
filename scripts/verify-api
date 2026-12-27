@@ -58,7 +58,7 @@ for minor in $minors; do
   for d in "${mine[@]}"; do
     f=$(basename "$d")
     for l in cluster core platform; do echo "$d/apps/$l.yaml argocd $f/apps/$l"; done
-    jq -r --arg d "$d" --arg f "$f" '.[] | select(.spec.source.repoURL | test("kubernetes-infrastructure") | not)
+    jq -r --arg d "$d" --arg f "$f" '.[] | select(.spec.source.repoURL | test("kubernetes-platform") | not)
       | "\($d)/charts/\(.metadata.name).yaml \(.spec.destination.namespace) \($f)/\(.metadata.name)"' "$d/apps.json"
   done >"$renders/api-files-$minor"
   while read -r file ns label; do

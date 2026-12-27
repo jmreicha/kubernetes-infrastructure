@@ -2,7 +2,7 @@
 # The bootstrap layer (docs/spec/bootstrap): Cilium, seeded secrets, Argo CD, then the
 # AppProjects and cluster root. Everything after that is Argo CD's job.
 # Usage: scripts/bootstrap-cluster clusters/<name>.yaml|<dir>/<name>/values.yaml [--no-wait]   (kubectl context = target cluster)
-#   or:  curl -fsSL https://raw.githubusercontent.com/jmreicha/kubernetes-infrastructure/<tag>/scripts/bootstrap-cluster | bash -s -- <values.yaml>
+#   or:  curl -fsSL https://raw.githubusercontent.com/jmreicha/kubernetes-platform/<tag>/scripts/bootstrap-cluster | bash -s -- <values.yaml>
 # Without --no-wait it then waits for the core and platform layers and reports the outcome.
 set -euo pipefail
 # Piped from its raw URL there's no checkout: fetch only what it needs, at the revision the cluster
@@ -13,7 +13,7 @@ if [ -z "$self" ] || [ ! -f "$(dirname "$self")/../cluster/Chart.yaml" ]; then
   src=$(mktemp -d)
   trap 'rm -rf "$src"' EXIT
   git -c advice.detachedHead=false clone -q --depth 1 --branch "$(yq -r '.gitRevision // "main"' "$values")" --filter=blob:none --sparse \
-    https://github.com/jmreicha/kubernetes-infrastructure.git "$src/repo"
+    https://github.com/jmreicha/kubernetes-platform.git "$src/repo"
   git -C "$src/repo" sparse-checkout set cluster policies scripts
   "$src/repo/scripts/bootstrap-cluster" "$@"
   exit
