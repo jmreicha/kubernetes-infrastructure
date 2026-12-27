@@ -5,8 +5,10 @@ setup() {
 }
 
 @test "four parallel renders of git- and Helm-sourced charts all succeed from a cold cache" {
+  # baremetal: git and Helm charts without EKS's public.ecr.aws ones, whose anonymous data limit
+  # GitHub's shared runners exhaust (429 "Data limit exceeded"), which no retry outlasts.
   for i in 1 2 3 4; do
-    scripts/render "$PWD/examples/eks-minimal.yaml" "$BATS_TEST_TMPDIR/out$i" >"$BATS_TEST_TMPDIR/log$i" 2>&1 || touch "$BATS_TEST_TMPDIR/failed$i" &
+    scripts/render "$PWD/examples/baremetal-minimal.yaml" "$BATS_TEST_TMPDIR/out$i" >"$BATS_TEST_TMPDIR/log$i" 2>&1 || touch "$BATS_TEST_TMPDIR/failed$i" &
   done
   wait
   # Show why a render failed; CI's intermittent failures were otherwise silent.
