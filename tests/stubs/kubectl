@@ -25,7 +25,14 @@ case "$*" in
     echo "ARGO-TOKEN-VALUE"
     ;;
   *"get storageclass"*) echo "${STUB_DEFAULT_SCS:-}" ;;
-  *"wait application/root-"*)
+  *"wait application/"*"--for=create"*) ;;
+  *"wait application/"*)
+    # Like kubectl: an Application that hasn't been waited into existence is NotFound, at once.
+    app=$(grep -o 'application/[^ ]*' <<<"$*")
+    grep -q "wait $app --for=create" "$CALLS" || {
+      echo "Error from server (NotFound): $app not found" >&2
+      exit 1
+    }
     [[ "$*" != *"${STUB_UNHEALTHY_ROOT:-none}"* ]]
     exit $?
     ;;

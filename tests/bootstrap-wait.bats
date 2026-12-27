@@ -30,3 +30,13 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
   [ "$status" -eq 0 ]
   refute grep -q 'wait application/root-core' "$CALLS"
 }
+
+@test "waits for each Application to exist before waiting on its health, since Argo CD creates them after handover" {
+  run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml"
+  [ "$status" -eq 0 ]
+  for app in cilium argo-cd root-core root-platform; do
+    created=$(line_of "wait application/$app --for=create")
+    healthy=$(line_of "wait application/$app --for=jsonpath")
+    [ -n "$created" ] && [ -n "$healthy" ] && [ "$created" -lt "$healthy" ]
+  done
+}
