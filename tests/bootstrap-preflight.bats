@@ -25,7 +25,7 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
 }
 
 @test "bring-your-own StorageClass must exist and be the only default before anything installs" {
-  yq -i '.disable = ["longhorn", "local-path-provisioner"] | .defaultStorageClass = "nfs"' "$work/clusters/baremetal.yaml"
+  yq -i '.enable -= ["longhorn"] | .defaultStorageClass = "nfs"' "$work/clusters/baremetal.yaml"
   STUB_DEFAULT_SCS="standard" run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml"
   [ "$status" -ne 0 ]
   [[ "$output" == *nfs* ]]
@@ -33,7 +33,7 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
 }
 
 @test "bring-your-own StorageClass that is the only default passes" {
-  yq -i '.disable = ["longhorn", "local-path-provisioner"] | .defaultStorageClass = "nfs"' "$work/clusters/baremetal.yaml"
+  yq -i '.enable -= ["longhorn"] | .defaultStorageClass = "nfs"' "$work/clusters/baremetal.yaml"
   STUB_DEFAULT_SCS="nfs" run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml"
   [ "$status" -eq 0 ]
 }

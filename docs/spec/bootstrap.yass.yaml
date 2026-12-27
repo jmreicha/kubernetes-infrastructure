@@ -94,9 +94,9 @@ INPUT:
   - MUST: "be ExternalSecrets, or any other manifests, in the cluster's config folder (the folder holding `valuesRepo.path`), synced by the `config` Application"
     SEE: Bootstrap
 RETURN:
-  - WHEN: the cluster values carry a domain and kubechecks is not disabled
+  - WHEN: the cluster values carry a domain and kubechecks is enabled
     MUST: "yield, in namespace `kubechecks`, the Secret `kubechecks-vcs-token` holding a GitHub token as `KUBECHECKS_VCS_TOKEN`"
-  - WHEN: kargo is not disabled in the cluster values
+  - WHEN: kargo is enabled
     MUST: "yield, in namespace `kargo`, the Secret `kargo-admin` holding `ADMIN_ACCOUNT_PASSWORD_HASH` and `ADMIN_ACCOUNT_TOKEN_SIGNING_KEY`"
   - WHEN: the cluster values carry a domain, on a provider that uses Cloudflare DNS
     MUST: "yield, in namespace `external-dns`, the Secret `cloudflare-api-token` holding the Cloudflare API token as `token`"

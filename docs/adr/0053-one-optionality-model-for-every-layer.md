@@ -1,13 +1,15 @@
 ---
 number: 53
 title: One optionality model for every layer
-status: accepted
+status: superseded
 date: 2026-10-11
 tags:
   - system
 links:
   - target: 21
     kind: amends
+  - target: 83
+    kind: supersededby
 ---
 
 # One optionality model for every layer

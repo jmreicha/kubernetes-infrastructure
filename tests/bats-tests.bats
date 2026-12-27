@@ -89,6 +89,22 @@ setup() {
   grep -qx tests/bootstrap-install.bats <<<"$output"
 }
 
+@test "a call early in a long script is found, though grep could stop reading there" {
+  repo=$BATS_TEST_TMPDIR/repo
+  mkdir -p "$repo/scripts" "$repo/tests"
+  cp scripts/bats-tests "$repo/scripts/"
+  echo 'exit 0' >"$repo/scripts/callee"
+  # Longer than any pipe buffer, so whatever feeds the match is still writing when it's found.
+  {
+    echo 'scripts/callee'
+    yes 'echo filler' | head -n 50000
+  } >"$repo/scripts/caller"
+  echo '# runs scripts/caller' >"$repo/tests/caller.bats"
+  run "$repo/scripts/bats-tests" --list scripts/callee
+  [ "$status" -eq 0 ]
+  grep -qx tests/caller.bats <<<"$output"
+}
+
 @test "the hook sees every file a fast test reads, so the run-everything fallback can fire" {
   files=$(yq '.repos[].hooks[] | select(.id == "bats-tests") | .files' .pre-commit-config.yaml)
   for f in cluster/values.yaml root.yass.yaml mise.toml .github/workflows/ci.yaml .pre-commit-config.yaml docs/adr/0001-x.md tests/tool-versions.env; do

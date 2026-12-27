@@ -49,7 +49,6 @@
             "system"
           ]
         },
-        "optional": { "type": "boolean" },
         "optIn": { "type": "boolean" },
         "when": { "type": "string" },
         "values": { "type": "string" },
@@ -65,7 +64,6 @@
         { "required": ["chart"], "not": { "required": ["path"] } },
         { "required": ["path"], "not": { "required": ["chart"] } }
       ],
-      "not": { "required": ["optional", "optIn"] },
       "dependencies": { "monitorByDefault": ["monitor"] }
     }
   }

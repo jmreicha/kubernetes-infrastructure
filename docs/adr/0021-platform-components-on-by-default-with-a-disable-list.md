@@ -1,13 +1,15 @@
 ---
 number: 21
 title: Platform components on by default with a disable list
-status: accepted
+status: superseded
 date: 2026-10-11
 tags:
   - system
 links:
   - target: 53
     kind: amendedby
+  - target: 83
+    kind: supersededby
 ---
 
 # Platform components on by default with a disable list

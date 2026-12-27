@@ -45,24 +45,28 @@ How the boundary is enforced:
 
 ## Optional components
 
-Optionality works the same way in every layer. Each catalog entry is one of:
+Optionality works the same way in every layer. A catalog entry is either required, and always
+installed, or opt-in, and installed only when `clusters/<name>.yaml` lists it: `enable: [name]`.
+Nothing opt-in is on by default, so that list plus the required entries is what the cluster runs. See
+ADR 83.
 
-| Kind     | Default       | Cluster values               | Entries                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| -------- | ------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Required | Installed     | Can't be turned off          | Everything not listed below                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Optional | Installed     | `disable: [name]` removes it | Every platform component except the identity add-ons, `longhorn`, `local-path-provisioner`                                                                                                                                                                                                                                                                                                                                                                            |
-| Opt-in   | Not installed | `enable: [name]` adds it     | `zot` (bare metal pull-through cache), `rook` (bare metal Ceph), `csi-driver-nfs` and `democratic-csi` (bare metal NFS and iSCSI), `falco`, `tetragon`, `argocd-agent`, `argocd-agent-principal`, `authentik`, `keycloak`, `oauth2-proxy`, `kube-prometheus-stack` or `victoria-metrics-k8s-stack`, `grafana`, `arc` (GitHub Actions runners), `openbao`, `tailscale-operator`, `chaos-mesh`, `velero`, `vertical-pod-autoscaler`, `victoria-logs`, `victoria-traces` |
+These entries are opt-in:
 
-Naming anything else in either list is rejected. A name the provider doesn't offer, such as
+- **Storage (bare metal):** `longhorn`, `rook`, and `local-path-provisioner` (pick one), plus
+  `csi-driver-nfs` and `democratic-csi`.
+- **Other core entries:** `zot` (bare metal pull-through cache), `falco`, `tetragon`, `argocd-agent`,
+  `argocd-agent-principal`, `kube-prometheus-stack` or `victoria-metrics-k8s-stack`, `grafana`,
+  `victoria-logs`, and `victoria-traces`.
+- **Platform:** every entry. `arc-runners` has no name of its own to enable; it comes with `arc`.
+
+Naming a required or unknown entry is rejected. A name the provider doesn't offer, such as
 `kubevirt` on EKS, is accepted and does nothing.
 
-- **Storage.** On bare metal, Longhorn is the default. With `disable: [longhorn]`,
-  local-path-provisioner becomes the default StorageClass instead (node-local, no
-  replication). With both disabled, `defaultStorageClass` names one you provide, and
-  bootstrap checks it exists and is the only default. Either way, core still guarantees
-  exactly one default StorageClass to the platform layer. `enable: [rook]` runs Rook Ceph
-  (block pool only, three-way replicated, over every unused node device) as the default
-  instead; it requires `disable: [longhorn]`.
+- **Storage.** Bare metal needs exactly one default storage, and anything else is rejected.
+  `longhorn` is replicated. `local-path-provisioner` is node-local, with no replication. `rook` runs
+  Rook Ceph (block pool only, three-way replicated, over every unused node device). To bring your own,
+  enable none of them and set `defaultStorageClass`; bootstrap checks that it exists and is the only
+  default. Either way, core guarantees exactly one default StorageClass to the platform layer.
 - **Extra storage (bare metal).** `enable: [csi-driver-nfs]` with `nfs.server` and `nfs.share`
   adds a non-default `nfs-csi` StorageClass. `enable: [democratic-csi]` adds a non-default
   `iscsi` StorageClass against TrueNAS, a ZFS host, or Synology; `democraticCsi.driver` names the
@@ -117,12 +121,12 @@ Naming anything else in either list is rejected. A name the provider doesn't off
   registry.k8s.io, public.ecr.aws, and gcr.io. `scripts/talos-registry-patch` renders the
   Talos mirror config that points nodes at it; Talos falls back to upstream if zot is down.
   On EKS, use an ECR pull-through cache configured outside the cluster instead.
-- **Domain-gated.** external-dns (core) and kubechecks (platform) are installed only when
-  `clusters/<name>.yaml` sets `domain`, since not every cluster owns a DNS zone.
-- **Knock-on effects.** Disabling `kargo` drops the need for its `kargo-admin` Secret. CDI
-  goes with KubeVirt: disabling `kubevirt` also removes `cdi`, and `cdi` can be disabled alone.
+- **Domain-gated.** external-dns (core) is installed only when `clusters/<name>.yaml` sets
+  `domain`, since not every cluster owns a DNS zone. `kubechecks` is rejected without it.
+- **Knock-on effects.** `kargo` needs its `kargo-admin` Secret from the config folder. `cdi` needs
+  `kubevirt` enabled too, and `kubevirt` can run without `cdi`.
 - **Provider scope is not optionality.** Projects that exist only for one provider (Karpenter
-  on EKS, Longhorn on bare metal) are set by the catalog's providers, not by these lists.
+  on EKS, Longhorn on bare metal) are set by the catalog's providers, not by `enable`.
 
 Changes are verified by render tests (helm template, kubeconform, conftest Rego), API
 tests (server-side dry-run against kwok), and a risk check that compares the rendered base

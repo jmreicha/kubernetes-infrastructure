@@ -1,15 +1,15 @@
-# Optional (disable) and opt-in (enable) catalog entries, the same in every layer.
+# Opt-in catalog entries (enable), the same in every layer.
 suite: optional
 templates: [templates/applications.yaml]
 tests:
   - it: an opt-in component is off by default
     values: [../../examples/baremetal.yaml]
-    set: { layer: core, enable: [], pullThroughCacheIp: "" }
+    set: { layer: core, enable: [longhorn], pullThroughCacheIp: "" }
     asserts:
       - notEqual: { path: metadata.name, value: zot }
   - it: enabling zot renders it as a LoadBalancer on the requested IP
     values: [../../examples/baremetal.yaml]
-    set: { layer: core, enable: [zot], pullThroughCacheIp: 10.10.0.5 }
+    set: { layer: core, enable: [longhorn, zot], pullThroughCacheIp: 10.10.0.5 }
     documentSelector: { path: metadata.name, value: zot }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.service.type, value: LoadBalancer }
@@ -19,17 +19,54 @@ tests:
       - equal: { path: spec.source.helm.valuesObject.persistence, value: true }
   - it: zot mirrors each upstream registry on demand under its host name
     values: [../../examples/baremetal.yaml]
-    set: { layer: core, enable: [zot], pullThroughCacheIp: 10.10.0.5 }
+    set: { layer: core, enable: [longhorn, zot], pullThroughCacheIp: 10.10.0.5 }
     documentSelector: { path: metadata.name, value: zot }
     asserts:
       - matchRegex:
           path: 'spec.source.helm.valuesObject.configFiles["config.json"]'
           pattern: '"urls":\s*\["https://registry-1.docker.io"\],\s*"onDemand":\s*true,\s*"tlsVerify":\s*true,\s*"content":\s*\[\{"prefix":\s*"\*\*",\s*"destination":\s*"/docker.io"\}\]'
-  - it: an optional core component can be disabled the same way as a platform one
+  - it: no platform component is installed unless enabled
+    values: [../../examples/eks.yaml]
+    set: { layer: platform, enable: [] }
+    asserts:
+      - hasDocuments: { count: 0 }
+  - it: the enabled storage is the only one installed
     values: [../../examples/baremetal.yaml]
-    set: { layer: core, disable: [longhorn] }
+    set: { layer: core, enable: [local-path-provisioner], pullThroughCacheIp: "" }
+    asserts:
+      - containsDocument:
+          kind: Application
+          apiVersion: argoproj.io/v1alpha1
+          name: local-path-provisioner
+          any: true
+      - notEqual: { path: metadata.name, value: longhorn }
+  - it: a leftover disable list fails every render, so Argo CD prunes nothing
+    values: [../../examples/eks.yaml]
+    set: { layer: cluster, disable: [] }
+    asserts:
+      - failedTemplate: { errorPattern: "disable is gone.*list.*enable" }
+  - it: a leftover disable list fails the bootstrap layer too
+    values: [../../examples/eks.yaml]
+    set: { layer: bootstrap, disable: [kargo] }
+    asserts:
+      - failedTemplate: { errorPattern: "disable is gone" }
+  - it: bare metal with no storage fails to render, naming the choices
+    values: [../../examples/baremetal.yaml]
+    set: { layer: platform, enable: [strimzi] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "exactly one default storage: longhorn, rook, or local-path-provisioner in enable, or defaultStorageClass"
+  - it: bare metal with two storage choices fails to render
+    values: [../../examples/baremetal.yaml]
+    set: { layer: core, enable: [longhorn, rook] }
+    asserts:
+      - failedTemplate: { errorPattern: "exactly one default storage" }
+  - it: bare metal with its own StorageClass installs none of ours
+    values: [../../examples/baremetal.yaml]
+    set: { layer: core, enable: [], defaultStorageClass: nfs }
     asserts:
       - notEqual: { path: metadata.name, value: longhorn }
+      - notEqual: { path: metadata.name, value: local-path-provisioner }
   - it: runtime inspection is off by default on every provider
     values: [../../examples/eks-minimal.yaml]
     set: { layer: core }
@@ -141,7 +178,7 @@ tests:
     values: [../../examples/baremetal-minimal.yaml]
     set:
       layer: core
-      enable: [csi-driver-nfs]
+      enable: [local-path-provisioner, csi-driver-nfs]
       nfs: { server: nas.example.com, share: /export/k8s }
     documentSelector: { path: metadata.name, value: csi-driver-nfs }
     asserts:
@@ -158,7 +195,12 @@ tests:
       - notExists: { path: spec.source.helm.valuesObject.storageClass.annotations }
   - it: democratic-csi reads its driver config from the seeded Secret and runs on Talos
     values: [../../examples/baremetal-minimal.yaml]
-    set: { layer: core, enable: [democratic-csi], democraticCsi: { driver: freenas-api-iscsi } }
+    set:
+      {
+        layer: core,
+        enable: [local-path-provisioner, democratic-csi],
+        democraticCsi: { driver: freenas-api-iscsi },
+      }
     documentSelector: { path: metadata.name, value: democratic-csi }
     asserts:
       - equal: { path: spec.destination.namespace, value: democratic-csi }

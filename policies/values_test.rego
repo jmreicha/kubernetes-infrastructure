@@ -13,7 +13,7 @@ base_eks := {
 
 base_bm := object.union(object.remove(base_eks, ["region", "vpcId"]), {
 	"provider": "baremetal", "apiServerHost": "localhost", "apiServerPort": 7445,
-	"lbIpPool": ["10.0.0.0/28"],
+	"lbIpPool": ["10.0.0.0/28"], "enable": ["longhorn"],
 })
 
 test_valid_eks_passes if count(values.deny) == 0 with data.catalog as catalog with input as base_eks
@@ -55,32 +55,58 @@ test_add_on_secret_refs_denied if {
 }
 
 test_domain_on_baremetal_needs_no_secret_ref if {
-	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"domain": "example.com", "disable": ["kubechecks"]})
+	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"domain": "example.com"})
 }
 
 test_domain_with_kubechecks_needs_no_secret_ref if {
-	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_eks, {"domain": "example.com"})
+	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_eks, {"domain": "example.com", "enable": ["kubechecks"]})
 }
 
-test_disable_core_project_denied if {
-	some m in values.deny with data.catalog as catalog with input as object.union(base_eks, {"disable": ["cert-manager"]})
+test_enable_required_project_denied if {
+	some m in values.deny with data.catalog as catalog with input as object.union(base_eks, {"enable": ["cert-manager"]})
 	contains(m, "cert-manager")
 }
 
-test_disable_longhorn_allowed if count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"disable": ["longhorn"]})
-
-test_disable_unknown_name_denied if {
-	some m in values.deny with data.catalog as catalog with input as object.union(base_eks, {"disable": ["nope"]})
+test_enable_unknown_name_denied if {
+	some m in values.deny with data.catalog as catalog with input as object.union(base_eks, {"enable": ["nope"]})
 	contains(m, "nope")
 }
 
-test_both_storage_disabled_requires_default_sc if {
-	values.deny["missing required key: defaultStorageClass"] with data.catalog as catalog with input as object.union(base_bm, {"disable": ["longhorn", "local-path-provisioner"]})
+disable_gone := "disable is gone: nothing optional is installed by default; remove it and list every entry to keep in enable"
+
+test_disable_denied_with_guidance if {
+	every d in [["longhorn"], [], null] {
+		values.deny[disable_gone] with data.catalog as catalog with input as object.union(base_eks, {"disable": d})
+	}
 }
 
-test_default_sc_with_longhorn_denied if {
-	some m in values.deny with data.catalog as catalog with input as object.union(base_bm, {"defaultStorageClass": "nfs"})
-	contains(m, "defaultStorageClass")
+test_each_storage_choice_passes if {
+	every s in ["longhorn", "local-path-provisioner", "rook"] {
+		count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"enable": [s]})
+	}
+}
+
+one_storage := concat(" ", [
+	"bare metal needs exactly one default storage: longhorn, rook, or local-path-provisioner in enable,",
+	"or defaultStorageClass; got",
+])
+
+test_no_storage_denied_naming_the_choices if {
+	every inp in [object.remove(base_bm, ["enable"]), object.union(base_bm, {"enable": ["kargo"]}), object.union(base_bm, {"enable": [], "defaultStorageClass": ""})] {
+		values.deny[concat(" ", [one_storage, "[]"])] with data.catalog as catalog with input as inp
+	}
+}
+
+test_two_storage_choices_denied if {
+	every got, inp in {
+		`["longhorn", "rook"]`: {"enable": ["longhorn", "rook"]},
+		`["local-path-provisioner", "rook"]`: {"enable": ["rook", "local-path-provisioner"]},
+		`["local-path-provisioner", "longhorn"]`: {"enable": ["longhorn", "local-path-provisioner"]},
+		`["defaultStorageClass", "longhorn"]`: {"enable": ["longhorn"], "defaultStorageClass": "nfs"},
+	} {
+		msg := concat(" ", [one_storage, got])
+		values.deny[msg] with data.catalog as catalog with input as object.union(base_bm, inp)
+	}
 }
 
 test_default_sc_on_eks_denied if {
@@ -89,7 +115,28 @@ test_default_sc_on_eks_denied if {
 }
 
 test_byo_storage_passes if {
-	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"disable": ["longhorn", "local-path-provisioner"], "defaultStorageClass": "nfs"})
+	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"enable": [], "defaultStorageClass": "nfs"})
+}
+
+test_storage_on_eks_has_no_effect if {
+	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_eks, {"enable": ["rook", "longhorn"]})
+}
+
+test_kubechecks_requires_domain if {
+	values.deny["missing required key: domain"] with data.catalog as catalog with input as object.union(base_eks, {"enable": ["kubechecks"]})
+}
+
+test_cdi_requires_kubevirt if {
+	some m in values.deny with data.catalog as catalog with input as object.union(base_bm, {"enable": ["longhorn", "cdi"]})
+	contains(m, "kubevirt")
+}
+
+test_cdi_with_kubevirt_passes if {
+	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"enable": ["longhorn", "cdi", "kubevirt"]})
+}
+
+test_cdi_on_eks_has_no_effect if {
+	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_eks, {"enable": ["cdi"]})
 }
 
 test_wrong_type_denied if {
@@ -98,29 +145,20 @@ test_wrong_type_denied if {
 }
 
 catalog := [
-	{"name": "kargo", "layer": "platform", "optional": true}, {"name": "kubechecks", "layer": "platform", "optional": true},
-	{"name": "kubevirt", "layer": "platform", "optional": true}, {"name": "cert-manager", "layer": "core"},
-	{"name": "longhorn", "layer": "core", "optional": true}, {"name": "local-path-provisioner", "layer": "core", "optional": true},
+	{"name": "kargo", "layer": "platform", "optIn": true}, {"name": "kubechecks", "layer": "platform", "optIn": true},
+	{"name": "kubevirt", "layer": "platform", "optIn": true}, {"name": "cert-manager", "layer": "core"},
+	{"name": "longhorn", "layer": "core", "optIn": true}, {"name": "local-path-provisioner", "layer": "core", "optIn": true},
+	{"name": "rook", "layer": "core", "optIn": true}, {"name": "cdi", "layer": "platform", "optIn": true},
 ]
 
 optin_catalog := array.concat(catalog, [{"name": "zot", "layer": "core", "optIn": true, "providers": ["baremetal"]}])
 
 test_enable_opt_in_component_passes if {
-	count(values.deny) == 0 with data.catalog as optin_catalog with input as object.union(base_bm, {"enable": ["zot"], "pullThroughCacheIp": "10.0.0.5"})
-}
-
-test_enable_non_opt_in_component_denied if {
-	some m in values.deny with data.catalog as optin_catalog with input as object.union(base_bm, {"enable": ["kargo"]})
-	contains(m, "kargo")
-}
-
-test_disable_opt_in_component_denied if {
-	some m in values.deny with data.catalog as optin_catalog with input as object.union(base_bm, {"disable": ["zot"]})
-	contains(m, "zot")
+	count(values.deny) == 0 with data.catalog as optin_catalog with input as object.union(base_bm, {"enable": ["longhorn", "zot"], "pullThroughCacheIp": "10.0.0.5"})
 }
 
 test_zot_requires_cache_ip if {
-	values.deny["missing required key: pullThroughCacheIp"] with data.catalog as optin_catalog with input as object.union(base_bm, {"enable": ["zot"]})
+	values.deny["missing required key: pullThroughCacheIp"] with data.catalog as optin_catalog with input as object.union(base_bm, {"enable": ["longhorn", "zot"]})
 }
 
 test_cache_ip_without_zot_denied if {
@@ -129,7 +167,7 @@ test_cache_ip_without_zot_denied if {
 }
 
 test_zot_on_eks_denied if {
-	some m in values.deny with data.catalog as optin_catalog with input as object.union(base_eks, {"enable": ["zot"], "pullThroughCacheIp": "10.0.0.5"})
+	some m in values.deny with data.catalog as optin_catalog with input as object.union(base_eks, {"enable": ["longhorn", "zot"], "pullThroughCacheIp": "10.0.0.5"})
 	contains(m, "ECR")
 }
 
@@ -168,28 +206,6 @@ test_agent_settings_without_agent_denied if {
 	some m in values.deny with data.catalog as agent_catalog with input as inp
 	contains(m, "argocdAgent")
 }
-
-rook_catalog := array.concat(catalog, [{"name": "rook", "layer": "core", "optIn": true, "providers": ["baremetal"]}])
-
-rook_bm := object.union(base_bm, {"enable": ["rook"], "disable": ["longhorn"]})
-
-test_rook_with_longhorn_disabled_passes if count(values.deny) == 0 with data.catalog as rook_catalog with input as rook_bm
-
-test_rook_requires_longhorn_disabled if {
-	some m in values.deny with data.catalog as rook_catalog with input as object.union(base_bm, {"enable": ["rook"]})
-	contains(m, "longhorn")
-}
-
-test_rook_needs_no_default_sc if {
-	count(values.deny) == 0 with data.catalog as rook_catalog with input as object.union(rook_bm, {"disable": ["longhorn", "local-path-provisioner"]})
-}
-
-test_default_sc_with_rook_denied if {
-	some m in values.deny with data.catalog as rook_catalog with input as object.union(rook_bm, {"disable": ["longhorn", "local-path-provisioner"], "defaultStorageClass": "nfs"})
-	contains(m, "defaultStorageClass")
-}
-
-test_rook_on_eks_has_no_effect if count(values.deny) == 0 with data.catalog as rook_catalog with input as object.union(base_eks, {"enable": ["rook"]})
 
 id_catalog := array.concat(catalog, [
 	{"name": "authentik", "layer": "platform", "optIn": true}, {"name": "keycloak", "layer": "platform", "optIn": true},
@@ -231,7 +247,7 @@ csi_catalog := array.concat(catalog, [
 ])
 
 csi_bm := object.union(base_bm, {
-	"enable": ["csi-driver-nfs", "democratic-csi"],
+	"enable": ["longhorn", "csi-driver-nfs", "democratic-csi"],
 	"nfs": {"server": "nas", "share": "/export"}, "democraticCsi": {"driver": "freenas-api-iscsi"},
 })
 
@@ -244,7 +260,7 @@ test_csi_drivers_need_settings_and_config if {
 }
 
 test_csi_settings_without_enable_denied if {
-	some m in values.deny with data.catalog as csi_catalog with input as object.union(csi_bm, {"enable": []})
+	some m in values.deny with data.catalog as csi_catalog with input as object.union(csi_bm, {"enable": ["longhorn"]})
 	contains(m, "nfs is only allowed")
 }
 
@@ -298,7 +314,7 @@ test_arc_settings_shape_checked if {
 	d["arc needs githubConfigUrl (string) and optionally maxRunners (number)"]
 }
 
-mon_catalog := array.concat(catalog, [{"name": "keda", "layer": "platform", "optional": true, "monitor": "x: 1"}])
+mon_catalog := array.concat(catalog, [{"name": "keda", "layer": "platform", "optIn": true, "monitor": "x: 1"}])
 
 test_monitor_add_of_monitorable_entry_passes if {
 	count(values.deny) == 0 with data.catalog as mon_catalog with input as object.union(base_eks, {"monitor": {"add": ["keda"]}})

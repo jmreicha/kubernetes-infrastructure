@@ -23,7 +23,7 @@ tests:
               config: { region: us-west-2 }
   - it: reaches another S3-compatible store by path, without the checksums some reject
     values: [../../examples/baremetal-minimal.yaml]
-    set: { velero.s3Url: https://s3.example.com }
+    set: { enable: [local-path-provisioner, velero], velero.s3Url: https://s3.example.com }
     documentSelector: { path: metadata.name, value: velero }
     asserts:
       - equal:
@@ -55,6 +55,7 @@ tests:
           value: { useSecret: true, existingSecret: velero-credentials }
   - it: reads the credentials Secret on a provider without Pod Identity
     values: [../../examples/baremetal-minimal.yaml]
+    set: { enable: [local-path-provisioner, velero] }
     documentSelector: { path: metadata.name, value: velero }
     asserts:
       - equal:
@@ -94,7 +95,7 @@ tests:
           value: dobs.csi.digitalocean.com
   - it: takes in-cluster Longhorn snapshots, not Longhorn's own backups
     values: [../../examples/baremetal.yaml]
-    set: { enable: [velero] }
+    set: { enable: [longhorn, velero] }
     documentSelector: { path: metadata.name, value: velero }
     asserts:
       - equal:
@@ -112,9 +113,9 @@ tests:
       - equal:
           path: spec.source.helm.valuesObject.extraObjects[0].driver
           value: rook-ceph.rbd.csi.ceph.com
-  - it: has no snapshot class when Longhorn is disabled, since local-path can't be snapshotted
+  - it: has no snapshot class with local-path-provisioner, whose volumes can't be snapshotted
     values: [../../examples/baremetal.yaml]
-    set: { enable: [velero], disable: [longhorn] }
+    set: { enable: [local-path-provisioner, velero] }
     documentSelector: { path: metadata.name, value: velero }
     asserts:
       - notExists: { path: spec.source.helm.valuesObject.extraObjects }

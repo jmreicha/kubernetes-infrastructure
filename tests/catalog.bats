@@ -15,3 +15,25 @@ values_rows() {
   [ -n "$(spec_rows)" ]
   diff <(spec_rows) <(values_rows)
 }
+
+@test "every opt-in entry is enabled in at least one example, so the checks render it" {
+  opt_in=$(yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | sort)
+  [ -n "$opt_in" ]
+  missing=$(comm -23 <(echo "$opt_in") <(yq -N '.enable // [] | .[]' examples/*.yaml | sort -u))
+  [ -z "$missing" ] || {
+    echo "enabled in no example: $missing"
+    return 1
+  }
+}
+
+@test "the examples' comment lists every opt-in entry" {
+  for f in examples/*.yaml; do
+    comment=$(sed -n '/^# What this cluster runs/,/^[^#]/p' "$f")
+    while read -r name; do
+      grep -qE "(^|[ ,])$name([ ,.:]|$)" <<<"$comment" || {
+        echo "$f doesn't mention $name"
+        return 1
+      }
+    done < <(yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml)
+  done
+}

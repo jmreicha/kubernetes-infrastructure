@@ -20,7 +20,7 @@ A cluster comes up in three layers, each waiting for the one before it to be Syn
   pinned version, namespace, layer, providers, and sync wave. The chart turns the catalog plus a
   cluster's values into Argo CD Applications.
 - **`clusters/<name>.yaml`** holds the only per-cluster settings: provider (`eks`,
-  `baremetal`, or `doks`), API endpoint, domain, `disable` list, and `op://` references for secrets.
+  `baremetal`, or `doks`), API endpoint, domain, `enable` list, and `op://` references for secrets.
   It's a Helm values file layered over `cluster/values.yaml` (`helm template cluster/ -f clusters/<name>.yaml`).
   Argo CD renders it from git, so merging a change to it updates the cluster. See `examples/`.
 - **`scripts/bootstrap-cluster`** installs Cilium and Argo CD, seeds the 1Password Connect secrets, and applies a single
@@ -137,11 +137,31 @@ Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back 
 
 ## Common changes
 
-- **Turn components on or off** per cluster, the same way in every layer: `disable: [name]`
-  removes an optional component, `enable: [name]` adds an opt-in one. On bare metal,
-  `disable: [longhorn]` switches storage to local-path-provisioner, or add `enable: [rook]`
-  for Rook Ceph. `enable: [csi-driver-nfs]` and `[democratic-csi]` add NFS and iSCSI
-  StorageClasses next to the default one. Falco and Tetragon are off unless named in `enable`.
+- **Turn components on or off** per cluster, the same way in every layer: `enable: [name]`.
+  Nothing beyond the required components is on by default. Taking a name off the list uninstalls it.
+- **Storage (bare metal):** enable exactly one of `longhorn`, `rook`, or `local-path-provisioner`, or
+  set `defaultStorageClass` to your own. `enable: [csi-driver-nfs]` and `[democratic-csi]` add NFS and
+  iSCSI StorageClasses next to the default one.
+- **Upgrading from a release that had `disable`:** every cluster has to do this, even one that never set
+  `disable`. Newer releases install nothing optional by default, and Argo CD uninstalls what `enable`
+  doesn't list. For a cluster pinned to a release
+  with its values in another repo (`valuesRepo`), go in this order, because the old chart installs
+  Longhorn when it reads values without `disable`:
+  1. Commit and push a higher `gitRevision`, keep `disable` if you have it, and add to `enable` every
+     formerly default component you run: `longhorn` or `local-path-provisioner`, `kubevirt`, `cdi`,
+     `keda`, `k6-operator`, `strimzi`, `openeverest`, `atlas-operator`, `crossplane`, `reloader`,
+     `argocd-image-updater`, `kargo`, and `kubechecks`. Wait until the `targetRevision` of
+     `root-core` and `root-platform` is the new release. With `disable` still there they report an error and change nothing.
+  2. Delete `disable` in your copy, and rerun bootstrap with `--no-wait` before you push. That moves the
+     `cluster` root, which `gitRevision` alone never does.
+  3. Commit and push the deletion.
+
+  The other two setups differ:
+  - **`valuesRepo` without `gitRevision`:** the cluster tracks `main`, so it upgrades when `main` drops
+    `disable`. Add the `enable` entries before then, and delete `disable` after. Skip the bootstrap rerun.
+  - **Values file in this repo:** the chart and the values come from the same commit, so replace `disable`
+    with the `enable` entries in one commit.
+
 - **Identity:** `enable: [authentik]`, `[keycloak]`, or `[oauth2-proxy]`, with the settings shown
   commented out in every example and their Secrets from the config folder. Authentik and Keycloak need an external Postgres.
 - **Argo CD agent:** `enable: [argocd-agent]` with `argocdAgent.principalAddress` reports a

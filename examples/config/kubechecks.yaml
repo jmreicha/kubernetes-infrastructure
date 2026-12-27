@@ -1,4 +1,4 @@
-# With a domain, unless kubechecks is disabled; the Argo CD token is generated in the cluster.
+# With kubechecks; the Argo CD token is generated in the cluster.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:

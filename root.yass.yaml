@@ -201,11 +201,10 @@ content: |
   Every entry has a category (storage, compute, security, networking, observability, data,
   system), set as the `category` label on its Application so Argo CD can filter by it.
   external-dns and kubechecks are installed only when the cluster values carry a domain.
-  Optionality is the same in every layer. An entry marked `optional` is installed unless the
-  cluster values list it in `disable`; an entry marked `optIn` is installed only when they list
-  it in `enable`; every other entry is always installed. Every platform-layer entry, longhorn,
-  and local-path-provisioner are optional; zot, rook, csi-driver-nfs, democratic-csi,
-  falco, tetragon, argocd-agent, argocd-agent-principal, authentik, keycloak, oauth2-proxy,
+  Optionality is the same in every layer. An entry marked `optIn` is installed only when the
+  cluster values list it in `enable`; every other entry is always installed, unless this
+  document names a condition for it. Every platform-layer entry except arc-runners, plus
+  longhorn, local-path-provisioner, zot, rook, csi-driver-nfs, democratic-csi, falco, tetragon, argocd-agent, argocd-agent-principal, authentik, keycloak, oauth2-proxy,
   kube-prometheus-stack, victoria-metrics-k8s-stack, grafana, arc, openbao, tailscale-operator, chaos-mesh, velero, vertical-pod-autoscaler, victoria-logs, and
   victoria-traces are opt-in. victoria-logs-collector is installed only when victoria-logs is enabled. rook-ceph-cluster is
   installed only when rook is enabled, and arc-runners only when arc is enabled. prometheus-operator-crds is installed only when
@@ -217,6 +216,7 @@ content: |
   cilium, argo-cd, cert-manager, external-secrets, falco, tetragon, external-dns,
   aws-load-balancer-controller, aws-ebs-csi-driver, longhorn, rook-ceph-cluster, karpenter,
   kube-state-metrics, velero, victoria-logs, victoria-logs-collector, and victoria-traces. An entry without `monitor` renders no ServiceMonitor or PodMonitor.
-  local-path-provisioner is installed only when longhorn is disabled and rook is not enabled.
+  cdi is installed only when kubevirt is also enabled. At most one of longhorn, rook, and
+  local-path-provisioner is enabled, because each provides the default StorageClass.
   local-path-provisioner and the gatekeeper-library templates are sourced from git; every other
   entry is a Helm chart.
