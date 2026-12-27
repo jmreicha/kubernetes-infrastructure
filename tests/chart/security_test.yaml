@@ -56,10 +56,7 @@ tests:
     documentSelector: { path: metadata.name, value: core }
     asserts:
       - contains:
-          {
-            path: spec.sourceRepos,
-            content: https://github.com/jmreicha/kubernetes-infrastructure.git,
-          }
+          { path: spec.sourceRepos, content: https://github.com/jmreicha/kubernetes-platform.git }
       - contains: { path: spec.sourceRepos, content: https://charts.jetstack.io }
       - contains: { path: spec.sourceRepos, content: public.ecr.aws/karpenter }
       - notContains: { path: spec.sourceRepos, content: "*" }

@@ -2,7 +2,7 @@
 # input: {cluster, apps, repo: [cluster/ chart docs], charts: {app: [docs]}, unstable: {app: [{kind, name}]}, platformClusterKinds}
 package render
 
-repo_url := "kubernetes-infrastructure"
+repo_url := "kubernetes-platform"
 
 waves := {"bootstrap": {"0"}, "core": {"1", "2"}, "platform": {"3", "4"}}
 

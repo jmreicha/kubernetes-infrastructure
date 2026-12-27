@@ -2,7 +2,7 @@
 # Cluster values (clusters/<name>.yaml) are layered on top; `values` and `when` are tpl'd.
 
 layer: ""
-gitRepo: https://github.com/jmreicha/kubernetes-infrastructure.git
+gitRepo: https://github.com/jmreicha/kubernetes-platform.git
 gitRevision: main
 # Path from the repo root to this cluster's values file; set by bootstrap.sh.
 clusterValuesFile: ""

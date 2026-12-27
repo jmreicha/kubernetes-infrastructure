@@ -38,7 +38,7 @@ test_range_version_denied if {
 }
 
 test_repo_root_may_track_branch if {
-	root := object.union(app("root-core", "core", "1", "main"), {"spec": object.union(good.apps[0].spec, {"source": {"repoURL": "https://github.com/jmreicha/kubernetes-infrastructure.git", "path": "apps", "targetRevision": "main"}})})
+	root := object.union(app("root-core", "core", "1", "main"), {"spec": object.union(good.apps[0].spec, {"source": {"repoURL": "https://github.com/jmreicha/kubernetes-platform.git", "path": "apps", "targetRevision": "main"}})})
 	count(render.deny) == 0 with input as object.union(good, {"apps": array.concat(good.apps, [root])})
 }
 

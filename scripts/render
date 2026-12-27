@@ -119,7 +119,9 @@ render_app() { # one Application JSON -> charts/<name>.yaml, .unstable.json
 export -f render_app settle
 export root out k8s API_VERSIONS CHART_CACHE="${CHART_CACHE:-$root/.cache/charts}" GIT_CACHE="${GIT_CACHE:-$root/.cache/git}"
 jobs=${RENDER_JOBS:-8}
-cat "$out"/apps/*.yaml | yq -N -o json -I0 'select(.kind == "Application" and (.spec.source.repoURL | test("kubernetes-infrastructure") | not))' >"$out/apps.jsonl"
+# The platform's own Applications are found by gitRepo, so a renamed repo still renders older commits.
+REPO=$(yq -r .gitRepo "$root/cluster/values.yaml") \
+  yq -N -o json -I0 'select(.kind == "Application" and .spec.source.repoURL != strenv(REPO))' "$out"/apps/*.yaml >"$out/apps.jsonl"
 while read -r app; do
   # A fresh bash -e per job: errexit is ignored inside a function called from `||`.
   bash -euo pipefail -c 'render_app "$1"' _ "$app" || touch "$out/failed" &

@@ -119,7 +119,7 @@ without a checkout of this repo. The script fetches its own tree at that tag, th
 Argo CD then tracks:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jmreicha/kubernetes-infrastructure/vX.Y.Z/scripts/bootstrap-cluster \
+curl -fsSL https://raw.githubusercontent.com/jmreicha/kubernetes-platform/vX.Y.Z/scripts/bootstrap-cluster \
   | bash -s -- kubernetes/<name>/values.yaml
 ```
 

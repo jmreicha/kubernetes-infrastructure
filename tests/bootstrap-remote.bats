@@ -23,7 +23,7 @@ S
   yq -i '.gitRevision = "v9.9.9"' "$work/clusters/baremetal.yaml"
   run bash -s -- "$work/clusters/baremetal.yaml" --no-wait <scripts/bootstrap-cluster
   [ "$status" -eq 0 ]
-  grep -qE '^git -c advice.detachedHead=false clone .*--depth 1 .*--branch v9\.9\.9 .*--sparse https://github.com/jmreicha/kubernetes-infrastructure.git ' "$CALLS"
+  grep -qE '^git -c advice.detachedHead=false clone .*--depth 1 .*--branch v9\.9\.9 .*--sparse https://github.com/jmreicha/kubernetes-platform.git ' "$CALLS"
   grep -qE '^git -C .* sparse-checkout set cluster policies scripts$' "$CALLS"
   grep -q 'helm upgrade --install argo-cd' "$CALLS"
 }
