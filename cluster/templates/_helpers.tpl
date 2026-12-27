@@ -37,6 +37,17 @@ syncPolicy:
 {{- toYaml $out -}}
 {{- end -}}
 
+{{/* Namespaces each layer's charts create beside their own (extraNamespaces), for its AppProject. */}}
+{{- define "apps.extraNamespaces" -}}
+{{- $out := dict "bootstrap" (list) "core" (list) "platform" (list) -}}
+{{- range .Values.catalog -}}
+{{- if eq (include "apps.enabled" (dict "entry" . "root" $)) "true" -}}
+{{- $_ := set $out .layer (concat (get $out .layer) (.extraNamespaces | default list) | uniq) -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $out -}}
+{{- end -}}
+
 {{/* Repositories each layer sources from: {layer: [repoURL]}, as Argo CD sees them. */}}
 {{- define "apps.repos" -}}
 {{- $out := dict "bootstrap" (list) "core" (list) "platform" (list) -}}

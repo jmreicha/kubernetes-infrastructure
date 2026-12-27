@@ -57,7 +57,10 @@ spec:
         - name: clusterValuesFile
           value: {{ $file }}
   {{- end }}
-  {{- include "apps.syncPolicy" . | nindent 2 }}
+  {{- /* Their policies wait on namespaces the child Applications create, so keep retrying. */}}
+  {{- $sp := include "apps.syncPolicy" . | fromYaml }}
+  {{- $_ := set $sp.syncPolicy.retry "limit" -1 }}
+  {{- toYaml $sp | nindent 2 }}
 {{- end }}
 {{- /* The cluster's config folder (ConfigSecrets and anything else): the folder holding the values file. */}}
 {{- $repo := .Values.valuesRepo | default dict }}

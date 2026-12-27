@@ -55,7 +55,11 @@
         "values": { "type": "string" },
         "monitor": { "type": "string" },
         "monitorByDefault": { "type": "boolean" },
-        "ignoreDifferences": { "type": "array", "items": { "type": "object" } }
+        "ignoreDifferences": { "type": "array", "items": { "type": "object" } },
+        "extraNamespaces": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" }
+        }
       },
       "oneOf": [
         { "required": ["chart"], "not": { "required": ["path"] } },

@@ -189,3 +189,20 @@ tests:
     template: templates/projects.yaml
     asserts:
       - hasDocuments: { count: 2 }
+  - it: layer roots keep retrying, since their policies wait on namespaces the child Applications create
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: cluster, clusterValuesFile: clusters/baremetal-minimal.yaml }
+    template: templates/roots.yaml
+    asserts:
+      - equal: { path: spec.syncPolicy.retry.limit, value: -1 }
+  - it: the core project may deploy to namespaces its charts create beside their own, like cilium-secrets
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: bootstrap, clusterValuesFile: clusters/baremetal-minimal.yaml }
+    template: templates/projects.yaml
+    documentSelector: { path: metadata.name, value: core }
+    asserts:
+      - contains:
+          path: spec.destinations
+          content:
+            server: https://kubernetes.default.svc
+            namespace: cilium-secrets

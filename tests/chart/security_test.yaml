@@ -134,6 +134,14 @@ tests:
           }
       - hasDocuments: { count: 9 }
       - notEqual: { path: metadata.namespace, value: kube-system }
+  - it: policies sync after every Application, whose sync creates their namespaces
+    values: [../../examples/eks.yaml]
+    set: { layer: core }
+    template: templates/network-policies.yaml
+    asserts:
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "5"
   - it: default-deny allows same namespace, the gateway, and control-plane entities
     values: [../../examples/eks.yaml]
     set: { layer: core }

@@ -107,6 +107,8 @@ catalog:
     repoURL: https://helm.cilium.io
     version: 1.20.2
     namespace: kube-system
+    # The chart puts Envoy and ingress TLS secrets here.
+    extraNamespaces: [cilium-secrets]
     layer: bootstrap
     providers: [eks, baremetal]
     wave: 0
