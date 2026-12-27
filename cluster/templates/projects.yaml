@@ -15,6 +15,7 @@ metadata:
 spec:
   description: {{ ternary "Bootstrap and core layers." "Platform layer." (eq $name "core") }}
   {{- $src := ternary (list $.Values.gitRepo) (list) (eq $name "core") }}
+  {{- with $.Values.valuesRepo }}{{ if and .url (eq $name "core") }}{{ $src = append $src .url }}{{ end }}{{ end }}
   {{- range $l := $layers }}{{ $src = concat $src (get $repos $l) }}{{ end }}
   sourceRepos: {{ if $src }}{{ toJson $src }}{{ else }}[]{{ end }}
   destinations:

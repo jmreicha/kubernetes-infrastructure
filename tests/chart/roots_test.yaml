@@ -70,3 +70,54 @@ tests:
     documentSelector: { path: metadata.name, value: platform }
     asserts:
       - equal: { path: spec.sourceRepos, value: [] }
+  - it: values in another repo make the root read the chart here and the values there
+    values: [../../examples/baremetal-minimal.yaml]
+    set:
+      layer: bootstrap
+      clusterValuesFile: kubernetes/clusters/baremetal-minimal.yaml
+      valuesRepo:
+        url: https://github.com/example/infra-live.git
+        revision: main
+        path: kubernetes/clusters/baremetal-minimal.yaml
+    template: templates/roots.yaml
+    asserts:
+      - notExists: { path: spec.source }
+      - equal:
+          path: spec.sources[0].path
+          value: cluster
+      - equal:
+          path: spec.sources[0].helm.valueFiles
+          value: ["$values/kubernetes/clusters/baremetal-minimal.yaml"]
+      - equal:
+          path: spec.sources[1]
+          value:
+            repoURL: https://github.com/example/infra-live.git
+            targetRevision: main
+            ref: values
+  - it: layer roots read values from the other repo too
+    values: [../../examples/baremetal-minimal.yaml]
+    set:
+      layer: cluster
+      clusterValuesFile: kubernetes/clusters/baremetal-minimal.yaml
+      valuesRepo:
+        url: https://github.com/example/infra-live.git
+        revision: main
+        path: kubernetes/clusters/baremetal-minimal.yaml
+    template: templates/roots.yaml
+    asserts:
+      - equal:
+          path: spec.sources[1].ref
+          value: values
+  - it: the core project may read the values repo
+    values: [../../examples/baremetal-minimal.yaml]
+    set:
+      layer: bootstrap
+      clusterValuesFile: kubernetes/clusters/baremetal-minimal.yaml
+      valuesRepo:
+        url: https://github.com/example/infra-live.git
+        revision: main
+        path: kubernetes/clusters/baremetal-minimal.yaml
+    template: templates/projects.yaml
+    documentSelector: { path: metadata.name, value: core }
+    asserts:
+      - contains: { path: spec.sourceRepos, content: https://github.com/example/infra-live.git }

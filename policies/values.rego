@@ -12,14 +12,14 @@ secret_keys := {
 	"oauth2ProxyClientId", "oauth2ProxyClientSecret", "oauth2ProxyCookieSecret", "democraticCsiConfig",
 	"grafanaAdminPassword", "arcGithubAppId", "arcGithubAppInstallationId", "arcGithubAppPrivateKey",
 	"openbaoSealKey", "tailscaleOauthClientId", "tailscaleOauthClientSecret",
-	"veleroRepoPassword", "veleroCredentials",
+	"veleroRepoPassword", "veleroCredentials", "valuesRepoToken",
 }
 
 allowed_keys := {
 	"clusterName", "provider", "kubernetesVersion", "apiServerHost", "apiServerPort",
 	"domain", "region", "vpcId", "lbIpPool", "coreOnly", "disable", "enable", "defaultStorageClass", "secretRefs",
 	"pullThroughCacheIp", "argocdAgent", "authentik", "keycloak", "oauth2Proxy", "nfs", "democraticCsi", "arc", "monitor",
-	"velero",
+	"velero", "valuesRepo",
 }
 
 types := {
@@ -29,7 +29,7 @@ types := {
 	"disable": "array", "enable": "array", "defaultStorageClass": "string", "secretRefs": "object",
 	"pullThroughCacheIp": "string", "argocdAgent": "object",
 	"authentik": "object", "keycloak": "object", "oauth2Proxy": "object", "nfs": "object", "democraticCsi": "object",
-	"arc": "object", "monitor": "object", "velero": "object",
+	"arc": "object", "monitor": "object", "velero": "object", "valuesRepo": "object",
 }
 
 disabled := {d | some d in object.get(input, "disable", [])}
@@ -348,3 +348,24 @@ deny contains "democraticCsi needs driver (string), such as freenas-api-iscsi" i
 }
 
 valid_democratic(d) if is_string(d.driver)
+
+# Values kept in another repo: Argo CD reads them from there (docs/spec/values ClusterValues).
+deny contains "valuesRepo needs url (an https Git URL) and path (string)" if {
+	r := input.valuesRepo
+	not valid_values_repo(r)
+}
+
+valid_values_repo(r) if {
+	startswith(r.url, "https://")
+	is_string(r.path)
+}
+
+deny contains sprintf("valuesRepo.path must end in /%s.yaml, the file named for clusterName", [input.clusterName]) if {
+	is_string(input.valuesRepo.path)
+	not endswith(input.valuesRepo.path, sprintf("/%s.yaml", [input.clusterName]))
+}
+
+deny contains "secretRefs.valuesRepoToken is only allowed with valuesRepo" if {
+	input.secretRefs.valuesRepoToken
+	not input.valuesRepo
+}

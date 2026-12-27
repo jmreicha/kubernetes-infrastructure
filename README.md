@@ -98,6 +98,25 @@ scripts/bootstrap
    then waits up to 30 minutes per layer and names any Application that isn't healthy
    (`--no-wait` returns after handover). It's safe to re-run.
 
+**Values in another repo:** to keep a cluster's values beside the rest of its live config,
+put the file in that repo and add `valuesRepo` to it. Argo CD then reads the chart from here
+and the values from there. For a private repo, add `secretRefs.valuesRepoToken`, a read-only
+token that bootstrap seeds as Argo CD repository credentials:
+
+```yaml
+valuesRepo:
+  url: https://github.com/<owner>/infra-live.git
+  path: kubernetes/clusters/<name>.yaml # must end in /<clusterName>.yaml
+  revision: main
+secretRefs:
+  valuesRepoToken: op://${OP_VAULT}/infra-live-argocd/token
+```
+
+Run bootstrap against your checkout of that file: `scripts/bootstrap-cluster ../infra-live/kubernetes/clusters/<name>.yaml`.
+
+**Vault per environment:** write a reference's vault as `${OP_VAULT}`
+(`op://${OP_VAULT}/<item>/<field>`) and set `OP_VAULT` when you run bootstrap.
+
 **Talos installing Cilium itself:** run `scripts/talos-cilium-patch clusters/<name>.yaml`
 and apply the patch to the machine config; bootstrap then skips Cilium and Argo CD adopts it.
 Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back later upgrades.
