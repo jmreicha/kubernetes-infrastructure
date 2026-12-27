@@ -5,7 +5,7 @@ templates: [templates/applications.yaml, templates/kubechecks-token.yaml]
 set: { layer: platform }
 tests:
   - it: reads both token Secrets and calls the Argo CD server by its Service name
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     template: templates/applications.yaml
     documentSelector: { path: metadata.name, value: kubechecks }
     asserts:
@@ -18,7 +18,7 @@ tests:
           path: spec.source.helm.valuesObject.configMap.env.KUBECHECKS_ARGOCD_API_SERVER_ADDR
           value: argo-cd-argocd-server.argocd
   - it: generates the Argo CD token once, before kubechecks syncs
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     template: templates/kubechecks-token.yaml
     documentSelector: { path: kind, value: Job }
     asserts:
@@ -36,7 +36,7 @@ tests:
           path: spec.template.spec.containers[0].args
           value: [apply, -f, /work/secret.yaml]
   - it: creates kubechecks' namespace with the same labels its Application gives it, so the Job can write there
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     template: templates/kubechecks-token.yaml
     documentSelector: { path: kind, value: Namespace }
     asserts:
@@ -48,7 +48,7 @@ tests:
             pod-security.kubernetes.io/warn: restricted
             pod-security.kubernetes.io/audit: restricted
   - it: lets the Job write only in kubechecks
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     template: templates/kubechecks-token.yaml
     documentSelector: { path: kind, value: Role }
     asserts:
@@ -59,13 +59,13 @@ tests:
     asserts:
       - hasDocuments: { count: 0 }
   - it: renders nothing when kubechecks is not enabled
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { enable: [longhorn] }
     template: templates/kubechecks-token.yaml
     asserts:
       - hasDocuments: { count: 0 }
   - it: renders nothing outside the platform layer
-    values: [../../examples/baremetal.yaml]
+    values: [../../examples/baremetal-complete.yaml]
     set: { layer: core }
     template: templates/kubechecks-token.yaml
     asserts:

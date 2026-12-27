@@ -29,7 +29,7 @@ A cluster comes up in three layers, each waiting for the one before it to be Syn
   change before it merges.
 
 The specs in [`root.yass.yaml`](root.yass.yaml) and [`docs/spec/`](docs/spec/) are the contract the code
-is built against; [`docs/design.md`](docs/design.md) explains the design, [`docs/send-telemetry.md`](docs/send-telemetry.md) shows application teams how to plug in, and [`docs/adr/`](docs/adr/) records the decisions behind it.
+is built against; [`docs/design.md`](docs/design.md) explains the design, [`docs/catalog.md`](docs/catalog.md) lists every component and how to turn it on, [`docs/send-telemetry.md`](docs/send-telemetry.md) shows application teams how to plug in, and [`docs/adr/`](docs/adr/) records the decisions behind it.
 
 ## What applications get
 
@@ -74,17 +74,14 @@ scripts/bootstrap
 2. Copy the closest example to `clusters/<name>.yaml`, then set `clusterName` to `<name>` and
    replace the addresses and `op://` references (secrets are references, never values):
 
-   | Example                  | Shows                                                         |
-   | ------------------------ | ------------------------------------------------------------- |
-   | `eks.yaml`               | EKS, full stack with a domain, Falco; Argo CD agent hub       |
-   | `eks-minimal.yaml`       | EKS, core layer only, no domain                               |
-   | `baremetal.yaml`         | Talos, full stack with a domain, Longhorn, zot cache          |
-   | `baremetal-minimal.yaml` | Talos, core only, local-path-provisioner instead of Longhorn  |
-   | `baremetal-rook.yaml`    | Talos, core only, Rook Ceph instead of Longhorn               |
-   | `doks.yaml`              | DigitalOcean, full stack with a domain, Tetragon; agent spoke |
+   | Example                    | What it shows                                                                 |
+   | -------------------------- | ----------------------------------------------------------------------------- |
+   | `<provider>-minimal.yaml`  | The smallest valid file for `eks`, `baremetal`, or `doks`                     |
+   | `<provider>-complete.yaml` | Every setting and component the provider supports, to copy what you need from |
+   | `baremetal-rook.yaml`      | The minimal bare metal file, with Rook Ceph as the default storage            |
 
    ```bash
-   cp examples/baremetal.yaml clusters/<name>.yaml
+   cp examples/<provider>-minimal.yaml clusters/<name>.yaml
    ```
 
 3. Point kubectl at the cluster, sign in to the [1Password CLI](https://developer.1password.com/docs/cli/)
@@ -163,7 +160,7 @@ Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back 
     with the `enable` entries in one commit.
 
 - **Identity:** `enable: [authentik]`, `[keycloak]`, or `[oauth2-proxy]`, with the settings shown
-  commented out in every example and their Secrets from the config folder. Authentik and Keycloak need an external Postgres.
+  in the complete examples and their Secrets from the config folder. Authentik and Keycloak need an external Postgres.
 - **Argo CD agent:** `enable: [argocd-agent]` with `argocdAgent.principalAddress` reports a
   cluster's Argo CD to a hub; the hub sets `enable: [argocd-agent-principal]`. Certificates come
   from the config folder.

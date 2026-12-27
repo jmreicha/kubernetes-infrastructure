@@ -96,6 +96,13 @@ repos:
         files: \.rego$
         pass_filenames: false
         priority: 10
+      - id: catalog-docs
+        name: generate docs/catalog.md from the Catalog
+        entry: mise exec -- scripts/catalog-docs
+        language: system
+        files: ^(root\.yass\.yaml|docs/catalog\.md|scripts/catalog-docs)$
+        pass_filenames: false
+        priority: 0
       - id: yass
         name: validate and lint specs (yass)
         entry: mise exec github:shakefu/yass -- sh -c 'yass validate && yass lint'

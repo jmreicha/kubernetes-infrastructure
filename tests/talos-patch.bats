@@ -6,14 +6,14 @@ setup() {
 }
 
 @test "patch removes Talos's Flannel CNI and kube-proxy (Talos 1.14 documents)" {
-  run scripts/talos-cilium-patch examples/baremetal.yaml
+  run scripts/talos-cilium-patch examples/baremetal-complete.yaml
   [ "$status" -eq 0 ]
   [ "$(yq -N 'select(.kind == "KubeFlannelCNIConfig") | ."$patch"' <<<"$output")" = delete ]
   [ "$(yq -N 'select(.kind == "KubeProxyConfig") | .enabled' <<<"$output")" = false ]
 }
 
 @test "patch inlines the catalog's Cilium chart, version, and values" {
-  run scripts/talos-cilium-patch examples/baremetal.yaml
+  run scripts/talos-cilium-patch examples/baremetal-complete.yaml
   [ "$status" -eq 0 ]
   [ "$(yq -N 'select(.kind == "KubeInlineManifestConfig") | .name' <<<"$output")" = cilium ]
   manifests=$(yq -N 'select(.kind == "KubeInlineManifestConfig") | .manifest' <<<"$output")
@@ -24,19 +24,19 @@ setup() {
 }
 
 @test "patch leaves out Cilium's monitors, whose CRDs don't exist yet" {
-  run scripts/talos-cilium-patch examples/baremetal.yaml
+  run scripts/talos-cilium-patch examples/baremetal-complete.yaml
   [ "$status" -eq 0 ]
   refute grep -q 'kind: ServiceMonitor' <<<"$(yq -N 'select(.kind == "KubeInlineManifestConfig") | .manifest' <<<"$output")"
 }
 
 @test "patch is only for baremetal clusters" {
-  run scripts/talos-cilium-patch examples/eks.yaml
+  run scripts/talos-cilium-patch examples/eks-complete.yaml
   [ "$status" -ne 0 ]
   [[ "$output" == *baremetal* ]]
 }
 
 zot_values() {
-  yq '.enable = ["zot"] | .pullThroughCacheIp = "10.10.0.5"' examples/baremetal.yaml >"$BATS_TEST_TMPDIR/zot.yaml"
+  yq '.enable = ["zot"] | .pullThroughCacheIp = "10.10.0.5"' examples/baremetal-complete.yaml >"$BATS_TEST_TMPDIR/zot.yaml"
   echo "$BATS_TEST_TMPDIR/zot.yaml"
 }
 
@@ -68,7 +68,7 @@ talos_accepts() { # patch-file
 }
 
 @test "Talos accepts the Cilium patch" {
-  scripts/talos-cilium-patch examples/baremetal.yaml >"$BATS_TEST_TMPDIR/cilium.yaml"
+  scripts/talos-cilium-patch examples/baremetal-complete.yaml >"$BATS_TEST_TMPDIR/cilium.yaml"
   run talos_accepts "$BATS_TEST_TMPDIR/cilium.yaml"
   [ "$status" -eq 0 ]
 }

@@ -8,7 +8,7 @@ tests:
     asserts:
       - hasDocuments: { count: 0 }
   - it: renders in the core layer only
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: platform }
     asserts:
       - hasDocuments: { count: 0 }

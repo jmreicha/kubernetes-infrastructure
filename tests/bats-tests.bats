@@ -2,6 +2,9 @@
 setup() {
   cd "$BATS_TEST_DIRNAME/.." || exit
   all=$(find tests -maxdepth 1 -name '*.bats' | sort)
+  # The script reads staged deletions, so whatever this checkout has staged must not count.
+  export GIT_INDEX_FILE=$BATS_TEST_TMPDIR/index
+  git read-tree HEAD
 }
 
 @test "with no changed files, every fast bats file runs" {
@@ -61,7 +64,7 @@ setup() {
 }
 
 @test "a change to shared input runs every fast bats file" {
-  for f in cluster/values.yaml examples/baremetal.yaml tests/bootstrap_helpers.bash tests/stubs/kubectl; do
+  for f in cluster/values.yaml examples/baremetal-complete.yaml tests/bootstrap_helpers.bash tests/stubs/kubectl; do
     run scripts/bats-tests --list scripts/talos-registry-patch "$f"
     [ "$status" -eq 0 ]
     [ "$output" = "$all" ]
@@ -75,6 +78,7 @@ setup() {
 }
 
 @test "a staged deletion or rename counts its old path as changed" {
+  unset GIT_INDEX_FILE
   repo=$BATS_TEST_TMPDIR/repo
   mkdir -p "$repo/tests"
   cp -R scripts "$repo/"

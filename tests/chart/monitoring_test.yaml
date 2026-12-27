@@ -30,13 +30,13 @@ tests:
     asserts:
       - equal: { path: spec.source.helm.valuesObject.prometheus.monitor.enabled, value: true }
   - it: monitor.add turns on an entry that is off by default
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: platform, enable: [keda, kube-prometheus-stack], monitor: { add: [keda] } }
     documentSelector: { path: metadata.name, value: keda }
     asserts:
       - equal: { path: metadata.labels.monitored, value: "true" }
   - it: an entry off by default stays off unless added
-    values: [../../examples/eks.yaml]
+    values: [../../examples/eks-complete.yaml]
     set: { layer: platform, enable: [keda, kube-prometheus-stack], monitor: { add: [] } }
     documentSelector: { path: metadata.name, value: keda }
     asserts:
