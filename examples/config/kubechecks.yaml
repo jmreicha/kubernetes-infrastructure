@@ -1,0 +1,18 @@
+# With a domain, unless kubechecks is disabled; the Argo CD token is generated in the cluster.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kubechecks-vcs-token
+  namespace: kubechecks
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: kubechecks-vcs-token
+  data:
+    - secretKey: KUBECHECKS_VCS_TOKEN
+      remoteRef:
+        key: kubechecks
+        property: github-token

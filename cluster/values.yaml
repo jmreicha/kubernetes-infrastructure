@@ -1415,7 +1415,7 @@ catalog:
         create: true
         env:
           KUBECHECKS_VCS_TYPE: github
-          KUBECHECKS_ARGOCD_API_SERVER_ADDR: argocd-server.argocd
+          KUBECHECKS_ARGOCD_API_SERVER_ADDR: argo-cd-argocd-server.argocd
           KUBECHECKS_ARGOCD_API_INSECURE: "true"
           KUBECHECKS_WEBHOOK_URL_BASE: https://kubechecks.{{ .Values.domain }}
       # The chart defaults to :latest; pin the image (docs/spec/security).
@@ -1423,9 +1423,12 @@ catalog:
         image:
           # renovate: datasource=docker depName=ghcr.io/zapier/kubechecks
           tag: v3.5.0
+        # The GitHub token comes from the config folder; templates/kubechecks-token.yaml makes the Argo CD one.
         envFrom:
           - secretRef:
-              name: kubechecks-tokens
+              name: kubechecks-vcs-token
+          - secretRef:
+              name: kubechecks-argocd-token
 
   # GitHub Actions runners (ADR 67): the controller, then one scale set named after the cluster.
   - name: arc

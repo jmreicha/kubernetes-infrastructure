@@ -116,5 +116,8 @@ pin() { yq ".catalog[] | select(.name == \"$1\") | .version" cluster/values.yaml
     const cfg = eval("(" + require("fs").readFileSync(".github/renovate.json5", "utf8") + ")");
     const off = n => cfg.packageRules.find(r => r.enabled === false && (r.matchDepNames || []).includes(n));
     if (!off("helm") || !off("kustomize") || off("helm").matchUpdateTypes) process.exit(1);
-    if (["major", "minor"].some(t => !off("kubectl")?.matchUpdateTypes?.includes(t))) process.exit(1);'
+    if (["major", "minor"].some(t => !off("kubectl")?.matchUpdateTypes?.includes(t))) process.exit(1);
+    // The kubechecks token Job runs the kubectl image, which follows the same rule.
+    const img = cfg.packageRules.find(r => r.enabled === false && (r.matchDepNames || []).includes("registry.k8s.io/kubectl"));
+    if (["major", "minor"].some(t => !img?.matchUpdateTypes?.includes(t))) process.exit(1);'
 }

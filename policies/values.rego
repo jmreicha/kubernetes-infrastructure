@@ -5,7 +5,7 @@ package values
 allowed_providers := {"eks", "baremetal", "doks"}
 
 # Only what the bootstrap seeds; add-on Secrets come from the cluster's config folder (ConfigSecrets).
-secret_keys := {"onepasswordCredentials", "onepasswordToken", "githubToken", "valuesRepoToken"}
+secret_keys := {"onepasswordCredentials", "onepasswordToken", "valuesRepoToken"}
 
 allowed_keys := {
 	"clusterName", "provider", "kubernetesVersion", "apiServerHost", "apiServerPort",
@@ -27,8 +27,6 @@ types := {
 disabled := {d | some d in object.get(input, "disable", [])}
 
 enabled(name) if not name in disabled
-
-has_domain if input.domain
 
 # Catalog entries marked optional are on unless disabled; optIn entries are off unless enabled.
 disableable contains e.name if {
@@ -87,11 +85,6 @@ required contains "defaultStorageClass" if {
 }
 
 required_refs contains k if some k in {"onepasswordCredentials", "onepasswordToken"}
-
-required_refs contains "githubToken" if {
-	has_domain
-	enabled("kubechecks")
-}
 
 deny contains sprintf("missing required key: %s", [k]) if {
 	some k in required

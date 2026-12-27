@@ -1,0 +1,72 @@
+# kubechecks (docs/spec/platform): its GitHub token comes from the config folder, and a one-time
+# Job generates its Argo CD API token before the kubechecks Application syncs.
+suite: kubechecks
+templates: [templates/applications.yaml, templates/kubechecks-token.yaml]
+set: { layer: platform }
+tests:
+  - it: reads both token Secrets and calls the Argo CD server by its Service name
+    values: [../../examples/baremetal.yaml]
+    template: templates/applications.yaml
+    documentSelector: { path: metadata.name, value: kubechecks }
+    asserts:
+      - equal:
+          path: spec.source.helm.valuesObject.deployment.envFrom
+          value:
+            - secretRef: { name: kubechecks-vcs-token }
+            - secretRef: { name: kubechecks-argocd-token }
+      - equal:
+          path: spec.source.helm.valuesObject.configMap.env.KUBECHECKS_ARGOCD_API_SERVER_ADDR
+          value: argo-cd-argocd-server.argocd
+  - it: generates the Argo CD token once, before kubechecks syncs
+    values: [../../examples/baremetal.yaml]
+    template: templates/kubechecks-token.yaml
+    documentSelector: { path: kind, value: Job }
+    asserts:
+      - equal: { path: metadata.namespace, value: argocd }
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "3"
+      - equal:
+          path: spec.template.spec.initContainers[0].env[0].valueFrom.secretKeyRef
+          value: { name: argocd-initial-admin-secret, key: password }
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].image
+          pattern: ^quay.io/argoproj/argocd:v3\.5\.4$
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value: [apply, -f, /work/secret.yaml]
+  - it: creates kubechecks' namespace with the same labels its Application gives it, so the Job can write there
+    values: [../../examples/baremetal.yaml]
+    template: templates/kubechecks-token.yaml
+    documentSelector: { path: kind, value: Namespace }
+    asserts:
+      - equal: { path: metadata.name, value: kubechecks }
+      - equal:
+          path: metadata.labels
+          value:
+            pod-security.kubernetes.io/enforce: baseline
+            pod-security.kubernetes.io/warn: restricted
+            pod-security.kubernetes.io/audit: restricted
+  - it: lets the Job write only in kubechecks
+    values: [../../examples/baremetal.yaml]
+    template: templates/kubechecks-token.yaml
+    documentSelector: { path: kind, value: Role }
+    asserts:
+      - equal: { path: metadata.namespace, value: kubechecks }
+  - it: renders nothing without a domain
+    values: [../../examples/baremetal-minimal.yaml]
+    template: templates/kubechecks-token.yaml
+    asserts:
+      - hasDocuments: { count: 0 }
+  - it: renders nothing when kubechecks is disabled
+    values: [../../examples/baremetal.yaml]
+    set: { disable: [kubechecks] }
+    template: templates/kubechecks-token.yaml
+    asserts:
+      - hasDocuments: { count: 0 }
+  - it: renders nothing outside the platform layer
+    values: [../../examples/baremetal.yaml]
+    set: { layer: core }
+    template: templates/kubechecks-token.yaml
+    asserts:
+      - hasDocuments: { count: 0 }

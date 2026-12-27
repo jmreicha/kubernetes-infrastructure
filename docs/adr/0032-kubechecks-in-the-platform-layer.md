@@ -1,10 +1,13 @@
 ---
 number: 32
-title: "kubechecks in the platform layer"
+title: kubechecks in the platform layer
 status: accepted
 date: 2026-10-11
 tags:
   - system
+links:
+  - target: 82
+    kind: amendedby
 ---
 
 # kubechecks in the platform layer

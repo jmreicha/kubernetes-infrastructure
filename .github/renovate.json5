@@ -129,6 +129,12 @@
       enabled: false,
     },
     {
+      // So does the kubectl image the kubechecks token Job runs.
+      matchDepNames: ["registry.k8s.io/kubectl"],
+      matchUpdateTypes: ["major", "minor"],
+      enabled: false,
+    },
+    {
       // Velero supports one minor of its AWS plugin at a time; read the plugin's table when it bumps.
       matchDepNames: ["velero", "velero/velero-plugin-for-aws"],
       groupName: "velero",
