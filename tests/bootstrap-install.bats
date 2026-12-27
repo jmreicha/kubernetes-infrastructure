@@ -58,3 +58,10 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
   [[ "$output" == *"Argo CD already manages itself"* ]]
   grep -q 'kind: AppProject' "$APPLIED"
 }
+
+@test "the Connect token is seeded without a trailing newline, which an HTTP Authorization header rejects" {
+  STUB_OP_FILE_NEWLINE=1 run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml" --no-wait
+  [ "$status" -eq 0 ]
+  [ "$(tail -c1 "$BATS_TEST_TMPDIR/seeded-onepassword-token-token" | od -An -c | tr -d ' ')" != '\n' ]
+  [ -s "$BATS_TEST_TMPDIR/seeded-onepassword-token-token" ]
+}
