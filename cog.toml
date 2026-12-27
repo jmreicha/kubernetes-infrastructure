@@ -1,0 +1,5 @@
+# Releases are tags only: main is protected, so a bump commit couldn't be pushed (scripts/release).
+tag_prefix = "v"
+ignore_merge_commits = true
+disable_bump_commit = true
+disable_changelog = true

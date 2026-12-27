@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Tag the next version from conventional commits and publish a GitHub release; CI runs it on main.
+# Usage: scripts/release   (needs cog, git push access, and gh with GH_TOKEN)
+set -euo pipefail
+# The dry run prints only the next tag when there's something to release.
+next=$(cog bump --auto --dry-run 2>/dev/null | tail -n1)
+if [[ ! $next =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "release: nothing to release since $(git describe --tags --abbrev=0 2>/dev/null || echo the start)"
+  exit 0
+fi
+cog bump --auto
+git push origin "$next"
+# GitHub's notes come from merged PRs; cog changelog trips on two pre-convention commits.
+gh release create "$next" --verify-tag --generate-notes

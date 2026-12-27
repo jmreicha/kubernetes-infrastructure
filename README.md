@@ -153,3 +153,10 @@ mise exec -- scripts/verify-e2e            # telemetry, backup, and VPA on a kin
 
 Commits run the fast hooks. CI (`.github/workflows/ci.yaml`) runs both, with each slow hook in its own
 job. The required check, `Lint/Test`, passes only when every job does.
+
+## Releases
+
+Once `Lint/Test` passes on main, CI runs `scripts/release`. cocogitto reads the conventional commits
+since the last tag: a `feat` bumps the minor version and a `fix` bumps the patch (pre-1.0, a breaking
+change bumps the minor). It pushes only a `vX.Y.Z` tag, with no commit to the protected main, and
+publishes a GitHub release with notes from the merged PRs. Consumers pin these tags.
