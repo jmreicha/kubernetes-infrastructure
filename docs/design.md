@@ -115,7 +115,9 @@ Naming a required or unknown entry is rejected. A name the provider doesn't offe
   Talos mirror config that points nodes at it; Talos falls back to upstream if zot is down.
   On EKS, use an ECR pull-through cache configured outside the cluster instead.
 - **Domain-gated.** external-dns (core) is installed only when `clusters/<name>.yaml` sets
-  `domain`, since not every cluster owns a DNS zone. `kubechecks` is rejected without it.
+  `domain`, since not every cluster owns a DNS zone. It makes records for Services and Ingresses. On EKS
+  and bare metal it also covers the hostnames of HTTPRoutes, GRPCRoutes, and TLSRoutes. On DigitalOcean
+  routes get no records, because only some clusters there have the Gateway API CRDs. `kubechecks` is rejected without it.
 - **Knock-on effects.** `kargo` needs its `kargo-admin` Secret from the config folder. `cdi` needs
   `kubevirt` enabled too, and `kubevirt` can run without `cdi`.
 - **Provider scope is not optionality.** Projects that exist only for one provider (Karpenter

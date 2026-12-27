@@ -41,13 +41,13 @@ Pinned versions are in `cluster/values.yaml`.
 
 ## Networking
 
-| Component                      | What it does                                            | Installed     | Layer     | Providers       |
-| ------------------------------ | ------------------------------------------------------- | ------------- | --------- | --------------- |
-| `aws-load-balancer-controller` | AWS load balancers for Services and Ingresses           | Always        | core      | EKS             |
-| `cilium`                       | Pod network, network policy, and kube-proxy replacement | Always        | bootstrap | EKS, bare metal |
-| `envoy-gateway`                | Gateway API ingress                                     | Always        | core      | EKS, bare metal |
-| `external-dns`                 | DNS records for Services and Ingresses                  | With `domain` | core      | All             |
-| `tailscale-operator`           | Tailnet ingress                                         | `enable`      | platform  | All             |
+| Component                      | What it does                                                  | Installed     | Layer     | Providers       |
+| ------------------------------ | ------------------------------------------------------------- | ------------- | --------- | --------------- |
+| `aws-load-balancer-controller` | AWS load balancers for Services and Ingresses                 | Always        | core      | EKS             |
+| `cilium`                       | Pod network, network policy, and kube-proxy replacement       | Always        | bootstrap | EKS, bare metal |
+| `envoy-gateway`                | Gateway API ingress                                           | Always        | core      | EKS, bare metal |
+| `external-dns`                 | DNS records for Services, Ingresses, and Envoy Gateway routes | With `domain` | core      | All             |
+| `tailscale-operator`           | Tailnet ingress                                               | `enable`      | platform  | All             |
 
 ## Observability
 
