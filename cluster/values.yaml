@@ -586,6 +586,10 @@ catalog:
       domainFilters: [{{ .Values.domain }}]
       txtOwnerId: {{ .Values.clusterName }}
       policy: sync
+      {{- if ne .Values.provider "doks" }}
+      # external-dns exits when a route's CRD is missing. envoy-gateway installs them; on doks, only some clusters have them.
+      sources: [service, ingress, gateway-httproute, gateway-grpcroute, gateway-tlsroute]
+      {{- end }}
       {{- if eq .Values.provider "eks" }}
       provider:
         name: aws

@@ -498,6 +498,26 @@ tests:
     documentSelector: { path: metadata.name, value: external-dns }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.policy, value: sync }
+  - it: external-dns also makes records for Gateway API routes on eks, where Envoy Gateway runs
+    values: [../../examples/eks-complete.yaml]
+    set: { layer: core }
+    documentSelector: { path: metadata.name, value: external-dns }
+    asserts:
+      - equal:
+          {
+            path: spec.source.helm.valuesObject.sources,
+            value: [service, ingress, gateway-httproute, gateway-grpcroute, gateway-tlsroute],
+          }
+  - it: external-dns also makes records for Gateway API routes on baremetal, where Envoy Gateway runs
+    values: [../../examples/baremetal-complete.yaml]
+    set: { layer: core }
+    documentSelector: { path: metadata.name, value: external-dns }
+    asserts:
+      - equal:
+          {
+            path: spec.source.helm.valuesObject.sources,
+            value: [service, ingress, gateway-httproute, gateway-grpcroute, gateway-tlsroute],
+          }
   - it: metrics-server skips kubelet TLS verification on baremetal
     values: [../../examples/baremetal-complete.yaml]
     set: { layer: core }
@@ -602,6 +622,12 @@ tests:
             path: "spec.source.helm.valuesObject.env[0].valueFrom.secretKeyRef.name",
             value: digitalocean-api-token,
           }
+  - it: doks external-dns watches no Gateway API routes, whose CRDs only some DigitalOcean clusters have
+    values: [../../examples/doks-complete.yaml]
+    set: { layer: core }
+    documentSelector: { path: metadata.name, value: external-dns }
+    asserts:
+      - notExists: { path: spec.source.helm.valuesObject.sources }
   - it: the agent runs autonomously and dials the hub's principal
     values: [../../examples/doks-complete.yaml]
     set: { layer: core }
