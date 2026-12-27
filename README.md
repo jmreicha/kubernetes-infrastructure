@@ -109,7 +109,7 @@ valuesRepo:
   path: kubernetes/clusters/<name>.yaml # must end in /<clusterName>.yaml
   revision: main
 secretRefs:
-  valuesRepoToken: op://${OP_VAULT}/infra-live-argocd/token
+  valuesRepoToken: op://${OP_VAULT}/<name>-argocd/token # one per cluster, so each can be revoked alone
 ```
 
 Run bootstrap against your checkout of that file: `scripts/bootstrap-cluster ../infra-live/kubernetes/clusters/<name>.yaml`.
