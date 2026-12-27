@@ -130,8 +130,9 @@ repos:
         name: test bootstrap, talos patches, render helpers, renovate, catalog, adr (bats)
         entry: mise exec -- scripts/bats-tests
         language: system
-        files: ^(scripts|tests|examples|cluster|policies|docs/design\.md|\.github/renovate\.json5)
-        pass_filenames: false
+        files: ^(scripts|tests|examples|cluster|policies|docs/(design\.md|adr/|spec/)|\.github/(renovate\.json5|workflows/)|root\.yass\.yaml|mise\.toml|cog\.toml|\.pre-commit-config\.yaml)
+        # The script picks the tests the changed files reach; one batch so the suite never runs twice at once.
+        require_serial: true
         priority: 20
 
   # --- Slow tiers (~2 min, Docker): CI runs them; locally `prek run --hook-stage manual --all-files` ---
@@ -143,6 +144,7 @@ repos:
         entry: mise exec -- sh -c 'scripts/verify-render .cache/render && scripts/verify-api .cache/render'
         language: system
         stages: [manual]
+        verbose: true
         always_run: true
         pass_filenames: false
         priority: 30
@@ -151,14 +153,16 @@ repos:
         entry: mise exec -- scripts/verify-risk origin/main
         language: system
         stages: [manual]
+        verbose: true
         always_run: true
         pass_filenames: false
         priority: 40
       - id: slow-tests
         name: test api tier and failure paths (bats, manual)
-        entry: mise exec -- bats --print-output-on-failure tests/slow
+        entry: mise exec -- scripts/bats-tests --slow
         language: system
         stages: [manual]
+        verbose: true
         always_run: true
         pass_filenames: false
         priority: 50

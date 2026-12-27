@@ -23,7 +23,7 @@ mkdir -p "$cache"
 export HELM_REPOSITORY_CONFIG="$cache/repositories.yaml" HELM_REPOSITORY_CACHE="$cache/repo" HELM_CACHE_HOME="$cache/home"
 
 k8s=$(yq '.kubernetesVersion' "$values")
-mkdir -p "$out/apps" "$out/charts"
+mkdir -p "$out/apps" "$out/charts" "$out/json"
 rel=${values#"$root/"}
 # MONITOR_ALL=1 (the render tier): monitor every entry with a snippet, so each one is checked (ADR 68).
 extra=()
@@ -106,13 +106,19 @@ render_app() { # one Application JSON -> charts/<name>.yaml, .unstable.json
       }
   done
   mv "$out/charts/$name.yaml.1" "$out/charts/$name.yaml"
+  # yq is the slowest step, so each render is converted once and the bundle reuses it.
+  yq -N -o json -I0 'select(.kind != null)' "$out/charts/$name.yaml" >"$out/json/$name.jsonl"
   # Resources that differ between two renders are generated per render (spec Render).
-  key='select(.kind != null) | {"k": (.kind + "/" + .metadata.name), "v": .}'
-  jq -n --arg n "$name" \
-    --slurpfile a <(yq -N -o json -I0 "$key" "$out/charts/$name.yaml") \
-    --slurpfile b <(yq -N -o json -I0 "$key" "$out/charts/$name.yaml.2") \
-    '($b | map({(.k): .v}) | add // {}) as $m | {($n): [$a[] | select($m[.k] != .v) | {kind: .v.kind, name: .v.metadata.name, hook: ((.v.metadata.annotations // {}) | has("helm.sh/hook") or has("argocd.argoproj.io/hook"))}]}' \
-    >"$out/charts/$name.unstable.json"
+  key='{"k": (.kind + "/" + .metadata.name), "v": .}'
+  if cmp -s "$out/charts/$name.yaml" "$out/charts/$name.yaml.2"; then
+    jq -n --arg n "$name" '{($n): []}' >"$out/charts/$name.unstable.json"
+  else
+    jq -n --arg n "$name" \
+      --slurpfile a <(jq -c "$key" "$out/json/$name.jsonl") \
+      --slurpfile b <(yq -N -o json -I0 "select(.kind != null) | $key" "$out/charts/$name.yaml.2") \
+      '($b | map({(.k): .v}) | add // {}) as $m | {($n): [$a[] | select($m[.k] != .v) | {kind: .v.kind, name: .v.metadata.name, hook: ((.v.metadata.annotations // {}) | has("helm.sh/hook") or has("argocd.argoproj.io/hook"))}]}' \
+      >"$out/charts/$name.unstable.json"
+  fi
   rm "$out/charts/$name.yaml.2"
 }
 
@@ -135,8 +141,8 @@ echo "rendered $(ls "$out"/charts/*.yaml | wc -l | tr -d ' ') charts for $rel" >
 yq -o json -I0 '.' "$values" >"$out/cluster.json"
 cat "$out"/apps/*.yaml | yq -N -o json -I0 'select(.kind == "Application")' | jq -s . >"$out/apps.json"
 cat "$out"/apps/*.yaml | yq -N -o json -I0 'select(.kind != null and .kind != "Application")' | jq -s . >"$out/repo.json"
-for f in "$out"/charts/*.yaml; do
-  yq -N -o json -I0 'select(.kind != null)' "$f" | jq -s --arg n "$(basename "$f" .yaml)" '{($n): .}'
+for f in "$out"/json/*.jsonl; do
+  jq -s --arg n "$(basename "$f" .jsonl)" '{($n): .}' "$f"
 done | jq -s 'add // {}' >"$out/charts.json"
 yq -o json '.platformClusterKinds' "$root/cluster/values.yaml" >"$out/kinds.json"
 jq -s 'add // {}' "$out"/charts/*.unstable.json >"$out/unstable.json"

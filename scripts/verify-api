@@ -37,22 +37,48 @@ for minor in $minors; do
     fail=1
     continue
   }
+  echo "kwok up at ${SECONDS}s" >&2
 
   # CRDs and namespaces are created for real, once, so every dependent can be validated.
   # Argo CD creates destination namespaces and syncs rendered Namespace objects first.
+  # Fixtures share charts, so each CRD is applied once: its last copy, which is what applying all would leave.
+  crds="$renders/crds-$minor.jsonl"
   for d in "${mine[@]}"; do cat "$d"/charts/*.yaml "$d"/apps/*.yaml; done \
-    | yq 'select(.kind == "CustomResourceDefinition")' >"$renders/crds-$minor.yaml"
-  if [ -s "$renders/crds-$minor.yaml" ]; then
-    kubectl --kubeconfig "$kc" apply --server-side --force-conflicts -f "$renders/crds-$minor.yaml" >/dev/null
-    kubectl --kubeconfig "$kc" wait --for condition=established --all crd --timeout 2m >/dev/null
+    | yq -N -o json -I0 'select(.kind == "CustomResourceDefinition")' >"$crds"
+  jq -r .metadata.name "$crds" >"$crds.names"
+  awk 'FILENAME == ARGV[1] { name[FNR] = $0; last[$0] = FNR; next } last[name[FNR]] == FNR' "$crds.names" "$crds" >"$crds.once"
+  if [ -s "$crds.once" ]; then
+    # CRDs are independent objects, so four applies share the work; any failure still stops the tier.
+    rm -f "$crds".part*
+    awk -v part="$crds.part" '{ print > (part NR % 4) }' "$crds.once"
+    pids=()
+    for p in "$crds".part*; do
+      kubectl --kubeconfig "$kc" apply --server-side --force-conflicts -f "$p" >/dev/null &
+      pids+=($!)
+    done
+    for p in "${pids[@]}"; do wait "$p"; done
+    # One list call per poll: `kubectl wait --all` checks each CRD in turn, which took a minute.
+    pending='[.items[] | select(any(.status.conditions[]?; .type == "Established" and .status == "True") | not)] | length'
+    established() { [ "$(kubectl --kubeconfig "$kc" get crd -o json | jq "$pending")" = 0 ]; }
+    for _ in $(seq 120); do
+      established && break
+      sleep 1
+    done
+    established || {
+      echo "CRDs not established within 2m" >&2
+      fail=1
+    }
   fi
+  echo "CRDs established at ${SECONDS}s" >&2
+  # yq reads only the charts with a top-level Namespace kind: yq over every chart took seconds.
   for ns in argocd $(for d in "${mine[@]}"; do
     jq -r '.[].spec.destination.namespace' "$d/apps.json"
-    cat "$d"/charts/*.yaml | yq -N 'select(.kind == "Namespace") | .metadata.name'
+    grep -lE '^kind:[[:space:]]*"?Namespace"?[[:space:]]*(#.*)?$' "$d"/charts/*.yaml \
+      | xargs -r yq -N 'select(.kind == "Namespace") | .metadata.name'
   done | sort -u); do
-    kubectl --kubeconfig "$kc" create namespace "$ns" --dry-run=client -o yaml \
-      | kubectl --kubeconfig "$kc" apply -f - >/dev/null 2>&1
-  done
+    kubectl --kubeconfig "$kc" create namespace "$ns" --dry-run=client -o yaml
+    echo ---
+  done | kubectl --kubeconfig "$kc" apply -f - >/dev/null
 
   # Dry runs persist nothing, so every file is validated in parallel.
   for d in "${mine[@]}"; do
@@ -66,6 +92,7 @@ for minor in $minors; do
     while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n || true; done
   done <"$renders/api-files-$minor"
   wait
+  echo "dry runs done at ${SECONDS}s" >&2
 
   kwokctl delete cluster --name "$name" --kubeconfig "$kc" >/dev/null 2>&1 || true
   trap - EXIT
