@@ -31,6 +31,9 @@ jobs:
 
       - name: Run prek
         uses: j178/prek-action@1382ad72dea72f9d53832f2bcb65b3e87a947204 # v3.0.1
+        env:
+          # Bats files mostly wait on forks, so twice the runner's 4 CPUs finishes sooner.
+          BATS_JOBS: "8"
         with:
           prek-version: 0.5.5 # keep in step with mise.toml
           extra-args: --all-files

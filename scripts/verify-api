@@ -40,11 +40,24 @@ for minor in $minors; do
 
   # CRDs and namespaces are created for real, once, so every dependent can be validated.
   # Argo CD creates destination namespaces and syncs rendered Namespace objects first.
+  # Fixtures share charts, so each CRD is applied once: its last copy, which is what applying all would leave.
+  crds="$renders/crds-$minor.jsonl"
   for d in "${mine[@]}"; do cat "$d"/charts/*.yaml "$d"/apps/*.yaml; done \
-    | yq 'select(.kind == "CustomResourceDefinition")' >"$renders/crds-$minor.yaml"
-  if [ -s "$renders/crds-$minor.yaml" ]; then
-    kubectl --kubeconfig "$kc" apply --server-side --force-conflicts -f "$renders/crds-$minor.yaml" >/dev/null
-    kubectl --kubeconfig "$kc" wait --for condition=established --all crd --timeout 2m >/dev/null
+    | yq -N -o json -I0 'select(.kind == "CustomResourceDefinition")' >"$crds"
+  jq -r .metadata.name "$crds" >"$crds.names"
+  awk 'FILENAME == ARGV[1] { name[FNR] = $0; last[$0] = FNR; next } last[name[FNR]] == FNR' "$crds.names" "$crds" >"$crds.once"
+  if [ -s "$crds.once" ]; then
+    kubectl --kubeconfig "$kc" apply --server-side --force-conflicts -f "$crds.once" >/dev/null
+    # One list call per poll: `kubectl wait --all` checks each CRD in turn, which took a minute.
+    pending='[.items[] | select(any(.status.conditions[]?; .type == "Established" and .status == "True") | not)] | length'
+    for _ in $(seq 120); do
+      [ "$(kubectl --kubeconfig "$kc" get crd -o json | jq "$pending")" = 0 ] && break
+      sleep 1
+    done
+    [ "$(kubectl --kubeconfig "$kc" get crd -o json | jq "$pending")" = 0 ] || {
+      echo "CRDs not established within 2m" >&2
+      fail=1
+    }
   fi
   for ns in argocd $(for d in "${mine[@]}"; do
     jq -r '.[].spec.destination.namespace' "$d/apps.json"
