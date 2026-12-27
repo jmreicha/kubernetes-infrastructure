@@ -58,12 +58,9 @@ for minor in $minors; do
     done
     for p in "${pids[@]}"; do wait "$p"; done
     # One list call per poll: `kubectl wait --all` checks each CRD in turn, which took a minute.
-    # A failed list counts as not yet established.
-    established() {
-      local s
-      s=$(kubectl --kubeconfig "$kc" get crd -o jsonpath='{range .items[*]}{.status.conditions[?(@.type=="Established")].status}{"\n"}{end}') \
-        && ! grep -qvx True <<<"$s"
-    }
+    # One list call per poll: `kubectl wait --all` checks each CRD in turn, which took a minute.
+    pending='[.items[] | select(any(.status.conditions[]?; .type == "Established" and .status == "True") | not)] | length'
+    established() { [ "$(kubectl --kubeconfig "$kc" get crd -o json | jq "$pending")" = 0 ]; }
     for _ in $(seq 120); do
       established && break
       sleep 1
