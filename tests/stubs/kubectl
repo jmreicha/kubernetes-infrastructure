@@ -20,6 +20,10 @@ case "$*" in
     exit $?
     ;;
   *"get daemonset aws-node"*) exit 1 ;;
+  *"get application argo-cd"*)
+    [ "${STUB_ARGO_ADOPTED:-}" = 1 ]
+    exit $?
+    ;;
   *exec*)
     cat >/dev/null
     echo "ARGO-TOKEN-VALUE"

@@ -137,8 +137,13 @@ if [ -n "$(val '.secretRefs.valuesRepoToken // ""')" ]; then
     seed argocd values-repo "url=@$tmp/repo-url" "username=@$tmp/repo-user" "password=$(val .secretRefs.valuesRepoToken)"
 fi
 
-# 6. Argo CD.
-install argo-cd
+# 6. Argo CD. Once it manages itself, a Helm upgrade conflicts with its server-side apply, so a rerun
+# leaves it alone and only re-applies the roots (which is how a new gitRevision reaches the cluster root).
+if kubectl -n argocd get application argo-cd >/dev/null 2>&1; then
+  echo "bootstrap: Argo CD already manages itself; leaving it to Argo CD" >&2
+else
+  install argo-cd
+fi
 kubectl -n argocd rollout status deployment/argo-cd-argocd-server --timeout=10m >/dev/null
 
 # 7. Hand over: AppProjects and the cluster root, then wait for Argo CD to adopt both releases.

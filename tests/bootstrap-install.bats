@@ -50,3 +50,11 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
   grep -q 'helm upgrade --install argo-cd' "$CALLS"
   [[ "$output" == *"Cilium is already installed"* ]]
 }
+
+@test "a rerun leaves an Argo CD that already manages itself to Argo CD, and still re-applies the roots" {
+  STUB_ARGO_ADOPTED=1 STUB_CILIUM_PRESENT=1 run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml" --no-wait
+  [ "$status" -eq 0 ]
+  refute grep -q 'helm upgrade --install argo-cd' "$CALLS"
+  [[ "$output" == *"Argo CD already manages itself"* ]]
+  grep -q 'kind: AppProject' "$APPLIED"
+}
