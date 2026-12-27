@@ -38,7 +38,7 @@ M
           elif (.providers // "" | split(",") | length == 0 or any(.[]; $providers[.] == null)) then error("\($name): unknown provider in \(.providers)")
           else empty end),
       (group_by(.value.category)[]
-    | "", "## \(.[0].value.category | (.[0:1] | ascii_upcase) + .[1:])", "",
+    | "", "## \(.[0].value.category | if . == "ai" then "AI" else (.[0:1] | ascii_upcase) + .[1:] end)", "",
       "| Component | What it does | Installed | Layer | Providers |", "| --- | --- | --- | --- | --- |",
       (sort_by(.key)[] | .value as $v
         | ($v.install | $kinds[.] // ("With " + (ltrimstr("with ") | split(" or ") | map("`\(.)`") | join(" or ")))) as $install

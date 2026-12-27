@@ -39,6 +39,8 @@ RETURN:
     MUST: "allow ingress to `monitoring` from `opentelemetry`, whose collector writes to the backends"
   - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
     MUST: "limit the collector's cluster-wide permissions to reading pods, namespaces, and ReplicaSets"
+  - WHEN: agentgateway is enabled and this project installs Cilium
+    MUST: "allow ingress to `agentgateway-system` from the cluster but not from outside it, because applications send LLM and MCP traffic to the gateways there"
   - MUST: "allow DNS (port 53) ingress to `chaos-mesh` from the cluster, because pods under DNSChaos resolve through its DNS server"
   - MUST: render each namespace's CiliumNetworkPolicy from the lowest layer that deploys into it, so no two Applications own the same policy
   - MUST-NOT: "install a CiliumNetworkPolicy in `kube-system`, which runs cluster DNS and provider-managed components this project does not own"

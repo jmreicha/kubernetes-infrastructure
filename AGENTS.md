@@ -42,7 +42,7 @@ Decisions are ADRs in `docs/adr/`, managed with [adrs](https://github.com/joshro
   ```
 
   Tags are the catalog categories: storage, compute, security, networking, observability, data,
-  system. Avoid `:` in titles; adrs writes them into YAML unquoted.
+  system, ai. Avoid `:` in titles; adrs writes them into YAML unquoted.
 
 - Fill in Context, Considered Options (the chosen option plus what was rejected), and Decision
   Outcome (the choice and why). Don't leave template placeholders; `adrs doctor` fails on them,

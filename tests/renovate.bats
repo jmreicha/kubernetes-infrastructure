@@ -121,3 +121,11 @@ pin() { yq ".catalog[] | select(.name == \"$1\") | .version" cluster/values.yaml
     const img = cfg.packageRules.find(r => r.enabled === false && (r.matchDepNames || []).includes("registry.k8s.io/kubectl"));
     if (["major", "minor"].some(t => !img?.matchUpdateTypes?.includes(t))) process.exit(1);'
 }
+
+@test "charts that only work at matching versions update in one PR" {
+  groups=$(node -e '
+    const cfg = eval("(" + require("fs").readFileSync(".github/renovate.json5", "utf8") + ")");
+    for (const r of cfg.packageRules) if (r.groupName) console.log(r.groupName, (r.matchDepNames || []).join(" "));')
+  grep -qx 'agentgateway agentgateway agentgateway-crds' <<<"$groups"
+  grep -qx 'envoy-gateway gateway-helm ai-gateway-helm ai-gateway-crds-helm' <<<"$groups"
+}

@@ -21,6 +21,16 @@ The **Installed** column says what puts a component on a cluster:
 
 Pinned versions are in `cluster/values.yaml`.
 
+## AI
+
+| Component               | What it does                            | Installed               | Layer    | Providers       |
+| ----------------------- | --------------------------------------- | ----------------------- | -------- | --------------- |
+| `agent-sandbox`         | Stateful sandbox pods for AI agents     | `enable`                | platform | All             |
+| `agentgateway`          | Gateway for LLM, MCP, and agent traffic | `enable`                | platform | EKS, bare metal |
+| `agentgateway-crds`     | CRDs for agentgateway                   | With `agentgateway`     | platform | EKS, bare metal |
+| `envoy-ai-gateway`      | LLM and MCP routes on Envoy Gateway     | `enable`                | core     | EKS, bare metal |
+| `envoy-ai-gateway-crds` | CRDs for Envoy AI Gateway               | With `envoy-ai-gateway` | core     | EKS, bare metal |
+
 ## Compute
 
 | Component                 | What it does                     | Installed | Layer    | Providers  |

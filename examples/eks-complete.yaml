@@ -94,6 +94,11 @@ enable:
   - openbao # secrets manager; needs the Secret openbao-seal
   - tailscale-operator # tailnet ingress; needs the Secret operator-oauth
 
+  # AI.
+  - agentgateway # gateway for LLM, MCP, and agent traffic, on its own GatewayClass
+  - envoy-ai-gateway # LLM and MCP routes on Envoy Gateway; needs the Secrets in examples/config/envoy-ai-gateway.yaml
+  - agent-sandbox # stateful pods for agents; isolated only as well as their RuntimeClass
+
   # Backups and testing.
   - velero # backups to S3; needs velero and the Secret velero-repo-credentials
   - k6-operator # load tests

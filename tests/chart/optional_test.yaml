@@ -459,3 +459,104 @@ tests:
               jsonPointers: [/spec/template/metadata/annotations/rollme],
             }
       - contains: { path: spec.syncPolicy.syncOptions, content: RespectIgnoreDifferences=true }
+  - it: agentgateway brings its CRDs one wave earlier
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: platform, enable: [agentgateway] }
+    documentSelector: { path: metadata.name, value: agentgateway-crds }
+    asserts:
+      - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "3" }
+      - equal: { path: spec.source.chart, value: agentgateway-crds }
+  - it: agentgateway installs after its CRDs, from the OCI registry as Argo CD names it
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: platform, enable: [agentgateway] }
+    documentSelector: { path: metadata.name, value: agentgateway }
+    asserts:
+      - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "4" }
+      - equal: { path: spec.source.repoURL, value: cr.agentgateway.dev/charts }
+  - it: neither AI gateway is offered on doks, which this project gives no Gateway API CRDs
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: platform, enable: [agentgateway] }
+    asserts:
+      - hasDocuments: { count: 0 }
+  - it: envoy gateway calls no extension by default
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core }
+    documentSelector: { path: metadata.name, value: envoy-gateway }
+    asserts:
+      - notExists: { path: spec.source.helm.valuesObject }
+  - it: enabling envoy-ai-gateway has Envoy Gateway call it, with a timeout, failing closed
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core, enable: [envoy-ai-gateway] }
+    documentSelector: { path: metadata.name, value: envoy-gateway }
+    asserts:
+      - equal:
+          path: spec.source.helm.valuesObject.config.envoyGateway.extensionManager.service.fqdn
+          value:
+            hostname: ai-gateway-controller.envoy-ai-gateway-system.svc.cluster.local
+            port: 1063
+      - equal:
+          {
+            path: spec.source.helm.valuesObject.config.envoyGateway.extensionManager.service.timeout,
+            value: 10s,
+          }
+      - equal:
+          {
+            path: spec.source.helm.valuesObject.config.envoyGateway.extensionManager.failOpen,
+            value: false,
+          }
+      - equal:
+          {
+            path: spec.source.helm.valuesObject.config.envoyGateway.extensionApis.enableBackend,
+            value: true,
+          }
+      # Without the hooks, Envoy Gateway never calls the controller.
+      - equal:
+          path: spec.source.helm.valuesObject.config.envoyGateway.extensionManager.hooks.xdsTranslator
+          value:
+            translation:
+              listener: { includeAll: true }
+              route: { includeAll: true }
+              cluster: { includeAll: true }
+              secret: { includeAll: true }
+            post: [Translation, Cluster, Route]
+  - it: envoy gateway on doks isn't rendered, even with envoy-ai-gateway enabled
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, enable: [envoy-ai-gateway] }
+    asserts:
+      - notEqual: { path: metadata.name, value: envoy-gateway }
+      - notEqual: { path: metadata.name, value: envoy-ai-gateway }
+      - notEqual: { path: metadata.name, value: envoy-ai-gateway-crds }
+  - it: envoy-ai-gateway's CRDs sync before its controller
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core, enable: [envoy-ai-gateway] }
+    documentSelector: { path: metadata.name, value: envoy-ai-gateway-crds }
+    asserts:
+      - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "1" }
+  - it: no envoy-ai-gateway render generates a certificate or a seed
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core, enable: [envoy-ai-gateway] }
+    documentSelector: { path: metadata.name, value: envoy-ai-gateway }
+    asserts:
+      - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "2" }
+      - equal:
+          {
+            path: spec.source.helm.valuesObject.controller.mutatingWebhook.certManager.enable,
+            value: true,
+          }
+      - equal:
+          path: spec.source.helm.valuesObject.controller.mcp.sessionEncryption.existingSecret
+          value: ai-gateway-mcp-session
+      - equal:
+          {
+            path: spec.source.helm.valuesObject.controller.fileIDEncryption.existingSecret,
+            value: ai-gateway-file-id,
+          }
+  - it: agent-sandbox installs from its git repo, with templates, claims, and warm pools, on every provider
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: platform, enable: [agent-sandbox] }
+    documentSelector: { path: metadata.name, value: agent-sandbox }
+    asserts:
+      - equal: { path: spec.source.path, value: helm }
+      - matchRegex: { path: spec.source.helm.valuesObject.image.tag, pattern: '^v\d+\.\d+\.\d+$' }
+      - equal: { path: spec.source.helm.valuesObject.controller.extensions, value: true }
+      - equal: { path: spec.source.helm.valuesObject.namespace.create, value: false }

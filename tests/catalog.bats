@@ -123,6 +123,29 @@ argocd-agent argocd-agent-principal'
   diff <(echo "$spec") <(echo "$chart")
 }
 
+@test "a CRDs entry is pinned to the same release as the controller it serves" {
+  n=0
+  for crds in $(yq '.catalog[].name | select(test("-crds$"))' cluster/values.yaml); do
+    main=${crds%-crds}
+    versions=$(crds=$crds main=$main yq '.catalog[] | select(.name == strenv(crds) or .name == strenv(main)) | .version' cluster/values.yaml)
+    # prometheus-operator-crds serves other charts, so it has no controller entry.
+    [ "$(wc -l <<<"$versions")" -eq 2 ] || continue
+    n=$((n + 1))
+    [ "$(sort -u <<<"$versions" | wc -l)" -eq 1 ] || {
+      echo "$crds and $main differ: $versions"
+      return 1
+    }
+  done
+  [ "$n" -gt 0 ]
+}
+
+@test "agent-sandbox runs the controller image of the release its chart comes from" {
+  pin=$(yq '.catalog[] | select(.name == "agent-sandbox") | .version' cluster/values.yaml)
+  tag=$(helm template c cluster -f examples/doks-minimal.yaml --set 'layer=platform,enable={agent-sandbox}' | yq 'select(.metadata.name == "agent-sandbox" and .kind == "Application") | .spec.source.helm.valuesObject.image.tag')
+  [ -n "$pin" ]
+  [ "$tag" = "$pin" ]
+}
+
 @test "an entry the Catalog installs with others names what its condition checks" {
   while read -r name with; do
     when=$(name=$name yq '.catalog[] | select(.name == strenv(name)) | .when' cluster/values.yaml)

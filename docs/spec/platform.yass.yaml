@@ -86,6 +86,16 @@ SIDE-EFFECT:
   - WHEN: tailscale-operator is enabled
     MUST: "install the Tailscale operator in `tailscale` with its CRDs and the `tailscale` IngressClass, authenticated by the OAuth client in the Secret seeded by SecretSeed, as tailnet device `<clusterName>-tailscale-operator`, with the API server proxy off and no Connector"
     SEE: ./bootstrap@SecretSeed
+  - WHEN: agentgateway is enabled and the Catalog offers it for the provider
+    USES: ../../root@Catalog
+    MUST: "install the agentgateway controller, with its own CRDs synced before it and the Gateway API CRDs left to Envoy Gateway"
+  - WHEN: agentgateway is enabled and the Catalog offers it for the provider
+    USES: ../../root@Catalog
+    MUST-NOT: "create a Gateway, route, backend, or policy, or read a model provider key"
+  - WHEN: agent-sandbox is enabled
+    MUST: "install the Agent Sandbox controller with sandbox templates, claims, and warm pools, at the same release as its CRDs"
+  - WHEN: agent-sandbox is enabled
+    MUST-NOT: "create a RuntimeClass, Sandbox, or SandboxTemplate, so isolation stronger than a container is the cluster's choice"
   - MUST-NOT: expose Authentik, Keycloak, or oauth2-proxy through a route, or create any realm, application, or OIDC client in them
 ERROR:
   - WHEN: any platform-layer Application is not Synced and Healthy 30 minutes after the platform root Application is applied

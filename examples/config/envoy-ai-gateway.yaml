@@ -1,0 +1,36 @@
+# With envoy-ai-gateway; two different random strings. Changing one ends MCP sessions or invalidates file ids.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ai-gateway-mcp-session
+  namespace: envoy-ai-gateway-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: ai-gateway-mcp-session
+  data:
+    - secretKey: seed
+      remoteRef:
+        key: lab-envoy-ai-gateway
+        property: mcp-session-seed
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ai-gateway-file-id
+  namespace: envoy-ai-gateway-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: ai-gateway-file-id
+  data:
+    - secretKey: seed
+      remoteRef:
+        key: lab-envoy-ai-gateway
+        property: file-id-seed

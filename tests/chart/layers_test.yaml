@@ -2,12 +2,12 @@
 suite: layers
 templates: [templates/applications.yaml]
 tests:
-  - it: eks-complete core layer renders exactly 24 Applications
+  - it: eks-complete core layer renders exactly 26 Applications
     values: [../../examples/eks-complete.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 24 }
+      - hasDocuments: { count: 26 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-logs, any: true }
       - containsDocument:
@@ -109,12 +109,12 @@ tests:
             name: opentelemetry-operator,
             any: true,
           }
-  - it: eks-complete platform layer renders exactly 20 Applications
+  - it: eks-complete platform layer renders exactly 23 Applications
     values: [../../examples/eks-complete.yaml]
     set:
       layer: platform
     asserts:
-      - hasDocuments: { count: 20 }
+      - hasDocuments: { count: 23 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: velero, any: true }
       - containsDocument:
@@ -232,12 +232,12 @@ tests:
       layer: platform
     asserts:
       - hasDocuments: { count: 0 }
-  - it: baremetal-complete core layer renders exactly 25 Applications
+  - it: baremetal-complete core layer renders exactly 27 Applications
     values: [../../examples/baremetal-complete.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 25 }
+      - hasDocuments: { count: 27 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-logs, any: true }
       - containsDocument:
@@ -322,12 +322,12 @@ tests:
             name: opentelemetry-operator,
             any: true,
           }
-  - it: baremetal-complete platform layer renders exactly 22 Applications
+  - it: baremetal-complete platform layer renders exactly 25 Applications
     values: [../../examples/baremetal-complete.yaml]
     set:
       layer: platform
     asserts:
-      - hasDocuments: { count: 22 }
+      - hasDocuments: { count: 25 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: velero, any: true }
       - containsDocument:
@@ -604,7 +604,7 @@ tests:
     values: [../../examples/doks-complete.yaml]
     set: { layer: platform }
     asserts:
-      - hasDocuments: { count: 20 }
+      - hasDocuments: { count: 21 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: arc, any: true }
       - containsDocument:
