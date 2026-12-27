@@ -34,7 +34,7 @@ live() {
   live
   OP_VAULT=Pinchy run scripts/bootstrap-cluster "$work/lab/values.yaml" --no-wait
   [ "$status" -eq 0 ]
-  grep -q '^op read op://Pinchy/lab-connect/credentials$' "$CALLS"
+  grep -q '^op read --no-newline op://Pinchy/lab-connect/credentials$' "$CALLS"
   refute grep -q 'OP_VAULT' "$CALLS"
 }
 
