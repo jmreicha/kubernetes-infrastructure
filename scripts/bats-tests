@@ -61,7 +61,8 @@ select_tests() {
     grep -lE "$name" tests/*.bats || true
     for f in scripts/*; do
       # A test's header comment names its subject, but a script's comment is not a call.
-      if [ "$f" != "$s" ] && grep -vE '^[[:space:]]*#' "$f" | grep -qE "$name"; then queue+="$f "; fi
+      # Not grep -q: it stops at the first match, and pipefail then reports the first grep's broken pipe.
+      if [ "$f" != "$s" ] && grep -vE '^[[:space:]]*#' "$f" | grep -E "$name" >/dev/null; then queue+="$f "; fi
     done
   done
 }
