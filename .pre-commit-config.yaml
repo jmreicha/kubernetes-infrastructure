@@ -54,11 +54,14 @@ repos:
         priority: 2
 
   # --- Read-only checks ---
-  - repo: https://github.com/jdx/jactionlint
-    rev: v2.1.0
+  # arbitre (formerly jactionlint) v3 publishes no pre-commit hooks, so mise pins it here.
+  - repo: local
     hooks:
-      - id: jactionlint
-        name: lint gha workflow files (jactionlint)
+      - id: arbitre
+        name: lint gha workflow files (arbitre)
+        entry: mise exec github:jdx/arbitre -- arbitre
+        language: system
+        files: ^\.github/workflows/.*\.ya?ml$
         priority: 10
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
