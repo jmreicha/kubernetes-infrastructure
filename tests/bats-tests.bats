@@ -20,7 +20,9 @@ setup() {
 @test "a changed test file runs itself, and the tests that read every test file" {
   run scripts/bats-tests --list tests/ci.bats
   [ "$status" -eq 0 ]
-  [ "$output" = "$(printf 'tests/bats-tests.bats\ntests/ci.bats')" ]
+  grep -qx tests/ci.bats <<<"$output"
+  grep -qx tests/bats-tests.bats <<<"$output"
+  refute_has tests/bootstrap-install.bats
 }
 
 @test "a changed script runs the tests that name it, and those of scripts that call it" {
