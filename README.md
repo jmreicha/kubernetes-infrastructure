@@ -114,7 +114,14 @@ secretRefs:
   valuesRepoToken: op://${OP_VAULT}/<name>-argocd/token # one per cluster, so each can be revoked alone
 ```
 
-Run bootstrap against your checkout of that file: `scripts/bootstrap-cluster ../infra-live/kubernetes/<name>/values.yaml`.
+Pin the platform with `gitRevision: vX.Y.Z` (a release tag) in that file, and bootstrap
+without a checkout of this repo. The script fetches its own tree at that tag, the same revision
+Argo CD then tracks:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jmreicha/kubernetes-infrastructure/vX.Y.Z/scripts/bootstrap-cluster \
+  | bash -s -- kubernetes/<name>/values.yaml
+```
 
 **Add-on secrets:** bootstrap seeds only the 1Password Connect credentials and token (and the
 values-repo token). Every add-on Secret, such as Cloudflare's token or Grafana's admin password,

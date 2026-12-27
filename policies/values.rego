@@ -11,7 +11,7 @@ allowed_keys := {
 	"clusterName", "provider", "kubernetesVersion", "apiServerHost", "apiServerPort",
 	"domain", "region", "vpcId", "lbIpPool", "coreOnly", "disable", "enable", "defaultStorageClass", "secretRefs",
 	"pullThroughCacheIp", "argocdAgent", "authentik", "keycloak", "oauth2Proxy", "nfs", "democraticCsi", "arc", "monitor",
-	"velero", "valuesRepo",
+	"velero", "valuesRepo", "gitRevision",
 }
 
 types := {
@@ -21,7 +21,7 @@ types := {
 	"disable": "array", "enable": "array", "defaultStorageClass": "string", "secretRefs": "object",
 	"pullThroughCacheIp": "string", "argocdAgent": "object",
 	"authentik": "object", "keycloak": "object", "oauth2Proxy": "object", "nfs": "object", "democraticCsi": "object",
-	"arc": "object", "monitor": "object", "velero": "object", "valuesRepo": "object",
+	"arc": "object", "monitor": "object", "velero": "object", "valuesRepo": "object", "gitRevision": "string",
 }
 
 disabled := {d | some d in object.get(input, "disable", [])}

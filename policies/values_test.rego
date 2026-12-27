@@ -374,3 +374,11 @@ test_values_repo_path_must_name_the_cluster if {
 test_values_repo_token_without_repo_denied if {
 	values.deny["secretRefs.valuesRepoToken is only allowed with valuesRepo"] with data.catalog as catalog with input as object.union(base_bm, {"secretRefs": object.union(base_bm.secretRefs, {"valuesRepoToken": "op://v/i/f"})})
 }
+
+test_git_revision_passes if {
+	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"gitRevision": "v0.3.0"})
+}
+
+test_git_revision_must_be_a_string if {
+	values.deny["wrong type for gitRevision: expected string"] with data.catalog as catalog with input as object.union(base_bm, {"gitRevision": 3})
+}

@@ -12,6 +12,9 @@ INPUT:
   - MUST: accept a kubeconfig whose context points at the target cluster with cluster-admin rights
   - MUST: "accept read access to 1Password through `op`, for the Secrets seeded by SecretSeed"
     SEE: SecretSeed
+  - MUST: "run from a checkout of this repo, or piped to bash from its raw URL at a release tag"
+  - WHEN: it runs outside a checkout
+    MUST: "fetch only `cluster/`, `policies/`, and `scripts/` of this repo at the values' `gitRevision` (default `main`), the revision the cluster then tracks, and bootstrap from that copy"
 RETURN:
   - MUST: complete only when every node reports Ready and the argo-cd and cilium Applications are Synced and Healthy, which means Argo CD has adopted both Helm releases
   - MUST: guarantee on completion that every Secret listed by SecretSeed exists
