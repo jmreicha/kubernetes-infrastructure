@@ -17,7 +17,9 @@ S
   for msg in 'failed to fetch https://x/c.tgz : 503 Backend.max_conn reached' \
     'fatal: unable to access: The requested URL returned error: 502' \
     'failed downloading schema at https://x: GET https://x giving up after 3 attempt(s)' \
-    'dial tcp 1.2.3.4:443: i/o timeout'; do
+    'dial tcp 1.2.3.4:443: i/o timeout' \
+    'GET "https://public.ecr.aws/v2/karpenter/karpenter/manifests/1.15.0": response status code 429: toomanyrequests: Data limit exceeded' \
+    'GET "https://ghcr.io/v2/x/manifests/1.0.0": response status code 503: Service Unavailable'; do
     rm -f "$COUNT"
     run scripts/retry-download "$BATS_TEST_TMPDIR/cmd" "$msg" 3
     [ "$status" -eq 0 ]

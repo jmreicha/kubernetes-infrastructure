@@ -3,7 +3,8 @@
 # version or an invalid manifest fails at once. Prints the last attempt's output, stderr included.
 # Usage: scripts/retry-download <command> [args...]
 set -uo pipefail
-transient=' : 5[0-9][0-9] |returned error: (429|5[0-9][0-9])|giving up after [0-9]+ attempt|i/o timeout|TLS handshake timeout|connection (reset|refused)|Could not resolve host|no such host'
+# OCI registries (public.ecr.aws, ghcr.io) report rate limits and outages as "response status code N".
+transient=' : 5[0-9][0-9] |returned error: (429|5[0-9][0-9])|response status code (429|5[0-9][0-9])|giving up after [0-9]+ attempt|i/o timeout|TLS handshake timeout|connection (reset|refused)|Could not resolve host|no such host'
 for attempt in 1 2 3 4; do
   out=$("$@" 2>&1)
   rc=$?
