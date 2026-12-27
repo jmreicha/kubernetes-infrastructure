@@ -71,15 +71,13 @@ INPUT:
     CONFORMS: ./values@ClusterValues::INPUT
 RETURN:
   - MUST: "yield, in namespace `onepassword`, the Connect credentials and operator token Secrets the connect chart expects, because nothing in the cluster can read 1Password before Connect runs"
-  - WHEN: the cluster values carry a domain and kubechecks is not disabled
-    MUST: "yield, in namespace `kubechecks`, a Secret holding the GitHub token read with `op read` and an Argo CD API token for a local `kubechecks` account, generated once Argo CD is running"
   - WHEN: "`secretRefs.valuesRepoToken` is present"
     MUST: "yield, in namespace `argocd`, the repository Secret `values-repo` labelled `argocd.argoproj.io/secret-type=repository`, holding `valuesRepo.url`, a user name, and the token read without a trailing newline"
   - MUST-NOT: seed any other Secret
     SEE: ConfigSecrets
 SIDE-EFFECT:
   - MUST: create each namespace and Secret before the Application that reads it is applied
-  - MUST: leave a Secret that already exists unchanged, so a re-run changes nothing and generates no new Argo CD token
+  - MUST: leave a Secret that already exists unchanged, so a re-run changes nothing
   - MUST-NOT: write any secret value to git, to a file, or to a log
 ERROR:
   - WHEN: "a reference names its vault as `${OP_VAULT}` and `OP_VAULT` is unset"
@@ -93,6 +91,8 @@ INPUT:
   - MUST: "be ExternalSecrets, or any other manifests, in the cluster's config folder (the folder holding `valuesRepo.path`), synced by the `config` Application"
     SEE: Bootstrap
 RETURN:
+  - WHEN: the cluster values carry a domain and kubechecks is not disabled
+    MUST: "yield, in namespace `kubechecks`, the Secret `kubechecks-vcs-token` holding a GitHub token as `KUBECHECKS_VCS_TOKEN`"
   - WHEN: kargo is not disabled in the cluster values
     MUST: "yield, in namespace `kargo`, the Secret `kargo-admin` holding `ADMIN_ACCOUNT_PASSWORD_HASH` and `ADMIN_ACCOUNT_TOKEN_SIGNING_KEY`"
   - WHEN: the cluster values carry a domain, on a provider that uses Cloudflare DNS

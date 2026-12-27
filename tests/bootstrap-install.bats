@@ -23,7 +23,7 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
 }
 
 @test "existing secrets are left alone on a re-run" {
-  STUB_EXISTING_SECRETS="op-credentials onepassword-token kubechecks-tokens" \
+  STUB_EXISTING_SECRETS="op-credentials onepassword-token" \
     run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml"
   [ "$status" -eq 0 ]
   refute grep -q '^op read' "$CALLS"

@@ -25,7 +25,12 @@ SIDE-EFFECT:
   - MUST: install the Strimzi operator watching all namespaces, with no Kafka resources
   - MUST: install OpenEverest with its PostgreSQL, MySQL, and MongoDB operators and no database clusters
   - MUST: "install OpenEverest with its bundled OLM in namespace `everest-olm`, telemetry disabled, and its bundled kube-state-metrics disabled, because core already runs one"
-  - MUST: "install kubechecks with its webhook base URL `https://kubechecks.<domain>`, reading its GitHub token and Argo CD API token from the Secret seeded by SecretSeed"
+  - MUST: "install kubechecks with its webhook base URL `https://kubechecks.<domain>`, reading its GitHub token from the Secret `kubechecks-vcs-token` and its Argo CD API token from the Secret `kubechecks-argocd-token`"
+    SEE: ./bootstrap@ConfigSecrets
+  - WHEN: kubechecks is installed
+    MUST: "generate an Argo CD API token for the local `kubechecks` account once, with a Job that signs in with `argocd-initial-admin-secret`, and keep it in the Secret `kubechecks-argocd-token` in namespace `kubechecks` before the kubechecks Application syncs"
+  - WHEN: kubechecks is installed
+    MUST-NOT: "write the generated token to a log"
   - MUST: install Crossplane with no providers, functions, or compositions
   - MUST: install the k6 operator with no TestRun resources
   - MUST: install the Atlas operator with no AtlasSchema or AtlasMigration resources

@@ -106,8 +106,5 @@ secretRefs:
   onepasswordCredentials: op://infra/eks-connect/credentials
   onepasswordToken: op://infra/eks-connect/token
 
-  # GitHub token for kubechecks PR comments (with a domain, unless kubechecks is disabled).
-  # githubToken: op://infra/eks/githubToken
-
   # Every other Secret (add-on credentials) comes from the cluster's config folder as an
   # ExternalSecret; see examples/config/ for the names, namespaces, and keys each add-on reads.

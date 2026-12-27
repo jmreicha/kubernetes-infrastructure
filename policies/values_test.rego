@@ -48,7 +48,7 @@ test_secret_ref_must_be_op if {
 
 # Add-on Secrets come from the cluster's config folder (ConfigSecrets), never secretRefs.
 test_add_on_secret_refs_denied if {
-	every k in ["kargoAdminPasswordHash", "cloudflareApiToken", "grafanaAdminPassword", "veleroRepoPassword", "argocdAgentCa"] {
+	every k in ["kargoAdminPasswordHash", "cloudflareApiToken", "grafanaAdminPassword", "veleroRepoPassword", "argocdAgentCa", "githubToken"] {
 		values.deny[sprintf("unknown key: secretRefs.%s", [k])] with data.catalog as catalog
 			with input as object.union(base_eks, {"secretRefs": object.union(base_eks.secretRefs, {k: "op://v/i/f"})})
 	}
@@ -58,8 +58,8 @@ test_domain_on_baremetal_needs_no_secret_ref if {
 	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"domain": "example.com", "disable": ["kubechecks"]})
 }
 
-test_domain_requires_github_ref_when_kubechecks_enabled if {
-	values.deny["missing required key: secretRefs.githubToken"] with data.catalog as catalog with input as object.union(base_eks, {"domain": "example.com"})
+test_domain_with_kubechecks_needs_no_secret_ref if {
+	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_eks, {"domain": "example.com"})
 }
 
 test_disable_core_project_denied if {

@@ -23,14 +23,12 @@ die() {
   exit 1
 }
 val() { yq -r "$1" "$values"; }
-# Exact name match: yq's contains() matches substrings (argocd-agent would match argocd-agent-principal).
-enabled() { [ "$(n=$1 yq '(.disable // []) | any_c(. == strenv(n))' "$values")" = false ]; }
 
 # 1. Validate values before touching the cluster.
 "$root/scripts/check-values" "$values" >&2 \
   || die "invalid cluster values in $values"
 [ "$(val .clusterName)" = "$name" ] || die "clusterName $(val .clusterName) does not match the file or folder name $name"
-provider=$(val .provider) domain=$(val '.domain // ""')
+provider=$(val .provider)
 # The values file's path in the repo Argo CD reads it from: this one, or valuesRepo.
 rel=$(val '.valuesRepo.path // ""')
 [ -n "$rel" ] || rel="clusters/$name.yaml"
@@ -128,20 +126,6 @@ fi
 # 6. Argo CD.
 install argo-cd
 kubectl -n argocd rollout status deployment/argo-cd-argocd-server --timeout=10m >/dev/null
-
-# The kubechecks Argo CD token only exists once Argo CD runs; generated once, then kept.
-if [ -n "$domain" ] && enabled kubechecks && ! kubectl get secret kubechecks-tokens -n kubechecks >/dev/null 2>&1; then
-  kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d >"$tmp/pw"
-  kubectl -n argocd exec -i deployment/argo-cd-argocd-server -- sh -c \
-    'read -r pw; argocd login localhost:8080 --insecure --username admin --password "$pw" >/dev/null && argocd account generate-token --account kubechecks' \
-    <"$tmp/pw" >"$tmp/argo-token"
-  rm -f "$tmp/pw"
-  op read "$(vault "$(val .secretRefs.githubToken)")" >"$tmp/gh" || die "op read failed for $(val .secretRefs.githubToken)"
-  kubectl create namespace kubechecks --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-  kubectl create secret generic kubechecks-tokens -n kubechecks \
-    --from-file=KUBECHECKS_VCS_TOKEN="$tmp/gh" --from-file=KUBECHECKS_ARGOCD_API_TOKEN="$tmp/argo-token" \
-    --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-fi
 
 # 7. Hand over: AppProjects and the cluster root, then wait for Argo CD to adopt both releases.
 render bootstrap | kubectl apply -f - >/dev/null
