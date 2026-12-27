@@ -396,7 +396,7 @@ catalog:
   - name: local-path-provisioner
     path: deploy/chart/local-path-provisioner
     repoURL: https://github.com/rancher/local-path-provisioner.git
-    version: v0.0.37
+    version: v0.0.39
     namespace: local-path-storage
     layer: core
     optional: true
