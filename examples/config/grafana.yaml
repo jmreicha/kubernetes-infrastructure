@@ -1,0 +1,24 @@
+# With grafana.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: grafana
+    # The chart reads the admin user from the Secret too; it isn't secret.
+    template:
+      engineVersion: v2
+      mergePolicy: Merge
+      data:
+        admin-user: admin
+  data:
+    - secretKey: admin-password
+      remoteRef:
+        key: lab-grafana
+        property: admin-password

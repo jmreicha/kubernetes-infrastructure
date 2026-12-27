@@ -8,25 +8,19 @@ version: v1
 spec: ClusterValues
 INPUT:
   - MUST: "be a YAML mapping at `clusters/<cluster-name>.yaml`, or at `valuesRepo.path` in the repo `valuesRepo.url`"
-  - MAY: "carry `valuesRepo`, with `url` (an https Git URL), `path` (ending in `/<cluster-name>.yaml`), and optionally `revision` (default `main`), naming another repo that holds this file, so that repo can keep the values for its clusters while this one keeps the platform"
+  - MAY: "carry `valuesRepo`, with `url` (an https Git URL), `path` (ending in `/<cluster-name>/values.yaml`, so the folder holding it is the cluster's config folder), and optionally `revision` (default `main`), naming another repo that holds this file, so that repo can keep the values for its clusters while this one keeps the platform"
   - WHEN: "`valuesRepo` names a private repo"
     MUST: "carry `secretRefs.valuesRepoToken`, an op:// reference to a read-only token for it"
-  - MUST: "carry `clusterName`, a string equal to `<cluster-name>` in the file name"
+  - MUST: "carry `clusterName`, a string equal to `<cluster-name>` in the file name, or in the folder name for `valuesRepo.path`"
   - MUST: "carry `provider`, exactly one of `eks`, `baremetal`, or `doks`"
   - WHEN: provider is eks or baremetal
     MUST: "carry `apiServerHost` and `apiServerPort`, the address Cilium uses in place of kube-proxy"
-  - WHEN: provider is doks and domain is present
-    MUST: "carry `secretRefs.digitaloceanToken`, an op:// reference to a DigitalOcean API token with DNS write access"
   - WHEN: argocd-agent is enabled
-    MUST: "carry `argocdAgent.principalAddress` and `argocdAgent.principalPort`, where the hub's principal listens, and `secretRefs.argocdAgentCa`, `secretRefs.argocdAgentCert`, and `secretRefs.argocdAgentKey`, op:// references to the agent CA and this cluster's client certificate, whose CN is the agent name"
-  - WHEN: argocd-agent-principal is enabled
-    MUST: "carry `secretRefs.argocdAgentCa`, `secretRefs.argocdAgentCert`, `secretRefs.argocdAgentKey`, and `secretRefs.argocdAgentJwtKey`, op:// references to the agent CA, the principal's server certificate, and its JWT signing key"
+    MUST: "carry `argocdAgent.principalAddress` and `argocdAgent.principalPort`, where the hub's principal listens"
   - MAY: "carry `domain`, the DNS zone external-dns manages"
   - MUST: "carry `secretRefs.onepasswordCredentials` and `secretRefs.onepasswordToken`, each an op:// reference"
-  - WHEN: kargo is not disabled
-    MUST: "carry `secretRefs.kargoAdminPasswordHash` and `secretRefs.kargoTokenSigningKey`, each an op:// reference"
-  - WHEN: provider is baremetal and domain is present
-    MUST: "carry `secretRefs.cloudflareApiToken`, an op:// reference"
+  - MUST-NOT: "carry a secretRefs key other than `onepasswordCredentials`, `onepasswordToken`, `valuesRepoToken`, and `githubToken`, because add-on Secrets come from the cluster's config folder"
+    SEE: ./bootstrap@ConfigSecrets
   - WHEN: domain is present and kubechecks is not disabled
     MUST: "carry `secretRefs.githubToken`, an op:// reference"
   - WHEN: provider is eks
@@ -46,36 +40,24 @@ INPUT:
     MUST: "carry `nfs.server` and `nfs.share`, the NFS export the `nfs-csi` StorageClass provisions on"
   - WHEN: democratic-csi is enabled and the Catalog offers it for the provider
     USES: ../../root@Catalog
-    MUST: "carry `democraticCsi.driver`, the democratic-csi driver name such as `freenas-api-iscsi`, and `secretRefs.democraticCsiConfig`, an op:// reference to the whole driver config file"
+    MUST: "carry `democraticCsi.driver`, the democratic-csi driver name such as `freenas-api-iscsi`"
   - WHEN: authentik is enabled
-    MUST: "carry `authentik.postgresHost` (string), optionally `authentik.postgresPort` (number, default 5432), and `secretRefs.authentikSecretKey` and `secretRefs.authentikPostgresPassword`, each an op:// reference"
+    MUST: "carry `authentik.postgresHost` (string), optionally `authentik.postgresPort` (number, default 5432)"
   - WHEN: keycloak is enabled
-    MUST: "carry `keycloak.postgresHost` (string), optionally `keycloak.postgresPort` (number, default 5432), and `secretRefs.keycloakAdminPassword` and `secretRefs.keycloakPostgresPassword`, each an op:// reference"
+    MUST: "carry `keycloak.postgresHost` (string), optionally `keycloak.postgresPort` (number, default 5432)"
   - WHEN: oauth2-proxy is enabled
-    MUST: "carry `oauth2Proxy.issuerUrl`, the OIDC issuer URL, and `secretRefs.oauth2ProxyClientId`, `secretRefs.oauth2ProxyClientSecret`, and `secretRefs.oauth2ProxyCookieSecret`, each an op:// reference"
-  - WHEN: grafana is enabled
-    MUST: "carry `secretRefs.grafanaAdminPassword`, an op:// reference"
+    MUST: "carry `oauth2Proxy.issuerUrl`, the OIDC issuer URL"
   - MAY: "carry `monitor.add` and `monitor.remove`, lists of catalog entries to monitor beyond the defaults, or not at all"
   - WHEN: no metrics stack is enabled
     MUST: "give `monitor.add` and `monitor.remove` no effect"
-  - WHEN: tailscale-operator is enabled
-    MUST: "carry `secretRefs.tailscaleOauthClientId` and `secretRefs.tailscaleOauthClientSecret`, op:// references to a Tailscale OAuth client"
   - WHEN: velero is enabled
     MUST: "carry `velero.bucket` and `velero.region`, the S3-compatible bucket backups go to"
   - WHEN: velero is enabled
     MAY: "carry `velero.s3Url`, the endpoint of a store other than AWS S3"
   - WHEN: velero is enabled
     MAY: "carry `velero.schedule`, a cron expression"
-  - WHEN: velero is enabled
-    MUST: "carry `secretRefs.veleroRepoPassword`, an op:// reference to the password that encrypts volume data"
-  - WHEN: velero is enabled and `velero.s3Url` is present
-    MUST: "carry `secretRefs.veleroCredentials`, an op:// reference to an AWS-style credentials file"
-  - WHEN: velero is enabled on a provider without Pod Identity
-    MUST: "carry `secretRefs.veleroCredentials`, an op:// reference to an AWS-style credentials file"
-  - WHEN: openbao is enabled
-    MUST: "carry `secretRefs.openbaoSealKey`, an op:// reference to a 32-byte key in hex (64 characters)"
   - WHEN: arc is enabled
-    MUST: "carry `arc.githubConfigUrl` (string), the org, repository, or enterprise URL runners register at, optionally `arc.maxRunners` (number, default 5), and `secretRefs.arcGithubAppId`, `secretRefs.arcGithubAppInstallationId`, and `secretRefs.arcGithubAppPrivateKey`, each an op:// reference"
+    MUST: "carry `arc.githubConfigUrl` (string), the org, repository, or enterprise URL runners register at, optionally `arc.maxRunners` (number, default 5)"
   - WHEN: the Catalog offers longhorn for the provider, both longhorn and local-path-provisioner are disabled, and rook is not enabled
     USES: ../../root@Catalog
     MUST: "carry `defaultStorageClass`, the name of a StorageClass provided outside this project"

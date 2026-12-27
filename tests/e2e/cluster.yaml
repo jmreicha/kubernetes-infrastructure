@@ -39,6 +39,3 @@ velero:
 secretRefs:
   onepasswordCredentials: op://unused/unused/unused
   onepasswordToken: op://unused/unused/unused
-  grafanaAdminPassword: op://unused/unused/unused
-  veleroRepoPassword: op://unused/unused/unused
-  veleroCredentials: op://unused/unused/unused

@@ -8,7 +8,6 @@ base_eks := {
 	"region": "us-west-2", "vpcId": "vpc-1",
 	"secretRefs": {
 		"onepasswordCredentials": "op://v/i/creds", "onepasswordToken": "op://v/i/token",
-		"kargoAdminPasswordHash": "op://v/i/hash", "kargoTokenSigningKey": "op://v/i/key",
 	},
 }
 
@@ -47,20 +46,20 @@ test_secret_ref_must_be_op if {
 	contains(m, "op://")
 }
 
-test_domain_on_baremetal_requires_cloudflare_ref if {
-	values.deny["missing required key: secretRefs.cloudflareApiToken"] with data.catalog as catalog with input as object.union(base_bm, {"domain": "example.com", "disable": ["kubechecks"]})
+# Add-on Secrets come from the cluster's config folder (ConfigSecrets), never secretRefs.
+test_add_on_secret_refs_denied if {
+	every k in ["kargoAdminPasswordHash", "cloudflareApiToken", "grafanaAdminPassword", "veleroRepoPassword", "argocdAgentCa"] {
+		values.deny[sprintf("unknown key: secretRefs.%s", [k])] with data.catalog as catalog
+			with input as object.union(base_eks, {"secretRefs": object.union(base_eks.secretRefs, {k: "op://v/i/f"})})
+	}
+}
+
+test_domain_on_baremetal_needs_no_secret_ref if {
+	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"domain": "example.com", "disable": ["kubechecks"]})
 }
 
 test_domain_requires_github_ref_when_kubechecks_enabled if {
 	values.deny["missing required key: secretRefs.githubToken"] with data.catalog as catalog with input as object.union(base_eks, {"domain": "example.com"})
-}
-
-test_kargo_refs_not_required_when_disabled if {
-	inp := object.union(object.remove(base_eks, ["secretRefs"]), {
-		"secretRefs": {"onepasswordCredentials": "op://v/i/c", "onepasswordToken": "op://v/i/t"},
-		"disable": ["kargo"],
-	})
-	count(values.deny) == 0 with data.catalog as catalog with input as inp
 }
 
 test_disable_core_project_denied if {
@@ -141,39 +140,27 @@ agent_catalog := array.concat(catalog, [
 	{"name": "argocd-agent-principal", "layer": "core", "optIn": true, "providers": ["eks", "baremetal", "doks"]},
 ])
 
-agent_refs := {
-	"argocdAgentCa": "op://v/agent/ca", "argocdAgentCert": "op://v/agent/cert",
-	"argocdAgentKey": "op://v/agent/key",
-}
-
 test_valid_doks_passes if count(values.deny) == 0 with data.catalog as catalog with input as base_doks
 
 test_eks_still_requires_api_server if {
 	values.deny["missing required key: apiServerHost"] with data.catalog as catalog with input as object.remove(base_eks, ["apiServerHost"])
 }
 
-test_doks_domain_requires_digitalocean_token if {
-	values.deny["missing required key: secretRefs.digitaloceanToken"] with data.catalog as catalog with input as object.union(base_doks, {"domain": "do.example.com", "disable": ["kubechecks"]})
-}
-
-test_agent_requires_principal_and_refs if {
+test_agent_requires_principal if {
 	inp := object.union(base_eks, {"enable": ["argocd-agent"]})
 	values.deny["missing required key: argocdAgent"] with data.catalog as agent_catalog with input as inp
-	values.deny["missing required key: secretRefs.argocdAgentCert"] with data.catalog as agent_catalog with input as inp
 }
 
-test_agent_with_principal_and_refs_passes if {
+test_agent_with_principal_passes if {
 	inp := object.union(base_eks, {
 		"enable": ["argocd-agent"],
 		"argocdAgent": {"principalAddress": "agent.hub.example.com", "principalPort": 443},
-		"secretRefs": object.union(base_eks.secretRefs, agent_refs),
 	})
 	count(values.deny) == 0 with data.catalog as agent_catalog with input as inp
 }
 
-test_principal_requires_jwt_key if {
-	inp := object.union(base_eks, {"enable": ["argocd-agent-principal"], "secretRefs": object.union(base_eks.secretRefs, agent_refs)})
-	values.deny["missing required key: secretRefs.argocdAgentJwtKey"] with data.catalog as agent_catalog with input as inp
+test_principal_passes if {
+	count(values.deny) == 0 with data.catalog as agent_catalog with input as object.union(base_eks, {"enable": ["argocd-agent-principal"]})
 }
 
 test_agent_settings_without_agent_denied if {
@@ -209,14 +196,8 @@ id_catalog := array.concat(catalog, [
 	{"name": "oauth2-proxy", "layer": "platform", "optIn": true},
 ])
 
-id_refs := object.union(base_eks.secretRefs, {
-	"authentikSecretKey": "op://v/a/k", "authentikPostgresPassword": "op://v/a/p",
-	"keycloakAdminPassword": "op://v/k/a", "keycloakPostgresPassword": "op://v/k/p",
-	"oauth2ProxyClientId": "op://v/o/i", "oauth2ProxyClientSecret": "op://v/o/s", "oauth2ProxyCookieSecret": "op://v/o/c",
-})
-
 id_eks := object.union(base_eks, {
-	"enable": ["authentik", "keycloak", "oauth2-proxy"], "secretRefs": id_refs,
+	"enable": ["authentik", "keycloak", "oauth2-proxy"],
 	"authentik": {"postgresHost": "db"}, "keycloak": {"postgresHost": "db", "postgresPort": 25060},
 	"oauth2Proxy": {"issuerUrl": "https://auth.example.com/"},
 })
@@ -228,13 +209,6 @@ test_identity_needs_its_settings if {
 	d["missing required key: authentik"]
 	d["missing required key: keycloak"]
 	d["missing required key: oauth2Proxy"]
-}
-
-test_identity_needs_its_secrets if {
-	d := values.deny with data.catalog as id_catalog with input as object.union(object.remove(id_eks, ["secretRefs"]), {"secretRefs": base_eks.secretRefs})
-	d["missing required key: secretRefs.authentikPostgresPassword"]
-	d["missing required key: secretRefs.keycloakAdminPassword"]
-	d["missing required key: secretRefs.oauth2ProxyCookieSecret"]
 }
 
 test_identity_settings_without_enable_denied if {
@@ -259,23 +233,14 @@ csi_catalog := array.concat(catalog, [
 csi_bm := object.union(base_bm, {
 	"enable": ["csi-driver-nfs", "democratic-csi"],
 	"nfs": {"server": "nas", "share": "/export"}, "democraticCsi": {"driver": "freenas-api-iscsi"},
-	"secretRefs": {"democraticCsiConfig": "op://v/d/config"},
 })
 
 test_csi_drivers_pass if count(values.deny) == 0 with data.catalog as csi_catalog with input as csi_bm
 
 test_csi_drivers_need_settings_and_config if {
-	d := values.deny with data.catalog as csi_catalog with input as object.remove(
-		object.union(csi_bm, {"secretRefs": base_bm.secretRefs}),
-		["nfs", "democraticCsi"],
-	)
+	d := values.deny with data.catalog as csi_catalog with input as object.remove(csi_bm, ["nfs", "democraticCsi"])
 	d["missing required key: nfs"]
 	d["missing required key: democraticCsi"]
-}
-
-test_democratic_csi_needs_config_ref if {
-	values.deny["missing required key: secretRefs.democraticCsiConfig"] with data.catalog as csi_catalog
-		with input as object.union(object.remove(csi_bm, ["secretRefs"]), {"secretRefs": base_bm.secretRefs})
 }
 
 test_csi_settings_without_enable_denied if {
@@ -300,7 +265,6 @@ obs_catalog := array.concat(catalog, [
 
 obs_eks := object.union(base_eks, {
 	"enable": ["kube-prometheus-stack", "grafana"],
-	"secretRefs": object.union(base_eks.secretRefs, {"grafanaAdminPassword": "op://v/g/p"}),
 })
 
 test_metrics_stack_with_grafana_passes if count(values.deny) == 0 with data.catalog as obs_catalog with input as obs_eks
@@ -311,26 +275,17 @@ test_both_metrics_stacks_denied if {
 	contains(m, "kube-prometheus-stack and victoria-metrics-k8s-stack")
 }
 
-test_grafana_needs_its_admin_password if {
-	d := values.deny with data.catalog as obs_catalog with input as object.union(object.remove(obs_eks, ["secretRefs"]), {"secretRefs": base_eks.secretRefs})
-	d["missing required key: secretRefs.grafanaAdminPassword"]
-}
-
 arc_catalog := array.concat(catalog, [{"name": "arc", "layer": "platform", "optIn": true}])
 
 arc_eks := object.union(base_eks, {
 	"enable": ["arc"], "arc": {"githubConfigUrl": "https://github.com/example"},
-	"secretRefs": object.union(base_eks.secretRefs, {
-		"arcGithubAppId": "op://v/a/id", "arcGithubAppInstallationId": "op://v/a/inst", "arcGithubAppPrivateKey": "op://v/a/key",
-	}),
 })
 
 test_arc_passes if count(values.deny) == 0 with data.catalog as arc_catalog with input as arc_eks
 
-test_arc_needs_its_settings_and_app if {
-	d := values.deny with data.catalog as arc_catalog with input as object.union(object.remove(arc_eks, ["arc", "secretRefs"]), {"secretRefs": base_eks.secretRefs})
+test_arc_needs_its_settings if {
+	d := values.deny with data.catalog as arc_catalog with input as object.remove(arc_eks, ["arc"])
 	d["missing required key: arc"]
-	d["missing required key: secretRefs.arcGithubAppPrivateKey"]
 }
 
 test_arc_settings_without_enable_denied if {
@@ -364,59 +319,27 @@ test_monitor_shape_checked if {
 
 bao_catalog := array.concat(catalog, [{"name": "openbao", "layer": "platform", "optIn": true}])
 
-test_openbao_needs_its_seal_key if {
-	d := values.deny with data.catalog as bao_catalog with input as object.union(base_eks, {"enable": ["openbao"]})
-	d["missing required key: secretRefs.openbaoSealKey"]
-}
-
-test_openbao_with_seal_key_passes if {
-	count(values.deny) == 0 with data.catalog as bao_catalog with input as object.union(base_eks, {
-		"enable": ["openbao"],
-		"secretRefs": object.union(base_eks.secretRefs, {"openbaoSealKey": "op://v/b/seal-key"}),
-	})
+test_openbao_passes if {
+	count(values.deny) == 0 with data.catalog as bao_catalog with input as object.union(base_eks, {"enable": ["openbao"]})
 }
 
 ts_catalog := array.concat(catalog, [{"name": "tailscale-operator", "layer": "platform", "optIn": true}])
 
-test_tailscale_needs_its_oauth_client if {
-	d := values.deny with data.catalog as ts_catalog with input as object.union(base_eks, {"enable": ["tailscale-operator"]})
-	d["missing required key: secretRefs.tailscaleOauthClientId"]
-	d["missing required key: secretRefs.tailscaleOauthClientSecret"]
-}
-
-test_tailscale_with_oauth_client_passes if {
-	count(values.deny) == 0 with data.catalog as ts_catalog with input as object.union(base_eks, {
-		"enable": ["tailscale-operator"],
-		"secretRefs": object.union(base_eks.secretRefs, {
-			"tailscaleOauthClientId": "op://v/ts/client-id",
-			"tailscaleOauthClientSecret": "op://v/ts/client-secret",
-		}),
-	})
+test_tailscale_passes if {
+	count(values.deny) == 0 with data.catalog as ts_catalog with input as object.union(base_eks, {"enable": ["tailscale-operator"]})
 }
 
 velero_catalog := array.concat(catalog, [{"name": "velero", "layer": "platform", "optIn": true}])
 
 velero_eks := object.union(base_eks, {
 	"enable": ["velero"], "velero": {"bucket": "b", "region": "us-west-2"},
-	"secretRefs": object.union(base_eks.secretRefs, {"veleroRepoPassword": "op://v/velero/repo-password"}),
 })
 
 test_velero_on_eks_passes_without_credentials if count(values.deny) == 0 with data.catalog as velero_catalog with input as velero_eks
 
-test_velero_needs_its_settings_and_repo_password if {
-	d := values.deny with data.catalog as velero_catalog with input as object.union(object.remove(velero_eks, ["velero", "secretRefs"]), {"secretRefs": base_eks.secretRefs})
+test_velero_needs_its_settings if {
+	d := values.deny with data.catalog as velero_catalog with input as object.remove(velero_eks, ["velero"])
 	d["missing required key: velero"]
-	d["missing required key: secretRefs.veleroRepoPassword"]
-}
-
-test_velero_needs_credentials_for_another_store if {
-	d := values.deny with data.catalog as velero_catalog with input as object.union(velero_eks, {"velero": {"s3Url": "https://s3.example.com"}})
-	d["missing required key: secretRefs.veleroCredentials"]
-}
-
-test_velero_needs_credentials_off_eks if {
-	d := values.deny with data.catalog as velero_catalog with input as object.union(velero_eks, {"provider": "doks"})
-	d["missing required key: secretRefs.veleroCredentials"]
 }
 
 test_velero_settings_without_enable_denied if {
@@ -431,7 +354,7 @@ test_velero_settings_shape_checked if {
 	}
 }
 
-values_repo := {"url": "https://github.com/example/infra-live.git", "revision": "main", "path": "kubernetes/clusters/a.yaml"}
+values_repo := {"url": "https://github.com/example/infra-live.git", "revision": "main", "path": "kubernetes/a/values.yaml"}
 
 test_values_repo_passes if {
 	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"valuesRepo": values_repo, "secretRefs": object.union(base_bm.secretRefs, {"valuesRepoToken": "op://${OP_VAULT}/infra-live-argocd/token"})})
@@ -442,7 +365,10 @@ test_values_repo_needs_url_and_path if {
 }
 
 test_values_repo_path_must_name_the_cluster if {
-	values.deny["valuesRepo.path must end in /a.yaml, the file named for clusterName"] with data.catalog as catalog with input as object.union(base_bm, {"valuesRepo": object.union(values_repo, {"path": "kubernetes/clusters/other.yaml"})})
+	every p in ["kubernetes/other/values.yaml", "kubernetes/clusters/a.yaml", "a/values.yaml"] {
+		values.deny["valuesRepo.path must end in /a/values.yaml, in the folder named for clusterName"] with data.catalog as catalog
+			with input as object.union(base_bm, {"valuesRepo": object.union(values_repo, {"path": p})})
+	}
 }
 
 test_values_repo_token_without_repo_denied if {

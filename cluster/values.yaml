@@ -346,7 +346,7 @@ catalog:
         reclaimPolicy: Delete
         volumeBindingMode: Immediate
 
-  # iSCSI through democratic-csi; the driver config (backend and credentials) is seeded by bootstrap.
+  # iSCSI through democratic-csi; the driver config (backend and credentials) comes from the config folder.
   - name: democratic-csi
     chart: democratic-csi
     repoURL: https://democratic-csi.github.io/charts
@@ -763,7 +763,7 @@ catalog:
       serviceMonitor:
         enabled: true
     values: |
-      # Seeded by bootstrap; the chart would otherwise generate a new password every render.
+      # From the config folder; the chart would otherwise generate a new password every render.
       admin:
         existingSecret: grafana
         userKey: admin-user
@@ -1075,7 +1075,7 @@ catalog:
           serviceMonitor:
             enabled: true
 
-  # Backups (ADR 74): one S3-compatible bucket; bootstrap seeds the passwords.
+  # Backups (ADR 74): one S3-compatible bucket; the passwords come from the config folder.
   - name: velero
     chart: velero
     repoURL: https://vmware-tanzu.github.io/helm-charts
@@ -1111,7 +1111,8 @@ catalog:
           image: velero/velero-plugin-for-aws:v1.14.5
           volumeMounts:
             - { mountPath: /target, name: plugins }
-      {{- if (.Values.secretRefs | default dict).veleroCredentials }}
+      {{- /* Only AWS S3 from EKS can use Pod Identity; elsewhere the config folder supplies velero-credentials. */}}
+      {{- if or (ne .Values.provider "eks") (.Values.velero | default dict).s3Url }}
       credentials:
         useSecret: true
         existingSecret: velero-credentials
@@ -1450,7 +1451,7 @@ catalog:
     when: '{{ has "arc" .Values.enable }}'
     values: |
       githubConfigUrl: {{ .Values.arc.githubConfigUrl | quote }}
-      # Seeded by bootstrap with the GitHub App id, installation id, and private key.
+      # From the config folder: the GitHub App id, installation id, and private key.
       githubConfigSecret: arc-github-app
       runnerScaleSetName: {{ .Values.clusterName }}
       maxRunners: {{ .Values.arc.maxRunners }}
@@ -1518,7 +1519,7 @@ catalog:
                 }
               }
               service_registration "kubernetes" {}
-              # Key seeded by bootstrap from 1Password; the default chart config can't unseal itself.
+              # Key from the config folder (1Password); the default chart config can't unseal itself.
               seal "static" {
                 current_key_id = "1"
                 current_key = "env://BAO_SEAL_KEY"
@@ -1569,7 +1570,7 @@ catalog:
             name: openbao-admin
             namespace: openbao
 
-  # --- identity add-ons (opt-in); secrets are seeded by bootstrap ---
+  # --- identity add-ons (opt-in); secrets come from the config folder ---
   - name: authentik
     chart: authentik
     repoURL: https://charts.goauthentik.io

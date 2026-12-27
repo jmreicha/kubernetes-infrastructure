@@ -86,7 +86,8 @@ repos:
         name: validate cluster values (conftest)
         entry: mise exec yq conftest -- scripts/check-values
         language: system
-        files: ^(clusters|examples)/.*\.yaml$
+        # examples/config/ holds manifests, not cluster values.
+        files: ^(clusters|examples)/[^/]+\.yaml$
         priority: 10
       - id: regal
         name: lint rego policies (regal)

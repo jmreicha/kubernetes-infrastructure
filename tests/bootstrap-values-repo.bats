@@ -4,25 +4,26 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
 
 # A minimal bare-metal cluster whose values file lives in another repo, read with a token.
 live() {
+  mkdir -p "$work/lab"
   yq '.clusterName = "lab"
-    | .valuesRepo = {"url": "https://github.com/example/infra-live.git", "revision": "main", "path": "kubernetes/clusters/lab.yaml"}
+    | .valuesRepo = {"url": "https://github.com/example/infra-live.git", "revision": "main", "path": "kubernetes/lab/values.yaml"}
     | .secretRefs.onepasswordCredentials = "op://${OP_VAULT}/lab-connect/credentials"
     | .secretRefs.valuesRepoToken = "op://${OP_VAULT}/infra-live-argocd/token"' \
-    examples/baremetal-minimal.yaml >"$work/clusters/lab.yaml"
+    examples/baremetal-minimal.yaml >"$work/lab/values.yaml"
 }
 
 @test "the cluster root reads its values from the other repo" {
   live
-  OP_VAULT=Pinchy run scripts/bootstrap-cluster "$work/clusters/lab.yaml" --no-wait
+  OP_VAULT=Pinchy run scripts/bootstrap-cluster "$work/lab/values.yaml" --no-wait
   [ "$status" -eq 0 ]
   root=$(yq 'select(.kind == "Application" and .metadata.name == "cluster")' "$APPLIED")
-  [ "$(yq '.spec.sources[0].helm.valueFiles[0]' <<<"$root")" = '$values/kubernetes/clusters/lab.yaml' ]
+  [ "$(yq '.spec.sources[0].helm.valueFiles[0]' <<<"$root")" = '$values/kubernetes/lab/values.yaml' ]
   [ "$(yq '.spec.sources[1].repoURL' <<<"$root")" = https://github.com/example/infra-live.git ]
 }
 
 @test "seeds Argo CD's credentials for the values repo, as a repository Secret" {
   live
-  OP_VAULT=Pinchy run scripts/bootstrap-cluster "$work/clusters/lab.yaml" --no-wait
+  OP_VAULT=Pinchy run scripts/bootstrap-cluster "$work/lab/values.yaml" --no-wait
   [ "$status" -eq 0 ]
   grep -q '^op read --no-newline op://Pinchy/infra-live-argocd/token$' "$CALLS"
   grep -q 'kubectl create secret generic values-repo -n argocd --from-file=url=.* --from-file=username=.* --from-file=password=' "$CALLS"
@@ -31,7 +32,7 @@ live() {
 
 @test "references name their vault through OP_VAULT" {
   live
-  OP_VAULT=Pinchy run scripts/bootstrap-cluster "$work/clusters/lab.yaml" --no-wait
+  OP_VAULT=Pinchy run scripts/bootstrap-cluster "$work/lab/values.yaml" --no-wait
   [ "$status" -eq 0 ]
   grep -q '^op read op://Pinchy/lab-connect/credentials$' "$CALLS"
   refute grep -q 'OP_VAULT' "$CALLS"
@@ -40,8 +41,17 @@ live() {
 @test "an unset OP_VAULT fails before touching the cluster" {
   live
   unset OP_VAULT
-  run scripts/bootstrap-cluster "$work/clusters/lab.yaml" --no-wait
+  run scripts/bootstrap-cluster "$work/lab/values.yaml" --no-wait
   [ "$status" -ne 0 ]
   [[ "$output" == *OP_VAULT* ]]
   refute grep -q '^kubectl' "$CALLS"
+}
+
+@test "a values file in a folder must sit in the folder named for the cluster" {
+  live
+  mkdir -p "$work/other"
+  mv "$work/lab/values.yaml" "$work/other/values.yaml"
+  OP_VAULT=Pinchy run scripts/bootstrap-cluster "$work/other/values.yaml" --no-wait
+  [ "$status" -ne 0 ]
+  [[ "$output" == *lab* && "$output" == *other* ]]
 }

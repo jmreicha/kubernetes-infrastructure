@@ -45,9 +45,16 @@ tests:
     documentSelector: { path: metadata.name, value: velero }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.credentials, value: { useSecret: false } }
-  - it: uses the seeded credentials when given
+  - it: reads the credentials Secret for a store other than AWS S3
     values: [../../examples/eks-minimal.yaml]
-    set: { secretRefs.veleroCredentials: op://v/velero/credentials }
+    set: { velero.s3Url: https://s3.example.com }
+    documentSelector: { path: metadata.name, value: velero }
+    asserts:
+      - equal:
+          path: spec.source.helm.valuesObject.credentials
+          value: { useSecret: true, existingSecret: velero-credentials }
+  - it: reads the credentials Secret on a provider without Pod Identity
+    values: [../../examples/baremetal-minimal.yaml]
     documentSelector: { path: metadata.name, value: velero }
     asserts:
       - equal:

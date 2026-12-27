@@ -23,7 +23,7 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
 }
 
 @test "existing secrets are left alone on a re-run" {
-  STUB_EXISTING_SECRETS="op-credentials onepassword-token kargo-admin cloudflare-api-token kubechecks-tokens keycloak democratic-csi-driver-config grafana operator-oauth velero-repo-credentials velero-credentials" \
+  STUB_EXISTING_SECRETS="op-credentials onepassword-token kubechecks-tokens" \
     run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml"
   [ "$status" -eq 0 ]
   refute grep -q '^op read' "$CALLS"
@@ -37,11 +37,10 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
   refute grep -qi 'servicemonitor' "$CALLS.cilium.values" "$CALLS.argo-cd.values"
 }
 
-@test "eks: removes the VPC CNI and skips the cloudflare secret" {
+@test "eks: removes the VPC CNI" {
   run scripts/bootstrap-cluster "$work/clusters/eks.yaml"
   [ "$status" -eq 0 ]
   grep -q 'kubectl -n kube-system delete daemonset aws-node' "$CALLS"
-  refute grep -q 'name: cloudflare-api-token' "$APPLIED"
 }
 
 @test "talos: Cilium already installed by Talos is left for Argo CD to adopt" {

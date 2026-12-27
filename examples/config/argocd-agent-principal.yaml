@@ -1,0 +1,108 @@
+# With argocd-agent-principal.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: argocd-agent-ca
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: argocd-agent-ca
+  data:
+    - secretKey: ca.crt
+      remoteRef:
+        key: hub-argocd-agent
+        property: ca.crt
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: argocd-agent-principal-tls
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: argocd-agent-principal-tls
+    template:
+      type: kubernetes.io/tls
+  data:
+    - secretKey: tls.crt
+      remoteRef:
+        key: hub-argocd-agent
+        property: tls.crt
+    - secretKey: tls.key
+      remoteRef:
+        key: hub-argocd-agent
+        property: tls.key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: argocd-agent-resource-proxy-tls
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: argocd-agent-resource-proxy-tls
+    template:
+      type: kubernetes.io/tls
+  data:
+    - secretKey: tls.crt
+      remoteRef:
+        key: hub-argocd-agent
+        property: tls.crt
+    - secretKey: tls.key
+      remoteRef:
+        key: hub-argocd-agent
+        property: tls.key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: argocd-redis-proxy-tls
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: argocd-redis-proxy-tls
+    template:
+      type: kubernetes.io/tls
+  data:
+    - secretKey: tls.crt
+      remoteRef:
+        key: hub-argocd-agent
+        property: tls.crt
+    - secretKey: tls.key
+      remoteRef:
+        key: hub-argocd-agent
+        property: tls.key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: argocd-agent-jwt
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: argocd-agent-jwt
+  data:
+    - secretKey: jwt.key
+      remoteRef:
+        key: hub-argocd-agent
+        property: jwt.key

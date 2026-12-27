@@ -69,7 +69,7 @@ SIDE-EFFECT:
     MUST: "back up every namespace on that cron schedule, keeping each backup for 30 days"
   - WHEN: velero is enabled and `velero.schedule` is not present
     MUST-NOT: "create a Schedule"
-  - WHEN: velero is enabled and `secretRefs.veleroCredentials` is not present
+  - WHEN: velero is enabled on eks without `velero.s3Url`
     MUST: "sign in to S3 through EKS Pod Identity"
   - WHEN: vertical-pod-autoscaler is enabled
     MUST: "install the recommender, updater, and admission controller at a VPA version that supports the Kubernetes version of the clusters"

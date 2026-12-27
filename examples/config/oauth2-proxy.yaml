@@ -1,0 +1,26 @@
+# With oauth2-proxy.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oauth2-proxy
+  namespace: oauth2-proxy
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: oauth2-proxy
+  data:
+    - secretKey: client-id
+      remoteRef:
+        key: lab-oauth2-proxy
+        property: client-id
+    - secretKey: client-secret
+      remoteRef:
+        key: lab-oauth2-proxy
+        property: client-secret
+    - secretKey: cookie-secret
+      remoteRef:
+        key: lab-oauth2-proxy
+        property: cookie-secret

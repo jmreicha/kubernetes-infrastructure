@@ -20,6 +20,8 @@ INPUT:
     MUST: rely on DigitalOcean encrypting Secrets at rest and traffic within the cluster's VPC
 RETURN:
   - MUST: "yield AppProjects whose sourceRepos are only this repository and the repoURLs of their layer's catalog entries, and whose destinations are only their layer's managed namespaces plus `argocd`"
+  - WHEN: "the cluster values carry `valuesRepo`"
+    MUST: "yield the AppProject `config`, whose only sourceRepo is `valuesRepo.url`, with every namespace and every cluster-scoped kind as destinations, because the config folder belongs to the cluster's owner, who already holds its 1Password vault"
   - MUST: "label every managed namespace `pod-security.kubernetes.io/enforce=baseline`, except the privileged namespaces, which are labelled `enforce=privileged`"
   - MUST: "label every managed namespace `pod-security.kubernetes.io/warn=restricted` and `audit=restricted`"
   - MUST: give every Application that shares a namespace the same namespace labels
