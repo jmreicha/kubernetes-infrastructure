@@ -11,6 +11,7 @@ INPUT:
   - MAY: "carry `valuesRepo`, with `url` (an https Git URL), `path` (ending in `/<cluster-name>/values.yaml`, so the folder holding it is the cluster's config folder), and optionally `revision` (default `main`), naming another repo that holds this file, so that repo can keep the values for its clusters while this one keeps the platform"
   - WHEN: "`valuesRepo` names a private repo"
     MUST: "carry `secretRefs.valuesRepoToken`, an op:// reference to a read-only token for it"
+  - MAY: "carry `gitRevision`, the revision of this repo the cluster tracks (default `main`), so a values repo can pin the platform to a release tag"
   - MUST: "carry `clusterName`, a string equal to `<cluster-name>` in the file name, or in the folder name for `valuesRepo.path`"
   - MUST: "carry `provider`, exactly one of `eks`, `baremetal`, or `doks`"
   - WHEN: provider is eks or baremetal
