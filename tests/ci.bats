@@ -7,7 +7,8 @@ setup() {
 @test "the required check waits for every other job, and fails unless all of them succeeded" {
   gate=$(yq '.jobs | to_entries[] | select(.value.name == "Lint/Test") | .key' "$ci")
   [ -n "$gate" ]
-  others=$(gate=$gate yq '[.jobs | keys | .[] | select(. != strenv(gate))] | sort | join(" ")' "$ci")
+  # Jobs that run after the gate (the release) aren't part of it.
+  others=$(gate=$gate yq '[.jobs | to_entries[] | select(.key != strenv(gate) and .value.needs != strenv(gate)) | .key] | sort | join(" ")' "$ci")
   [ -n "$others" ]
   [ "$(gate=$gate yq '[.jobs[strenv(gate)].needs[]] | sort | join(" ")' "$ci")" = "$others" ]
   # Without always(), a failed job skips this one, and GitHub counts a skipped check as passed.

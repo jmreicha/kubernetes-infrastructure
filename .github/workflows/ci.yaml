@@ -82,3 +82,31 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: jq -e 'all(.[]; .result == "success")' <<<"$NEEDS"
+
+  # Tags main from conventional commits once it's green; tags aren't protected, so no App token is needed.
+  release:
+    name: Release
+    needs: lint-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      MISE_ENABLE_TOOLS: cocogitto
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # cog reads every commit since the last tag
+          persist-credentials: true # scripts/release pushes the tag
+
+      - name: Install cocogitto
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
+        with:
+          cache_key_prefix: mise-v0-cocogitto
+
+      - name: Tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release
