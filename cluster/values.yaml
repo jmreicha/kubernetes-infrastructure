@@ -561,7 +561,7 @@ catalog:
   - name: envoy-gateway
     chart: gateway-helm
     repoURL: oci://registry-1.docker.io/envoyproxy
-    version: 1.9.2
+    version: 1.10.1
     namespace: envoy-gateway-system
     layer: core
     providers: [eks, baremetal]
