@@ -5,6 +5,9 @@
 {{- if and (hasKey $own .Values.layer) (ne .Values.provider "doks") }}
 {{- $ns := include "apps.namespaces" . | fromYaml }}
 {{- $taken := list }}
+{{- /* One wave after every Application: their syncs create these namespaces. */ -}}
+{{- $wave := 0 }}
+{{- range .Values.catalog }}{{ if gt (int .wave) $wave }}{{ $wave = int .wave }}{{ end }}{{ end }}
 {{- range (get $lower .Values.layer) }}{{ $taken = concat $taken (get $ns .) }}{{ end }}
 {{- range $l := (get $own .Values.layer) }}
 {{- range $n := (get $ns $l) }}
@@ -20,6 +23,7 @@ metadata:
   {{- end }}
   namespace: {{ $n }}
   annotations:
+    argocd.argoproj.io/sync-wave: {{ add1 $wave | quote }}
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
   endpointSelector: {}

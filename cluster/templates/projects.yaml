@@ -1,6 +1,7 @@
 {{- /* AppProjects scoped to each layer's repos and namespaces (docs/spec/security). */ -}}
 {{- if has .Values.layer (list "bootstrap" "cluster") }}
 {{- $ns := include "apps.namespaces" . | fromYaml }}
+{{- $extra := include "apps.extraNamespaces" . | fromYaml }}
 {{- $repos := include "apps.repos" . | fromYaml }}
 {{- range $name := list "core" "platform" }}
 {{- $layers := ternary (list "bootstrap" "core") (list "platform") (eq $name "core") }}
@@ -21,7 +22,7 @@ spec:
   destinations:
     - server: https://kubernetes.default.svc
       namespace: argocd
-    {{- range $l := $layers }}{{ range (get $ns $l) }}{{ if ne . "argocd" }}
+    {{- range $l := $layers }}{{ range (concat (get $ns $l) (get $extra $l)) }}{{ if ne . "argocd" }}
     - server: https://kubernetes.default.svc
       namespace: {{ . }}
     {{- end }}{{ end }}{{ end }}
