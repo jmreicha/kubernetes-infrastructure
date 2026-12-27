@@ -1,0 +1,22 @@
+# Unless kargo is disabled.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kargo-admin
+  namespace: kargo
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: kargo-admin
+  data:
+    - secretKey: ADMIN_ACCOUNT_PASSWORD_HASH
+      remoteRef:
+        key: lab-kargo
+        property: ADMIN_ACCOUNT_PASSWORD_HASH
+    - secretKey: ADMIN_ACCOUNT_TOKEN_SIGNING_KEY
+      remoteRef:
+        key: lab-kargo
+        property: ADMIN_ACCOUNT_TOKEN_SIGNING_KEY

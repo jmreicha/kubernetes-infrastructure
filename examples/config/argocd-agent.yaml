@@ -1,0 +1,42 @@
+# With argocd-agent; the certificate cn is the agent name.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: argocd-agent-ca
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: argocd-agent-ca
+  data:
+    - secretKey: ca.crt
+      remoteRef:
+        key: lab-argocd-agent
+        property: ca.crt
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: argocd-agent-client-tls
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: argocd-agent-client-tls
+    template:
+      type: kubernetes.io/tls
+  data:
+    - secretKey: tls.crt
+      remoteRef:
+        key: lab-argocd-agent
+        property: tls.crt
+    - secretKey: tls.key
+      remoteRef:
+        key: lab-argocd-agent
+        property: tls.key

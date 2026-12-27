@@ -1111,7 +1111,8 @@ catalog:
           image: velero/velero-plugin-for-aws:v1.14.5
           volumeMounts:
             - { mountPath: /target, name: plugins }
-      {{- if (.Values.secretRefs | default dict).veleroCredentials }}
+      {{- /* Only AWS S3 from EKS can use Pod Identity; elsewhere the config folder supplies velero-credentials. */}}
+      {{- if or (ne .Values.provider "eks") (.Values.velero | default dict).s3Url }}
       credentials:
         useSecret: true
         existingSecret: velero-credentials

@@ -1,0 +1,22 @@
+# With authentik.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: authentik
+  namespace: authentik
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: authentik
+  data:
+    - secretKey: AUTHENTIK_SECRET_KEY
+      remoteRef:
+        key: lab-authentik
+        property: AUTHENTIK_SECRET_KEY
+    - secretKey: AUTHENTIK_POSTGRESQL__PASSWORD
+      remoteRef:
+        key: lab-authentik
+        property: AUTHENTIK_POSTGRESQL__PASSWORD

@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # The bootstrap layer (docs/spec/bootstrap): Cilium, seeded secrets, Argo CD, then the
 # AppProjects and cluster root. Everything after that is Argo CD's job.
-# Usage: scripts/bootstrap-cluster clusters/<name>.yaml [--no-wait]   (kubectl context = target cluster)
+# Usage: scripts/bootstrap-cluster clusters/<name>.yaml|<dir>/<name>/values.yaml [--no-wait]   (kubectl context = target cluster)
 # Without --no-wait it then waits for the core and platform layers and reports the outcome.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-values=${1:?usage: scripts/bootstrap-cluster clusters/<name>.yaml [--no-wait]}
+values=${1:?usage: scripts/bootstrap-cluster clusters/<name>.yaml|<dir>/<name>/values.yaml [--no-wait]}
 wait_layers=true
 [ "${2:-}" = --no-wait ] && wait_layers=false
+# The cluster's name is its file's, or its folder's when the file is values.yaml (a values repo's layout).
 name=$(basename "$values" .yaml)
+[ "$name" = values ] && name=$(basename "$(dirname "$values")")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -23,12 +25,11 @@ die() {
 val() { yq -r "$1" "$values"; }
 # Exact name match: yq's contains() matches substrings (argocd-agent would match argocd-agent-principal).
 enabled() { [ "$(n=$1 yq '(.disable // []) | any_c(. == strenv(n))' "$values")" = false ]; }
-opted_in() { [ "$(n=$1 yq '(.enable // []) | any_c(. == strenv(n))' "$values")" = true ]; }
 
 # 1. Validate values before touching the cluster.
 "$root/scripts/check-values" "$values" >&2 \
   || die "invalid cluster values in $values"
-[ "$(val .clusterName)" = "$name" ] || die "clusterName $(val .clusterName) does not match file name $name"
+[ "$(val .clusterName)" = "$name" ] || die "clusterName $(val .clusterName) does not match the file or folder name $name"
 provider=$(val .provider) domain=$(val '.domain // ""')
 # The values file's path in the repo Argo CD reads it from: this one, or valuesRepo.
 rel=$(val '.valuesRepo.path // ""')
@@ -91,78 +92,29 @@ fi
 kubectl wait --for=condition=Ready nodes --all --timeout=10m >/dev/null \
   || die "nodes not Ready within 10m: $(kubectl get nodes --no-headers | awk '$2 != "Ready" {print $1}' | xargs)"
 
-# 5. Seed secrets (SecretSeed). Values flow through pipes only, never argv or logs.
+# 5. Seed only what Argo CD needs before it can run anything (SecretSeed); add-on Secrets come
+# from the cluster's config folder (ConfigSecrets). Values flow through files only, never argv or logs.
 # op read doesn't expand variables in a reference, so ${OP_VAULT} is filled in here.
 vault() { printf '%s' "${1//'${OP_VAULT}'/${OP_VAULT:-}}"; }
-seed() { # namespace secret key=op://ref|-|@file ...   ('-' reads stdin; '@file' copies a non-secret file)
+seed() { # namespace secret key=op://ref|@file ...   ('@file' copies a non-secret file)
   local ns=$1 secret=$2
   shift 2
   kubectl get secret "$secret" -n "$ns" >/dev/null 2>&1 && return 0
   local args=() i=0
   for kv in "$@"; do
     local k=${kv%%=*} ref=${kv#*=}
-    if [ "$ref" = - ]; then cat >"$tmp/s$i"; elif [ "${ref:0:1}" = @ ]; then cp "${ref:1}" "$tmp/s$i"; else op read ${SEED_NO_NEWLINE:+--no-newline} "$(vault "$ref")" >"$tmp/s$i" || die "op read failed for $ref"; fi
+    if [ "${ref:0:1}" = @ ]; then cp "${ref:1}" "$tmp/s$i"; else op read ${SEED_NO_NEWLINE:+--no-newline} "$(vault "$ref")" >"$tmp/s$i" || die "op read failed for $ref"; fi
     args+=("--from-file=$k=$tmp/s$i")
     i=$((i + 1))
   done
   kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-  kubectl create secret generic "$secret" -n "$ns" "${args[@]}" ${SEED_TYPE:+--type="$SEED_TYPE"} --dry-run=client -o yaml \
+  kubectl create secret generic "$secret" -n "$ns" "${args[@]}" --dry-run=client -o yaml \
     | label="${SEED_LABEL:-}" yq 'with(select(strenv(label) != ""); .metadata.labels[strenv(label) | split("=") | .[0]] = (strenv(label) | split("=") | .[1]))' \
     | kubectl apply -f - >/dev/null
   rm -f "$tmp"/s*
 }
 seed onepassword op-credentials "1password-credentials.json=$(val .secretRefs.onepasswordCredentials)"
 seed onepassword onepassword-token "token=$(val .secretRefs.onepasswordToken)"
-enabled kargo && seed kargo kargo-admin \
-  "ADMIN_ACCOUNT_PASSWORD_HASH=$(val .secretRefs.kargoAdminPasswordHash)" \
-  "ADMIN_ACCOUNT_TOKEN_SIGNING_KEY=$(val .secretRefs.kargoTokenSigningKey)"
-[ -n "$domain" ] && [ "$provider" = baremetal ] \
-  && seed external-dns cloudflare-api-token "token=$(val .secretRefs.cloudflareApiToken)"
-[ -n "$domain" ] && [ "$provider" = doks ] \
-  && seed external-dns digitalocean-api-token "token=$(val .secretRefs.digitaloceanToken)"
-
-# democratic-csi's whole driver config (backend and credentials) is one 1Password value.
-[ "$provider" = baremetal ] && opted_in democratic-csi && seed democratic-csi democratic-csi-driver-config \
-  "driver-config-file.yaml=$(val .secretRefs.democraticCsiConfig)"
-
-# Identity add-ons read these Secrets by name (cluster/values.yaml).
-opted_in authentik && seed authentik authentik \
-  "AUTHENTIK_SECRET_KEY=$(val .secretRefs.authentikSecretKey)" \
-  "AUTHENTIK_POSTGRESQL__PASSWORD=$(val .secretRefs.authentikPostgresPassword)"
-opted_in keycloak && seed keycloak keycloak \
-  "admin-password=$(val .secretRefs.keycloakAdminPassword)" "db-password=$(val .secretRefs.keycloakPostgresPassword)"
-# OpenBao doesn't trim its static seal key, so it must not end in a newline.
-# The Tailscale operator doesn't trim its OAuth client files either.
-opted_in tailscale-operator && SEED_NO_NEWLINE=1 seed tailscale operator-oauth \
-  "client_id=$(val .secretRefs.tailscaleOauthClientId)" "client_secret=$(val .secretRefs.tailscaleOauthClientSecret)"
-opted_in openbao && SEED_NO_NEWLINE=1 seed openbao openbao-seal "key=$(val .secretRefs.openbaoSealKey)"
-# Velero would otherwise encrypt volume data with a password it publishes, and it doesn't trim this one.
-opted_in velero && SEED_NO_NEWLINE=1 seed velero velero-repo-credentials \
-  "repository-password=$(val .secretRefs.veleroRepoPassword)"
-opted_in velero && [ -n "$(val '.secretRefs.veleroCredentials // ""')" ] \
-  && seed velero velero-credentials "cloud=$(val .secretRefs.veleroCredentials)"
-# arc-runners reads the GitHub App by these keys (githubConfigSecret).
-opted_in arc && seed arc-runners arc-github-app "github_app_id=$(val .secretRefs.arcGithubAppId)" \
-  "github_app_installation_id=$(val .secretRefs.arcGithubAppInstallationId)" \
-  "github_app_private_key=$(val .secretRefs.arcGithubAppPrivateKey)"
-# The admin user name isn't secret; it's piped so the Secret holds both keys the chart reads.
-opted_in grafana && printf admin | seed monitoring grafana "admin-user=-" \
-  "admin-password=$(val .secretRefs.grafanaAdminPassword)"
-opted_in oauth2-proxy && seed oauth2-proxy oauth2-proxy \
-  "client-id=$(val .secretRefs.oauth2ProxyClientId)" "client-secret=$(val .secretRefs.oauth2ProxyClientSecret)" \
-  "cookie-secret=$(val .secretRefs.oauth2ProxyCookieSecret)"
-
-# argocd-agent PKI (docs/spec/bootstrap SecretSeed): the agent's client cert, or the principal's
-# server cert (also used by its resource and Redis proxies) and JWT key. Never generated.
-if opted_in argocd-agent || opted_in argocd-agent-principal; then
-  seed argocd argocd-agent-ca "ca.crt=$(val .secretRefs.argocdAgentCa)"
-  tls() { SEED_TYPE=kubernetes.io/tls seed argocd "$1" "tls.crt=$(val .secretRefs.argocdAgentCert)" "tls.key=$(val .secretRefs.argocdAgentKey)"; }
-  opted_in argocd-agent && tls argocd-agent-client-tls
-  if opted_in argocd-agent-principal; then
-    for s in argocd-agent-principal-tls argocd-agent-resource-proxy-tls argocd-redis-proxy-tls; do tls "$s"; done
-    seed argocd argocd-agent-jwt "jwt.key=$(val .secretRefs.argocdAgentJwtKey)"
-  fi
-fi
 
 # Argo CD's read access to a private values repo, as a repository Secret (Argo CD declarative setup).
 if [ -n "$(val '.secretRefs.valuesRepoToken // ""')" ]; then

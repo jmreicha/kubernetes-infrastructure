@@ -59,3 +59,44 @@ spec:
   {{- end }}
   {{- include "apps.syncPolicy" . | nindent 2 }}
 {{- end }}
+{{- /* The cluster's config folder (ConfigSecrets and anything else): the folder holding the values file. */}}
+{{- $repo := .Values.valuesRepo | default dict }}
+{{- if and (eq .Values.layer "cluster") $repo.url }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: config
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels:
+    layer: config
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: config
+  destination:
+    server: https://kubernetes.default.svc
+  source:
+    repoURL: {{ $repo.url }}
+    targetRevision: {{ $repo.revision | default "main" }}
+    path: {{ dir $repo.path }}
+    directory:
+      recurse: true
+      exclude: {{ base $repo.path }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # ExternalSecrets wait on the core layer's CRDs, so keep retrying until they exist.
+    retry:
+      limit: -1
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - SkipDryRunOnMissingResource=true
+      - ServerSideApply=true
+{{- end }}

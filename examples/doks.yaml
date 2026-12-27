@@ -62,7 +62,7 @@ argocdAgent:
 #   share: /export/k8s
 
 # democratic-csi driver for the iscsi StorageClass, such as freenas-api-iscsi or
-# zfs-generic-iscsi (with democratic-csi); the rest of its config is secretRefs.democraticCsiConfig.
+# zfs-generic-iscsi (with democratic-csi); the rest of its config is the Secret democratic-csi-driver-config.
 # democraticCsi:
 #   driver: freenas-api-iscsi
 
@@ -100,61 +100,8 @@ secretRefs:
   onepasswordCredentials: op://infra/doks-connect/credentials
   onepasswordToken: op://infra/doks-connect/token
 
-  # Kargo admin login (unless kargo is disabled).
-  kargoAdminPasswordHash: op://infra/doks-kargo/password-hash
-  kargoTokenSigningKey: op://infra/doks-kargo/signing-key
-
-  # Cloudflare token for external-dns (baremetal, with a domain).
-  # cloudflareApiToken: op://infra/doks/cloudflareApiToken
-
-  # DigitalOcean token for external-dns (doks, with a domain).
-  digitaloceanToken: op://infra/digitalocean/dns-token
-
   # GitHub token for kubechecks PR comments (with a domain, unless kubechecks is disabled).
   githubToken: op://infra/kubechecks/github-token
 
-  # argocd-agent mTLS: shared CA plus this cluster's cert and key (with either agent role).
-  argocdAgentCa: op://infra/argocd-agent/ca
-  argocdAgentCert: op://infra/argocd-agent-doks/cert
-  argocdAgentKey: op://infra/argocd-agent-doks/key
-
-  # JWT signing key (with argocd-agent-principal).
-  # argocdAgentJwtKey: op://infra/doks/argocdAgentJwtKey
-
-  # Whole democratic-csi driver config YAML, backend and credentials (with democratic-csi).
-  # democraticCsiConfig: op://infra/doks/democraticCsiConfig
-
-  # Authentik secret key and Postgres password (with authentik).
-  # authentikSecretKey: op://infra/doks/authentikSecretKey
-  # authentikPostgresPassword: op://infra/doks/authentikPostgresPassword
-
-  # Keycloak admin and Postgres passwords (with keycloak).
-  # keycloakAdminPassword: op://infra/doks/keycloakAdminPassword
-  # keycloakPostgresPassword: op://infra/doks/keycloakPostgresPassword
-
-  # oauth2-proxy OIDC client and cookie secret (with oauth2-proxy).
-  # oauth2ProxyClientId: op://infra/doks/oauth2ProxyClientId
-  # oauth2ProxyClientSecret: op://infra/doks/oauth2ProxyClientSecret
-  # oauth2ProxyCookieSecret: op://infra/doks/oauth2ProxyCookieSecret
-
-  # Grafana admin password (with grafana).
-  # grafanaAdminPassword: op://infra/doks/grafanaAdminPassword
-
-  # GitHub App the runners register with (with arc).
-  arcGithubAppId: op://infra/doks-arc/app-id
-  arcGithubAppInstallationId: op://infra/doks-arc/installation-id
-  arcGithubAppPrivateKey: op://infra/doks-arc/private-key
-
-  # OpenBao static seal key, 32 bytes as 64 hex characters (with openbao).
-  # openbaoSealKey: op://infra/doks/openbaoSealKey
-
-  # Tailscale OAuth client that owns tag:k8s-operator (with tailscale-operator).
-  # tailscaleOauthClientId: op://infra/doks-tailscale/client-id
-  # tailscaleOauthClientSecret: op://infra/doks-tailscale/client-secret
-
-  # Password that encrypts volume backups (with velero). Losing it makes them unreadable, and it
-  # can't change after the first backup.
-  # veleroRepoPassword: op://infra/doks-velero/repo-password
-
-  # AWS-style credentials file for the bucket (with velero, unless Pod Identity is used).
-  # veleroCredentials: op://infra/doks-velero/credentials
+  # Every other Secret (add-on credentials) comes from the cluster's config folder as an
+  # ExternalSecret; see examples/config/ for the names, namespaces, and keys each add-on reads.

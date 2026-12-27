@@ -71,7 +71,7 @@ disable:
 #   share: /export/k8s
 
 # democratic-csi driver for the iscsi StorageClass, such as freenas-api-iscsi or
-# zfs-generic-iscsi (with democratic-csi); the rest of its config is secretRefs.democraticCsiConfig.
+# zfs-generic-iscsi (with democratic-csi); the rest of its config is the Secret democratic-csi-driver-config.
 # democraticCsi:
 #   driver: freenas-api-iscsi
 
@@ -109,61 +109,8 @@ secretRefs:
   onepasswordCredentials: op://infra/lab-connect/credentials
   onepasswordToken: op://infra/lab-connect/token
 
-  # Kargo admin login (unless kargo is disabled).
-  # kargoAdminPasswordHash: op://infra/lab/kargoAdminPasswordHash
-  # kargoTokenSigningKey: op://infra/lab/kargoTokenSigningKey
-
-  # Cloudflare token for external-dns (baremetal, with a domain).
-  # cloudflareApiToken: op://infra/lab/cloudflareApiToken
-
-  # DigitalOcean token for external-dns (doks, with a domain).
-  # digitaloceanToken: op://infra/lab/digitaloceanToken
-
   # GitHub token for kubechecks PR comments (with a domain, unless kubechecks is disabled).
   # githubToken: op://infra/lab/githubToken
 
-  # argocd-agent mTLS: shared CA plus this cluster's cert and key (with either agent role).
-  # argocdAgentCa: op://infra/lab/argocdAgentCa
-  # argocdAgentCert: op://infra/lab/argocdAgentCert
-  # argocdAgentKey: op://infra/lab/argocdAgentKey
-
-  # JWT signing key (with argocd-agent-principal).
-  # argocdAgentJwtKey: op://infra/lab/argocdAgentJwtKey
-
-  # Whole democratic-csi driver config YAML, backend and credentials (with democratic-csi).
-  # democraticCsiConfig: op://infra/lab/democraticCsiConfig
-
-  # Authentik secret key and Postgres password (with authentik).
-  # authentikSecretKey: op://infra/lab/authentikSecretKey
-  # authentikPostgresPassword: op://infra/lab/authentikPostgresPassword
-
-  # Keycloak admin and Postgres passwords (with keycloak).
-  # keycloakAdminPassword: op://infra/lab/keycloakAdminPassword
-  # keycloakPostgresPassword: op://infra/lab/keycloakPostgresPassword
-
-  # oauth2-proxy OIDC client and cookie secret (with oauth2-proxy).
-  # oauth2ProxyClientId: op://infra/lab/oauth2ProxyClientId
-  # oauth2ProxyClientSecret: op://infra/lab/oauth2ProxyClientSecret
-  # oauth2ProxyCookieSecret: op://infra/lab/oauth2ProxyCookieSecret
-
-  # Grafana admin password (with grafana).
-  # grafanaAdminPassword: op://infra/lab/grafanaAdminPassword
-
-  # GitHub App the runners register with (with arc).
-  # arcGithubAppId: op://infra/lab/arcGithubAppId
-  # arcGithubAppInstallationId: op://infra/lab/arcGithubAppInstallationId
-  # arcGithubAppPrivateKey: op://infra/lab/arcGithubAppPrivateKey
-
-  # OpenBao static seal key, 32 bytes as 64 hex characters (with openbao).
-  # openbaoSealKey: op://infra/lab/openbaoSealKey
-
-  # Tailscale OAuth client that owns tag:k8s-operator (with tailscale-operator).
-  # tailscaleOauthClientId: op://infra/lab-tailscale/client-id
-  # tailscaleOauthClientSecret: op://infra/lab-tailscale/client-secret
-
-  # Password that encrypts volume backups (with velero). Losing it makes them unreadable, and it
-  # can't change after the first backup.
-  # veleroRepoPassword: op://infra/lab-velero/repo-password
-
-  # AWS-style credentials file for the bucket (with velero, unless Pod Identity is used).
-  # veleroCredentials: op://infra/lab-velero/credentials
+  # Every other Secret (add-on credentials) comes from the cluster's config folder as an
+  # ExternalSecret; see examples/config/ for the names, namespaces, and keys each add-on reads.

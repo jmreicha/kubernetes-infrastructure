@@ -10,9 +10,10 @@ previous one being Synced and Healthy in Argo CD:
 
 | Layer     | Installed by                   | Purpose                                 | Spec                  |
 | --------- | ------------------------------ | --------------------------------------- | --------------------- |
-| bootstrap | `helm install` (once)          | Cilium, Argo CD, seeded secrets         | `docs/spec/bootstrap` |
+| bootstrap | `helm install` (once)          | Cilium, Argo CD, Connect secrets        | `docs/spec/bootstrap` |
 | core      | Argo CD, AppProject `core`     | Cluster works, is secure and observable | `docs/spec/core`      |
 | platform  | Argo CD, AppProject `platform` | What applications consume               | `docs/spec/platform`  |
+| config    | Argo CD, AppProject `config`   | The owner's folder: add-on Secrets      | `docs/spec/bootstrap` |
 
 Providers: `eks`, `baremetal` (Talos), and `doks` (DigitalOcean). The project list, with chart, namespace, layer,
 providers, and sync wave, is the `Catalog` design block in `root.yass.yaml`.
@@ -99,11 +100,11 @@ Naming anything else in either list is rejected. A name the provider doesn't off
   and one runner scale set named after the cluster (`runs-on: <clusterName>`), registered with a
   GitHub App from 1Password, in Kubernetes container mode, up to `arc.maxRunners` (default 5).
   Workflows that need a Docker daemon don't work there. See ADR 67.
-- **Secrets manager.** `enable: [openbao]` with `secretRefs.openbaoSealKey` runs OpenBao as a
+- **Secrets manager.** `enable: [openbao]` with the `openbao-seal` Secret runs OpenBao as a
   three-replica Raft cluster that unseals itself with a static key from 1Password and
   self-initializes with only Kubernetes auth: get in with a token for the `openbao-admin`
   ServiceAccount and role `admin`. Apps read it through external-secrets. See ADR 69.
-- **Tailnet access.** `enable: [tailscale-operator]` with `secretRefs.tailscaleOauthClient{Id,Secret}`
+- **Tailnet access.** `enable: [tailscale-operator]` with the `operator-oauth` Secret
   installs the Tailscale operator as `<clusterName>-tailscale-operator`; expose a workload with an
   Ingress of class `tailscale`. No API server proxy or Connector by default. See ADR 70.
 - **Chaos experiments.** `enable: [chaos-mesh]` installs Chaos Mesh with its dashboard (token
@@ -118,7 +119,7 @@ Naming anything else in either list is rejected. A name the provider doesn't off
   On EKS, use an ECR pull-through cache configured outside the cluster instead.
 - **Domain-gated.** external-dns (core) and kubechecks (platform) are installed only when
   `clusters/<name>.yaml` sets `domain`, since not every cluster owns a DNS zone.
-- **Knock-on effects.** Disabling `kargo` drops its seeded Secret and its `secretRefs`. CDI
+- **Knock-on effects.** Disabling `kargo` drops the need for its `kargo-admin` Secret. CDI
   goes with KubeVirt: disabling `kubevirt` also removes `cdi`, and `cdi` can be disabled alone.
 - **Provider scope is not optionality.** Projects that exist only for one provider (Karpenter
   on EKS, Longhorn on bare metal) are set by the catalog's providers, not by these lists.

@@ -23,7 +23,7 @@ A cluster comes up in three layers, each waiting for the one before it to be Syn
   `baremetal`, or `doks`), API endpoint, domain, `disable` list, and `op://` references for secrets.
   It's a Helm values file layered over `cluster/values.yaml` (`helm template cluster/ -f clusters/<name>.yaml`).
   Argo CD renders it from git, so merging a change to it updates the cluster. See `examples/`.
-- **`scripts/bootstrap-cluster`** installs Cilium and Argo CD, seeds secrets from 1Password, and applies a single
+- **`scripts/bootstrap-cluster`** installs Cilium and Argo CD, seeds the 1Password Connect secrets, and applies a single
   `cluster` root Application. From then on Argo CD manages everything, including itself.
 - **Renovate** keeps the catalog's versions current (after 7 days of stability); CI checks every
   change before it merges.
@@ -94,25 +94,32 @@ scripts/bootstrap
    scripts/bootstrap-cluster clusters/<name>.yaml
    ```
 
-   It validates the values, installs Cilium and Argo CD, seeds secrets, hands over to Argo CD,
+   It validates the values, installs Cilium and Argo CD, seeds the 1Password Connect secrets, hands over to Argo CD,
    then waits up to 30 minutes per layer and names any Application that isn't healthy
    (`--no-wait` returns after handover). It's safe to re-run.
 
-**Values in another repo:** to keep a cluster's values beside the rest of its live config,
-put the file in that repo and add `valuesRepo` to it. Argo CD then reads the chart from here
-and the values from there. For a private repo, add `secretRefs.valuesRepoToken`, a read-only
-token that bootstrap seeds as Argo CD repository credentials:
+**Values and config in another repo:** keep each cluster in a folder of its own repo, with its
+values as `values.yaml`, and add `valuesRepo` to it. Argo CD then reads the chart from here and
+the values from there, and the `config` Application syncs every other manifest in that folder:
+the ClusterSecretStore and ExternalSecrets that supply add-on Secrets (see `examples/config/`),
+and anything else the cluster needs. For a private repo, add `secretRefs.valuesRepoToken`, a
+read-only token that bootstrap seeds as Argo CD repository credentials:
 
 ```yaml
 valuesRepo:
   url: https://github.com/<owner>/infra-live.git
-  path: kubernetes/clusters/<name>.yaml # must end in /<clusterName>.yaml
+  path: kubernetes/<name>/values.yaml # must end in /<clusterName>/values.yaml
   revision: main
 secretRefs:
   valuesRepoToken: op://${OP_VAULT}/<name>-argocd/token # one per cluster, so each can be revoked alone
 ```
 
-Run bootstrap against your checkout of that file: `scripts/bootstrap-cluster ../infra-live/kubernetes/clusters/<name>.yaml`.
+Run bootstrap against your checkout of that file: `scripts/bootstrap-cluster ../infra-live/kubernetes/<name>/values.yaml`.
+
+**Add-on secrets:** bootstrap seeds only the 1Password Connect credentials and token (and the
+values-repo token). Every add-on Secret, such as Cloudflare's token or Grafana's admin password,
+comes from an ExternalSecret in the cluster's config folder. `examples/config/` has the
+ClusterSecretStore and one ExternalSecret per add-on, with the name, namespace, and keys it reads.
 
 **Vault per environment:** write a reference's vault as `${OP_VAULT}`
 (`op://${OP_VAULT}/<item>/<field>`) and set `OP_VAULT` when you run bootstrap.
@@ -128,11 +135,11 @@ Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back 
   `disable: [longhorn]` switches storage to local-path-provisioner, or add `enable: [rook]`
   for Rook Ceph. `enable: [csi-driver-nfs]` and `[democratic-csi]` add NFS and iSCSI
   StorageClasses next to the default one. Falco and Tetragon are off unless named in `enable`.
-- **Identity:** `enable: [authentik]`, `[keycloak]`, or `[oauth2-proxy]`, with the settings and
-  `secretRefs` shown commented out in every example. Authentik and Keycloak need an external Postgres.
+- **Identity:** `enable: [authentik]`, `[keycloak]`, or `[oauth2-proxy]`, with the settings shown
+  commented out in every example and their Secrets from the config folder. Authentik and Keycloak need an external Postgres.
 - **Argo CD agent:** `enable: [argocd-agent]` with `argocdAgent.principalAddress` reports a
-  cluster's Argo CD to a hub; the hub sets `enable: [argocd-agent-principal]`. Certificates are
-  `op://` references.
+  cluster's Argo CD to a hub; the hub sets `enable: [argocd-agent-principal]`. Certificates come
+  from the config folder.
 - **Pull-through cache (bare metal):** `enable: [zot]` plus `pullThroughCacheIp`, then apply
   `scripts/talos-registry-patch clusters/<name>.yaml` to the Talos machine config.
 - **Upgrade a project:** Renovate opens the PR; to do it by hand, bump `version` in

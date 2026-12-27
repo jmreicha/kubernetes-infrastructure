@@ -16,27 +16,3 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
   [[ "$output" == *do-block-storage* ]]
   refute grep -q '^helm upgrade' "$CALLS"
 }
-
-@test "doks: seeds the DigitalOcean DNS token and the agent's client certificate" {
-  STUB_DEFAULT_SCS=do-block-storage run scripts/bootstrap-cluster "$work/clusters/doks.yaml"
-  [ "$status" -eq 0 ]
-  for s in digitalocean-api-token argocd-agent-ca argocd-agent-client-tls; do
-    grep -q "name: $s" "$APPLIED" || {
-      echo "missing $s"
-      return 1
-    }
-  done
-  refute grep -q 'name: argocd-agent-jwt' "$APPLIED"
-}
-
-@test "principal: seeds its CA, server certificates, and JWT key" {
-  run scripts/bootstrap-cluster "$work/clusters/eks.yaml"
-  [ "$status" -eq 0 ]
-  for s in argocd-agent-ca argocd-agent-principal-tls argocd-agent-resource-proxy-tls argocd-redis-proxy-tls argocd-agent-jwt; do
-    grep -q "name: $s" "$APPLIED" || {
-      echo "missing $s"
-      return 1
-    }
-  done
-  refute grep -q 'name: argocd-agent-client-tls' "$APPLIED"
-}

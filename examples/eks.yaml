@@ -38,12 +38,12 @@ enable:
   - authentik # identity provider; needs authentik
   - oauth2-proxy # OIDC auth proxy; needs oauth2Proxy
   - kube-prometheus-stack # metrics, alerting, node-exporter
-  - grafana # dashboards; needs grafanaAdminPassword
-  - openbao # secrets manager; needs openbaoSealKey
+  - grafana # dashboards; needs the Secret grafana
+  - openbao # secrets manager; needs the Secret openbao-seal
   - chaos-mesh # chaos experiments in namespaces annotated chaos-mesh.org/inject=enabled
   - victoria-logs # container logs from every node
   - victoria-traces # OpenTelemetry traces
-  - velero # backups to S3; needs velero, veleroRepoPassword
+  - velero # backups to S3; needs velero and the Secret velero-repo-credentials
 
 # Optional components to remove: any platform component, longhorn, local-path-provisioner.
 # disable: [kargo]
@@ -69,7 +69,7 @@ enable:
 #   share: /export/k8s
 
 # democratic-csi driver for the iscsi StorageClass, such as freenas-api-iscsi or
-# zfs-generic-iscsi (with democratic-csi); the rest of its config is secretRefs.democraticCsiConfig.
+# zfs-generic-iscsi (with democratic-csi); the rest of its config is the Secret democratic-csi-driver-config.
 # democraticCsi:
 #   driver: freenas-api-iscsi
 
@@ -107,61 +107,8 @@ secretRefs:
   onepasswordCredentials: op://infra/eks-connect/credentials
   onepasswordToken: op://infra/eks-connect/token
 
-  # Kargo admin login (unless kargo is disabled).
-  kargoAdminPasswordHash: op://infra/eks-kargo/password-hash
-  kargoTokenSigningKey: op://infra/eks-kargo/signing-key
-
-  # Cloudflare token for external-dns (baremetal, with a domain).
-  # cloudflareApiToken: op://infra/eks/cloudflareApiToken
-
-  # DigitalOcean token for external-dns (doks, with a domain).
-  # digitaloceanToken: op://infra/eks/digitaloceanToken
-
   # GitHub token for kubechecks PR comments (with a domain, unless kubechecks is disabled).
   githubToken: op://infra/kubechecks/github-token
 
-  # argocd-agent mTLS: shared CA plus this cluster's cert and key (with either agent role).
-  argocdAgentCa: op://infra/argocd-agent/ca
-  argocdAgentCert: op://infra/argocd-agent-principal/cert
-  argocdAgentKey: op://infra/argocd-agent-principal/key
-
-  # JWT signing key (with argocd-agent-principal).
-  argocdAgentJwtKey: op://infra/argocd-agent-principal/jwt-key
-
-  # Whole democratic-csi driver config YAML, backend and credentials (with democratic-csi).
-  # democraticCsiConfig: op://infra/eks/democraticCsiConfig
-
-  # Authentik secret key and Postgres password (with authentik).
-  authentikSecretKey: op://infra/eks-authentik/secret-key
-  authentikPostgresPassword: op://infra/eks-authentik/db-password
-
-  # Keycloak admin and Postgres passwords (with keycloak).
-  # keycloakAdminPassword: op://infra/eks/keycloakAdminPassword
-  # keycloakPostgresPassword: op://infra/eks/keycloakPostgresPassword
-
-  # oauth2-proxy OIDC client and cookie secret (with oauth2-proxy).
-  oauth2ProxyClientId: op://infra/eks-oauth2-proxy/client-id
-  oauth2ProxyClientSecret: op://infra/eks-oauth2-proxy/client-secret
-  oauth2ProxyCookieSecret: op://infra/eks-oauth2-proxy/cookie-secret
-
-  # Grafana admin password (with grafana).
-  grafanaAdminPassword: op://infra/eks-grafana/admin-password
-
-  # GitHub App the runners register with (with arc).
-  # arcGithubAppId: op://infra/eks/arcGithubAppId
-  # arcGithubAppInstallationId: op://infra/eks/arcGithubAppInstallationId
-  # arcGithubAppPrivateKey: op://infra/eks/arcGithubAppPrivateKey
-
-  # OpenBao static seal key, 32 bytes as 64 hex characters (with openbao).
-  openbaoSealKey: op://infra/eks-openbao/seal-key
-
-  # Tailscale OAuth client that owns tag:k8s-operator (with tailscale-operator).
-  # tailscaleOauthClientId: op://infra/eks-tailscale/client-id
-  # tailscaleOauthClientSecret: op://infra/eks-tailscale/client-secret
-
-  # Password that encrypts volume backups (with velero). Losing it makes them unreadable, and it
-  # can't change after the first backup.
-  veleroRepoPassword: op://infra/eks-velero/repo-password
-
-  # AWS-style credentials file for the bucket (with velero, unless Pod Identity is used).
-  # veleroCredentials: op://infra/eks-velero/credentials
+  # Every other Secret (add-on credentials) comes from the cluster's config folder as an
+  # ExternalSecret; see examples/config/ for the names, namespaces, and keys each add-on reads.

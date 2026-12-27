@@ -74,11 +74,11 @@ tests:
     values: [../../examples/baremetal-minimal.yaml]
     set:
       layer: bootstrap
-      clusterValuesFile: kubernetes/clusters/baremetal-minimal.yaml
+      clusterValuesFile: kubernetes/baremetal-minimal/values.yaml
       valuesRepo:
         url: https://github.com/example/infra-live.git
         revision: main
-        path: kubernetes/clusters/baremetal-minimal.yaml
+        path: kubernetes/baremetal-minimal/values.yaml
     template: templates/roots.yaml
     asserts:
       - notExists: { path: spec.source }
@@ -87,7 +87,7 @@ tests:
           value: cluster
       - equal:
           path: spec.sources[0].helm.valueFiles
-          value: ["$values/kubernetes/clusters/baremetal-minimal.yaml"]
+          value: ["$values/kubernetes/baremetal-minimal/values.yaml"]
       - equal:
           path: spec.sources[1]
           value:
@@ -98,12 +98,13 @@ tests:
     values: [../../examples/baremetal-minimal.yaml]
     set:
       layer: cluster
-      clusterValuesFile: kubernetes/clusters/baremetal-minimal.yaml
+      clusterValuesFile: kubernetes/baremetal-minimal/values.yaml
       valuesRepo:
         url: https://github.com/example/infra-live.git
         revision: main
-        path: kubernetes/clusters/baremetal-minimal.yaml
+        path: kubernetes/baremetal-minimal/values.yaml
     template: templates/roots.yaml
+    documentSelector: { path: metadata.name, value: root-core }
     asserts:
       - equal:
           path: spec.sources[1].ref
@@ -112,12 +113,79 @@ tests:
     values: [../../examples/baremetal-minimal.yaml]
     set:
       layer: bootstrap
-      clusterValuesFile: kubernetes/clusters/baremetal-minimal.yaml
+      clusterValuesFile: kubernetes/baremetal-minimal/values.yaml
       valuesRepo:
         url: https://github.com/example/infra-live.git
         revision: main
-        path: kubernetes/clusters/baremetal-minimal.yaml
+        path: kubernetes/baremetal-minimal/values.yaml
     template: templates/projects.yaml
     documentSelector: { path: metadata.name, value: core }
     asserts:
       - contains: { path: spec.sourceRepos, content: https://github.com/example/infra-live.git }
+  - it: values in another repo add the config Application, which syncs the values file's folder
+    values: [../../examples/baremetal-minimal.yaml]
+    set:
+      layer: cluster
+      clusterValuesFile: kubernetes/baremetal-minimal/values.yaml
+      valuesRepo:
+        url: https://github.com/example/infra-live.git
+        revision: main
+        path: kubernetes/baremetal-minimal/values.yaml
+    template: templates/roots.yaml
+    documentSelector: { path: metadata.name, value: config }
+    asserts:
+      - equal: { path: spec.project, value: config }
+      - equal:
+          path: spec.source
+          value:
+            repoURL: https://github.com/example/infra-live.git
+            targetRevision: main
+            path: kubernetes/baremetal-minimal
+            directory:
+              recurse: true
+              exclude: values.yaml
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "1"
+      - contains:
+          path: spec.syncPolicy.syncOptions
+          content: SkipDryRunOnMissingResource=true
+      - exists: { path: spec.syncPolicy.automated }
+      - equal: { path: spec.syncPolicy.retry.limit, value: -1 }
+  - it: without a values repo there is no config Application
+    values: [../../examples/eks.yaml]
+    set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
+    template: templates/roots.yaml
+    asserts:
+      - hasDocuments: { count: 2 }
+  - it: the config project reads only the values repo and may write anywhere
+    values: [../../examples/baremetal-minimal.yaml]
+    set:
+      layer: bootstrap
+      clusterValuesFile: kubernetes/baremetal-minimal/values.yaml
+      valuesRepo:
+        url: https://github.com/example/infra-live.git
+        path: kubernetes/baremetal-minimal/values.yaml
+    template: templates/projects.yaml
+    documentSelector: { path: metadata.name, value: config }
+    asserts:
+      - equal:
+          path: spec.sourceRepos
+          value:
+            - https://github.com/example/infra-live.git
+      - equal:
+          path: spec.destinations
+          value:
+            - server: https://kubernetes.default.svc
+              namespace: "*"
+      - equal:
+          path: spec.clusterResourceWhitelist
+          value:
+            - group: "*"
+              kind: "*"
+  - it: without a values repo there is no config project
+    values: [../../examples/eks.yaml]
+    set: { layer: bootstrap, clusterValuesFile: clusters/eks.yaml }
+    template: templates/projects.yaml
+    asserts:
+      - hasDocuments: { count: 2 }

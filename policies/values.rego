@@ -4,16 +4,8 @@ package values
 
 allowed_providers := {"eks", "baremetal", "doks"}
 
-secret_keys := {
-	"onepasswordCredentials", "onepasswordToken", "kargoAdminPasswordHash",
-	"kargoTokenSigningKey", "cloudflareApiToken", "githubToken", "digitaloceanToken",
-	"argocdAgentCa", "argocdAgentCert", "argocdAgentKey", "argocdAgentJwtKey",
-	"authentikSecretKey", "authentikPostgresPassword", "keycloakAdminPassword", "keycloakPostgresPassword",
-	"oauth2ProxyClientId", "oauth2ProxyClientSecret", "oauth2ProxyCookieSecret", "democraticCsiConfig",
-	"grafanaAdminPassword", "arcGithubAppId", "arcGithubAppInstallationId", "arcGithubAppPrivateKey",
-	"openbaoSealKey", "tailscaleOauthClientId", "tailscaleOauthClientSecret",
-	"veleroRepoPassword", "veleroCredentials", "valuesRepoToken",
-}
+# Only what the bootstrap seeds; add-on Secrets come from the cluster's config folder (ConfigSecrets).
+secret_keys := {"onepasswordCredentials", "onepasswordToken", "githubToken", "valuesRepoToken"}
 
 allowed_keys := {
 	"clusterName", "provider", "kubernetesVersion", "apiServerHost", "apiServerPort",
@@ -95,73 +87,6 @@ required contains "defaultStorageClass" if {
 }
 
 required_refs contains k if some k in {"onepasswordCredentials", "onepasswordToken"}
-
-required_refs contains k if {
-	enabled("kargo")
-	some k in {"kargoAdminPasswordHash", "kargoTokenSigningKey"}
-}
-
-required_refs contains "cloudflareApiToken" if {
-	has_domain
-	input.provider == "baremetal"
-}
-
-required_refs contains "digitaloceanToken" if {
-	has_domain
-	input.provider == "doks"
-}
-
-required_refs contains k if {
-	some role in {"argocd-agent", "argocd-agent-principal"}
-	role in enabled_opt_ins
-	some k in {"argocdAgentCa", "argocdAgentCert", "argocdAgentKey"}
-}
-
-required_refs contains "argocdAgentJwtKey" if "argocd-agent-principal" in enabled_opt_ins
-
-required_refs contains "grafanaAdminPassword" if "grafana" in enabled_opt_ins
-
-required_refs contains "openbaoSealKey" if "openbao" in enabled_opt_ins
-
-required_refs contains "veleroRepoPassword" if "velero" in enabled_opt_ins
-
-# Only AWS S3 from EKS can use Pod Identity instead of a credentials file.
-required_refs contains "veleroCredentials" if {
-	"velero" in enabled_opt_ins
-	not velero_pod_identity
-}
-
-velero_pod_identity if {
-	input.provider == "eks"
-	not object.get(input, "velero", {}).s3Url
-}
-
-required_refs contains ref if {
-	"tailscale-operator" in enabled_opt_ins
-	some ref in ["tailscaleOauthClientId", "tailscaleOauthClientSecret"]
-}
-
-required_refs contains k if {
-	"arc" in enabled_opt_ins
-	some k in {"arcGithubAppId", "arcGithubAppInstallationId", "arcGithubAppPrivateKey"}
-}
-
-identity_refs := {
-	"authentik": {"authentikSecretKey", "authentikPostgresPassword"},
-	"keycloak": {"keycloakAdminPassword", "keycloakPostgresPassword"},
-	"oauth2-proxy": {"oauth2ProxyClientId", "oauth2ProxyClientSecret", "oauth2ProxyCookieSecret"},
-}
-
-required_refs contains k if {
-	some name, refs in identity_refs
-	name in enabled_opt_ins
-	some k in refs
-}
-
-required_refs contains "democraticCsiConfig" if {
-	input.provider == "baremetal"
-	"democratic-csi" in enabled_opt_ins
-}
 
 required_refs contains "githubToken" if {
 	has_domain
@@ -360,9 +285,10 @@ valid_values_repo(r) if {
 	is_string(r.path)
 }
 
-deny contains sprintf("valuesRepo.path must end in /%s.yaml, the file named for clusterName", [input.clusterName]) if {
+# The values file's folder is the cluster's config folder, which the config Application syncs.
+deny contains sprintf("valuesRepo.path must end in /%s/values.yaml, in the folder named for clusterName", [input.clusterName]) if {
 	is_string(input.valuesRepo.path)
-	not endswith(input.valuesRepo.path, sprintf("/%s.yaml", [input.clusterName]))
+	not endswith(input.valuesRepo.path, sprintf("/%s/values.yaml", [input.clusterName]))
 }
 
 deny contains "secretRefs.valuesRepoToken is only allowed with valuesRepo" if {
