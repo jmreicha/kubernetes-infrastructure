@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# Run the fast bats tests, one file per CPU in parallel (BATS_JOBS overrides). tests/slow/ runs in the manual stage.
-# Usage: scripts/bats-tests [--list] [changed-file...]   (no files: run all; --list: print the selection)
+# Run bats test files, one per CPU in parallel (BATS_JOBS overrides): the fast tier, or with --slow, all of tests/slow/.
+# Usage: scripts/bats-tests [--list] [--slow] [changed-file...]   (no files: run all; --list: print the selection)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-list=false
-if [ "${1:-}" = --list ]; then
-  list=true
+list=false slow=false
+while [ $# -gt 0 ]; do
+  case $1 in
+    --list) list=true ;;
+    --slow) slow=true ;;
+    *) break ;;
+  esac
   shift
-fi
+done
 all=$(find tests -maxdepth 1 -name '*.bats' | sort)
 jobs=${BATS_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 # xargs reads -P 0 as no limit, the opposite of what a small BATS_JOBS asks for.
@@ -58,7 +62,12 @@ select_tests() {
 if [ $# -gt 0 ]; then
   while IFS= read -r f; do set -- "$@" "$f"; done < <(git diff --cached --no-renames --name-only --diff-filter=D 2>/dev/null || true)
 fi
-selected=$(select_tests "$@" | sort -u | while IFS= read -r f; do [ ! -f "$f" ] || echo "$f"; done)
+if $slow; then
+  # The slow tier is manual and CI-only, so it always runs whole.
+  selected=$(find tests/slow -name '*.bats' | sort)
+else
+  selected=$(select_tests "$@" | sort -u | while IFS= read -r f; do [ ! -f "$f" ] || echo "$f"; done)
+fi
 if $list; then
   [ -z "$selected" ] || echo "$selected"
   exit 0

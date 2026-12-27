@@ -3,15 +3,14 @@
 # Usage: scripts/crd-schemas <manifests.yaml> <out-dir>  -> <out>/<group>/<kind>_<version>.json
 set -euo pipefail
 in=$1 out=$2
+# Strict: objects with declared properties reject unknown fields, unless preserved. jq emits path and schema
+# lines for awk to write: bash's read takes a pipe a byte at a time, seconds on CRD-heavy charts.
 yq -N -o json -I0 'select(.kind == "CustomResourceDefinition")' "$in" \
-  | jq -c '.spec as $s | $s.versions[] | select(.schema.openAPIV3Schema)
-    | {group: $s.group, kind: ($s.names.kind | ascii_downcase), version: .name, schema: .schema.openAPIV3Schema}' \
-  | while read -r v; do
-    dir="$out/$(jq -r .group <<<"$v")"
-    mkdir -p "$dir"
-    # Strict: objects with declared properties reject unknown fields, unless preserved.
-    jq '.schema | walk(if type == "object" and has("properties") and (has("additionalProperties") | not)
+  | jq -r '.spec as $s | $s.versions[] | select(.schema.openAPIV3Schema)
+    | "\($s.group)/\($s.names.kind | ascii_downcase)_\(.name).json",
+      (.schema.openAPIV3Schema | walk(if type == "object" and has("properties") and (has("additionalProperties") | not)
           and ((."x-kubernetes-preserve-unknown-fields" // false) | not)
-        then . + {additionalProperties: false} else . end)' <<<"$v" \
-      >"$dir/$(jq -r '.kind + "_" + .version' <<<"$v").json"
-  done
+        then . + {additionalProperties: false} else . end) | tojson)' \
+  | awk -v out="$out" 'NR % 2 { path = out "/" $0; dir = path; sub("/[^/]*$", "", dir)
+      if (!(dir in made)) { system("mkdir -p \"" dir "\""); made[dir] }; next }
+    { print > path; close(path) }'

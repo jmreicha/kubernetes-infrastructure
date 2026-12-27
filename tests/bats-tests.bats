@@ -10,6 +10,13 @@ setup() {
   [ "$output" = "$all" ]
 }
 
+@test "--slow runs every slow-tier file, whatever changed" {
+  run scripts/bats-tests --list --slow
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(find tests/slow -name '*.bats' | sort)" ]
+  [ "$(yq '.repos[].hooks[] | select(.id == "slow-tests") | .entry' .pre-commit-config.yaml)" = "mise exec -- scripts/bats-tests --slow" ]
+}
+
 @test "a changed test file runs only itself" {
   run scripts/bats-tests --list tests/ci.bats
   [ "$status" -eq 0 ]
