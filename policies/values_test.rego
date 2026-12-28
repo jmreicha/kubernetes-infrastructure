@@ -419,9 +419,13 @@ test_values_repo_needs_url_and_path if {
 	values.deny["valuesRepo needs url (an https Git URL) and path (string)"] with data.catalog as catalog with input as object.union(base_bm, {"valuesRepo": {"revision": "main"}})
 }
 
+test_values_repo_path_may_be_platform_yaml if {
+	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"valuesRepo": object.union(values_repo, {"path": "kubernetes/a/platform.yaml"}), "secretRefs": object.union(base_bm.secretRefs, {"valuesRepoToken": "op://${OP_VAULT}/infra-live-argocd/token"})})
+}
+
 test_values_repo_path_must_name_the_cluster if {
-	every p in ["kubernetes/other/values.yaml", "kubernetes/clusters/a.yaml", "a/values.yaml"] {
-		values.deny["valuesRepo.path must end in /a/values.yaml, in the folder named for clusterName"] with data.catalog as catalog
+	every p in ["kubernetes/other/values.yaml", "kubernetes/other/platform.yaml", "kubernetes/clusters/a.yaml", "a/values.yaml", "kubernetes/a/cluster.yaml"] {
+		values.deny["valuesRepo.path must end in /a/values.yaml or /a/platform.yaml, in the folder named for clusterName"] with data.catalog as catalog
 			with input as object.union(base_bm, {"valuesRepo": object.union(values_repo, {"path": p})})
 	}
 }

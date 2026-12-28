@@ -328,9 +328,16 @@ valid_values_repo(r) if {
 }
 
 # The values file's folder is the cluster's config folder, which the config Application syncs.
-deny contains sprintf("valuesRepo.path must end in /%s/values.yaml, in the folder named for clusterName", [input.clusterName]) if {
+deny contains msg if {
 	is_string(input.valuesRepo.path)
-	not endswith(input.valuesRepo.path, sprintf("/%s/values.yaml", [input.clusterName]))
+	not path_names_cluster(input.valuesRepo.path, input.clusterName)
+	n := input.clusterName
+	msg := sprintf("valuesRepo.path must end in /%s/values.yaml or /%s/platform.yaml, in the folder named for clusterName", [n, n])
+}
+
+path_names_cluster(path, name) if {
+	some file in ["values.yaml", "platform.yaml"]
+	endswith(path, sprintf("/%s/%s", [name, file]))
 }
 
 deny contains "secretRefs.valuesRepoToken is only allowed with valuesRepo" if {

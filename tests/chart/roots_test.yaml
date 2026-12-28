@@ -188,6 +188,19 @@ tests:
           content: SkipDryRunOnMissingResource=true
       - exists: { path: spec.syncPolicy.automated }
       - equal: { path: spec.syncPolicy.retry.limit, value: -1 }
+  - it: the config Application skips the values file by its name, so platform.yaml stays out of the sync
+    values: [../../examples/baremetal-minimal.yaml]
+    set:
+      layer: cluster
+      clusterValuesFile: kubernetes/baremetal-minimal/platform.yaml
+      valuesRepo:
+        url: https://github.com/example/infra-live.git
+        revision: main
+        path: kubernetes/baremetal-minimal/platform.yaml
+    template: templates/roots.yaml
+    documentSelector: { path: metadata.name, value: config }
+    asserts:
+      - equal: { path: spec.source.directory.exclude, value: platform.yaml }
   - it: without a values repo there is no config Application
     values: [../../examples/eks-complete.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }

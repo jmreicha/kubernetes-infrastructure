@@ -14,7 +14,8 @@ provider: baremetal
 # gitRevision: vX.Y.Z
 
 # Keep this file in a repo of its own; Argo CD also syncs every other manifest in its folder.
-# The path must end in /<clusterName>/values.yaml, and revision defaults to main.
+# The path must end in /<clusterName>/values.yaml or /<clusterName>/platform.yaml, and revision
+# defaults to main.
 # valuesRepo:
 #   url: https://github.com/example-org/infra-live.git
 #   path: kubernetes/baremetal-complete/values.yaml
