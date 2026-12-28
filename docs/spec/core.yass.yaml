@@ -88,6 +88,20 @@ SIDE-EFFECT:
   - WHEN: grafana is enabled
     MUST: "install Grafana in `monitoring` with no route, its admin credentials read from the Secret seeded by SecretSeed, a dashboard sidecar watching every namespace, and a default datasource for whichever metrics stack is enabled"
     SEE: ./bootstrap@SecretSeed
+  - WHEN: envoy-ai-gateway is enabled and the Catalog offers it for the provider
+    USES: ../../root@Catalog
+    MUST: "install the Envoy AI Gateway controller, with its CRDs synced before it, at a release that supports the installed Envoy Gateway"
+  - WHEN: envoy-ai-gateway is enabled and the Catalog offers it for the provider
+    USES: ../../root@Catalog
+    MUST: "have Envoy Gateway call the AI Gateway controller when it configures any route, and accept Backend resources"
+  - WHEN: Envoy Gateway cannot reach the enabled AI Gateway controller
+    MUST: "stop waiting after a timeout and keep the routes it last configured, instead of publishing an AI route without its checks"
+  - WHEN: envoy-ai-gateway is not enabled
+    MUST: "configure Envoy Gateway with no extension"
+  - WHEN: envoy-ai-gateway is enabled and the Catalog offers it for the provider
+    USES: ../../root@Catalog
+    MUST: "take its webhook certificate from cert-manager and its session and file id encryption seeds from the Secrets seeded by ConfigSecrets, so no render generates a new one"
+    SEE: ./bootstrap@ConfigSecrets
 ERROR:
   - WHEN: any core Application is not Synced and Healthy 30 minutes after the core root Application is applied
     MUST: fail, naming every Application that is Degraded, OutOfSync, Missing, or Progressing

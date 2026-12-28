@@ -47,6 +47,9 @@ spec:
     - fromEntities: [cluster]
       toPorts: [{ ports: [{ port: "4317", protocol: TCP }, { port: "4318", protocol: TCP }] }]
     {{- end }}
+    {{- if eq $n "agentgateway-system" }}
+    - fromEntities: [cluster]
+    {{- end }}
     {{- if eq $n "chaos-mesh" }}
     - fromEntities: [cluster]
       toPorts: [{ ports: [{ port: "53", protocol: ANY }] }]

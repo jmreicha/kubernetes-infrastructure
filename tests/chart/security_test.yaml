@@ -129,7 +129,7 @@ tests:
             namespace: falco,
             any: true,
           }
-      - hasDocuments: { count: 9 }
+      - hasDocuments: { count: 10 }
       - notEqual: { path: metadata.namespace, value: kube-system }
   - it: policies sync after every Application, whose sync creates their namespaces
     values: [../../examples/eks-complete.yaml]
@@ -208,6 +208,20 @@ tests:
           content:
             { fromEndpoints: [{ matchLabels: { k8s:io.kubernetes.pod.namespace: opentelemetry } }] }
       - lengthEqual: { path: spec.ingress, count: 4 }
+  - it: agentgateway's policy admits the cluster, but nothing outside it
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: platform, enable: [agentgateway] }
+    template: templates/network-policies.yaml
+    documentSelector: { path: metadata.namespace, value: agentgateway-system }
+    asserts:
+      - equal:
+          path: spec.ingress
+          value:
+            - fromEndpoints: [{}]
+            - fromEndpoints:
+                [{ matchLabels: { k8s:io.kubernetes.pod.namespace: envoy-gateway-system } }]
+            - fromEntities: [kube-apiserver, host, remote-node, health]
+            - fromEntities: [cluster]
   - it: chaos-mesh's policy admits DNS from the cluster, for pods under DNSChaos
     values: [../../examples/eks-minimal.yaml]
     set: { layer: platform, enable: [chaos-mesh] }

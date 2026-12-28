@@ -567,6 +567,65 @@ catalog:
     providers: [eks, baremetal]
     wave: 1
     category: networking
+    values: |
+      {{- if has "envoy-ai-gateway" (.Values.enable | default list) }}
+      config:
+        envoyGateway:
+          extensionApis:
+            enableBackend: true
+          # envoy-ai-gateway adjusts every route's Envoy config (ADR 85).
+          extensionManager:
+            # Open would publish an AI route without its authorization.
+            failOpen: false
+            hooks:
+              xdsTranslator:
+                translation:
+                  listener: { includeAll: true }
+                  route: { includeAll: true }
+                  cluster: { includeAll: true }
+                  secret: { includeAll: true }
+                post: [Translation, Cluster, Route]
+            service:
+              fqdn:
+                hostname: ai-gateway-controller.envoy-ai-gateway-system.svc.cluster.local
+                port: 1063
+              # Without one, an unreachable controller blocks Envoy Gateway forever.
+              timeout: 10s
+      {{- end }}
+
+  # Envoy AI Gateway (ADR 85): core, because enabling it reconfigures envoy-gateway.
+  - name: envoy-ai-gateway-crds
+    chart: ai-gateway-crds-helm
+    repoURL: oci://registry-1.docker.io/envoyproxy
+    version: v1.3.0
+    namespace: envoy-ai-gateway-system
+    layer: core
+    providers: [eks, baremetal]
+    wave: 1
+    category: ai
+    when: '{{ has "envoy-ai-gateway" (.Values.enable | default list) }}'
+
+  - name: envoy-ai-gateway
+    chart: ai-gateway-helm
+    repoURL: oci://registry-1.docker.io/envoyproxy
+    version: v1.3.0
+    namespace: envoy-ai-gateway-system
+    layer: core
+    optIn: true
+    providers: [eks, baremetal]
+    wave: 2
+    category: ai
+    values: |
+      controller:
+        # The chart's own certificate and seeds change on every render (ADR 36).
+        mutatingWebhook:
+          certManager:
+            enable: true
+        mcp:
+          sessionEncryption:
+            existingSecret: ai-gateway-mcp-session
+        fileIDEncryption:
+          existingSecret: ai-gateway-file-id
 
   - name: external-dns
     chart: external-dns
@@ -1664,3 +1723,57 @@ catalog:
       extraArgs:
         provider: oidc
         oidc-issuer-url: {{ .Values.oauth2Proxy.issuerUrl | quote }}
+
+  # -- ai --
+  # agentgateway (ADR 84): reads the Gateway API CRDs that envoy-gateway installs.
+  - name: agentgateway-crds
+    chart: agentgateway-crds
+    repoURL: oci://cr.agentgateway.dev/charts
+    version: v1.8.1
+    namespace: agentgateway-system
+    layer: platform
+    providers: [eks, baremetal]
+    wave: 3
+    category: ai
+    when: '{{ has "agentgateway" (.Values.enable | default list) }}'
+
+  - name: agentgateway
+    chart: agentgateway
+    repoURL: oci://cr.agentgateway.dev/charts
+    version: v1.8.1
+    namespace: agentgateway-system
+    layer: platform
+    optIn: true
+    providers: [eks, baremetal]
+    wave: 4
+    category: ai
+    monitor: |
+      monitoring:
+        enabled: true
+
+  # Agent Sandbox (ADR 86): upstream publishes its chart only in git.
+  - name: agent-sandbox
+    path: helm
+    repoURL: https://github.com/kubernetes-sigs/agent-sandbox.git
+    version: v1.0.15
+    namespace: agent-sandbox-system
+    layer: platform
+    optIn: true
+    providers: [eks, baremetal, doks]
+    wave: 4
+    category: ai
+    monitor: |
+      metrics:
+        serviceMonitor:
+          enabled: true
+    values: |
+      namespace:
+        create: false
+      image:
+        # The chart has no default tag; this is the release it comes from.
+        {{- range .Values.catalog }}{{ if eq .name "agent-sandbox" }}
+        tag: {{ .version }}
+        {{- end }}{{ end }}
+      controller:
+        # Templates, claims, and warm pools.
+        extensions: true

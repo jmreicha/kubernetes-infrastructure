@@ -126,6 +126,9 @@ RETURN:
     MUST: "yield, in namespace `velero`, the Secret `velero-credentials` holding an AWS-style credentials file as `cloud`"
   - WHEN: openbao is enabled
     MUST: "yield, in namespace `openbao`, the Secret `openbao-seal` holding a 32-byte hex key as `key`, with no trailing newline because OpenBao doesn't trim it"
+  - WHEN: envoy-ai-gateway is enabled and the Catalog offers it for the provider
+    USES: ../../root@Catalog
+    MUST: "yield, in the namespace the Catalog gives it, the Secrets `ai-gateway-mcp-session` and `ai-gateway-file-id`, each holding its own random string as `seed`"
   - WHEN: arc is enabled
     MUST: "yield, in namespace `arc-runners`, the Secret `arc-github-app` holding `github_app_id`, `github_app_installation_id`, and `github_app_private_key`"
   - WHEN: grafana is enabled

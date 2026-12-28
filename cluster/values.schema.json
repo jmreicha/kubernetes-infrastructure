@@ -46,7 +46,8 @@
             "networking",
             "observability",
             "data",
-            "system"
+            "system",
+            "ai"
           ]
         },
         "optIn": { "type": "boolean" },

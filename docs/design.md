@@ -107,6 +107,23 @@ Naming a required or unknown entry is rejected. A name the provider doesn't offe
 - **Chaos experiments.** `enable: [chaos-mesh]` installs Chaos Mesh with its dashboard (token
   auth, no route) and DNS chaos server. Experiments only affect namespaces annotated
   `chaos-mesh.org/inject=enabled`, so core is out of reach unless annotated on purpose. See ADR 71.
+- **AI gateways.** Both install a controller only; gateways, routes, and provider keys go in the config folder.
+  - `enable: [agentgateway]` runs its own proxies for LLM, MCP, and agent traffic, on GatewayClass
+    `agentgateway`. Each Gateway gets a LoadBalancer Service by default, and the network policies only
+    report traffic, so it can be reached from outside the cluster. To keep one internal, give it
+    an `AgentgatewayParameters` with Service type `ClusterIP`. Turning agentgateway off deletes its
+    backends and policies. See ADR 84.
+  - `enable: [envoy-ai-gateway]` adds LLM and MCP routes to Envoy Gateway. Create its two Secrets before
+    you enable it: no Envoy Gateway route on the cluster can change until its controller runs. Quotas
+    (`QuotaPolicy`) and `InferencePool` backends need more setup, which this project doesn't do. See ADR 85.
+  - **Turning envoy-ai-gateway off:** first delete every resource in the `aigateway.envoyproxy.io` group and
+    wait for them to go. Then remove it from `enable`. The controller also puts the finalizer
+    `aigateway.envoyproxy.io/finalizer` on every ReferenceGrant; once it has stopped, remove that finalizer
+    by hand, or those grants can never be deleted.
+- **Agent sandboxes.** `enable: [agent-sandbox]` gives each agent session a stateful pod with a stable
+  name. For more isolation than a container, install gVisor or Kata Containers on the nodes, add a
+  RuntimeClass, and name it in the sandbox. On Talos they are system extensions. Turning it off deletes
+  every sandbox. See ADR 86.
 - **Runtime inspection.** Falco and Tetragon are opt-in on every provider; neither is
   installed unless named in `enable`.
 - **Pull-through cache.** `enable: [zot]` with `pullThroughCacheIp` (an address in
