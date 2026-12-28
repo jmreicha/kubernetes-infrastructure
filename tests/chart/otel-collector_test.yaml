@@ -14,7 +14,7 @@ tests:
       - hasDocuments: { count: 0 }
   - it: accepts only the signals that have a backend
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [victoria-traces] }
+    set: { components.victoria-traces: {} }
     documentSelector: { path: kind, value: OpenTelemetryCollector }
     asserts:
       - exists: { path: spec.config.service.pipelines.traces }
@@ -23,7 +23,12 @@ tests:
       - equal: { path: spec.observability.metrics.enableMetrics, value: false }
   - it: forwards all three signals, and is scraped, with VictoriaMetrics
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [victoria-metrics-k8s-stack, victoria-logs, victoria-traces] }
+    set:
+      {
+        components.victoria-metrics-k8s-stack: {},
+        components.victoria-logs: {},
+        components.victoria-traces: {},
+      }
     documentSelector: { path: kind, value: OpenTelemetryCollector }
     asserts:
       - equal:
@@ -38,7 +43,7 @@ tests:
       - equal: { path: spec.observability.metrics.enableMetrics, value: true }
   - it: forwards metrics to Prometheus with kube-prometheus-stack
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [kube-prometheus-stack] }
+    set: { components.kube-prometheus-stack: {} }
     documentSelector: { path: kind, value: OpenTelemetryCollector }
     asserts:
       - equal:
@@ -46,7 +51,7 @@ tests:
           value: http://kube-prometheus-stack-prometheus.monitoring:9090/api/v1/otlp/v1/metrics
   - it: reads only what it needs to name the sender
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [victoria-traces] }
+    set: { components.victoria-traces: {} }
     documentSelector: { path: kind, value: ClusterRole }
     asserts:
       - equal:
@@ -60,7 +65,7 @@ tests:
               verbs: [get, list, watch]
   - it: annotated apps send what has a backend, and leave logs to the node collector
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [victoria-traces, victoria-logs] }
+    set: { components.victoria-traces: {}, components.victoria-logs: {} }
     documentSelector: { path: kind, value: Instrumentation }
     asserts:
       - equal: { path: spec.exporter.endpoint, value: http://otel-collector.opentelemetry:4318 }

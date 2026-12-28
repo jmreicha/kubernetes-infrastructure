@@ -10,6 +10,8 @@
 {{- $vals := dict }}
 {{- with .values }}{{ $vals = tpl . $ | fromYaml }}{{ end }}
 {{- if $monitored }}{{ $vals = mergeOverwrite $vals (fromYaml .monitor) }}{{ end }}
+{{- /* The cluster's own values win, and aren't tpl'd, since some charts take template syntax (ADR 87). */}}
+{{- with (get $.Values.components .name | default dict).values }}{{ $vals = mergeOverwrite $vals (deepCopy .) }}{{ end }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -33,7 +35,7 @@ spec:
     namespace: {{ .namespace }}
   source:
     repoURL: {{ .repoURL | trimPrefix "oci://" }}
-    targetRevision: {{ .version | quote }}
+    targetRevision: {{ include "apps.version" (dict "entry" . "root" $) | quote }}
     {{- if .path }}
     path: {{ .path }}
     {{- else }}

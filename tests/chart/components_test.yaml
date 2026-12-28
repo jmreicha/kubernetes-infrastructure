@@ -1,0 +1,236 @@
+# The components map (ADR 87): version overrides, and mistakes that must fail the render, not drop a component.
+suite: components
+templates: [templates/applications.yaml]
+values: [../../examples/eks-minimal.yaml]
+tests:
+  - it: a component runs the version its entry sets
+    set: { layer: platform, components.keda.version: 9.9.9 }
+    documentSelector: { path: metadata.name, value: keda }
+    asserts:
+      - equal: { path: spec.source.targetRevision, value: 9.9.9 }
+  - it: a component without a version runs the catalog's
+    set: { layer: platform, components.keda: {}, components.reloader.version: 9.9.9 }
+    documentSelector: { path: metadata.name, value: keda }
+    asserts:
+      - notEqual: { path: spec.source.targetRevision, value: 9.9.9 }
+      - matchRegex: { path: spec.source.targetRevision, pattern: '^v?\d+\.\d+\.\d+$' }
+  - it: an always-installed component can be overridden
+    set: { layer: core, components.cert-manager.version: v9.9.9 }
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - equal: { path: spec.source.targetRevision, value: v9.9.9 }
+  - it: so can one that bootstrap installs
+    set: { layer: cluster, components.cilium.version: 9.9.9 }
+    documentSelector: { path: metadata.name, value: cilium }
+    asserts:
+      - equal: { path: spec.source.targetRevision, value: 9.9.9 }
+  - it: a chart from the same release moves with its component
+    set:
+      layer: platform
+      components.agentgateway.version: v9.9.9
+    documentSelector: { path: metadata.name, value: agentgateway-crds }
+    asserts:
+      - equal: { path: spec.source.targetRevision, value: v9.9.9 }
+  - it: arc's runners move with arc
+    set:
+      layer: platform
+      components.arc.version: 9.9.9
+      components.arc.githubConfigUrl: https://github.com/example
+    documentSelector: { path: metadata.name, value: arc-runners }
+    asserts:
+      - equal: { path: spec.source.targetRevision, value: 9.9.9 }
+  - it: envoy-ai-gateway's CRDs move with it
+    set: { layer: core, components.envoy-ai-gateway.version: v9.9.9 }
+    documentSelector: { path: metadata.name, value: envoy-ai-gateway-crds }
+    asserts:
+      - equal: { path: spec.source.targetRevision, value: v9.9.9 }
+  - it: rook's cluster moves with its operator
+    values: [../../examples/baremetal-rook.yaml]
+    set: { layer: core, components.rook.version: v9.9.9 }
+    documentSelector: { path: metadata.name, value: rook-ceph-cluster }
+    asserts:
+      - equal: { path: spec.source.targetRevision, value: v9.9.9 }
+  - it: agent-sandbox runs the image of the version it is set to
+    set: { layer: platform, components.agent-sandbox.version: v9.9.9 }
+    documentSelector: { path: metadata.name, value: agent-sandbox }
+    asserts:
+      - equal: { path: spec.source.targetRevision, value: v9.9.9 }
+      - equal: { path: spec.source.helm.valuesObject.image.tag, value: v9.9.9 }
+  - it: a chart from git accepts a full commit
+    set:
+      layer: platform
+      components.agent-sandbox.version: 0123456789abcdef0123456789abcdef01234567
+    documentSelector: { path: metadata.name, value: agent-sandbox }
+    asserts:
+      - equal:
+          path: spec.source.targetRevision
+          value: 0123456789abcdef0123456789abcdef01234567
+  - it: overriding a component that its own setting installs doesn't install it
+    set: { layer: core, components.external-dns.version: 9.9.9 }
+    asserts:
+      - notEqual: { path: metadata.name, value: external-dns }
+  - it: a version range fails to render
+    set: { layer: cluster, components.keda.version: 2.x }
+    asserts:
+      - failedTemplate: { errorPattern: "components.keda.version.*exact version" }
+  - it: a branch as a version fails to render
+    set: { layer: cluster, components.keda.version: main }
+    asserts:
+      - failedTemplate: { errorPattern: "components.keda.version.*exact version" }
+  - it: a commit for a chart that isn't from git fails to render
+    set: { layer: cluster, components.keda.version: 0123456789abcdef0123456789abcdef01234567 }
+    asserts:
+      - failedTemplate: { errorPattern: "components.keda.version.*exact version" }
+  - it: a misspelled component fails to render
+    set: { layer: cluster, components.veleroo: {} }
+    asserts:
+      - failedTemplate: { errorPattern: "components.veleroo is not in the catalog" }
+  - it: an always-installed component with nothing to change fails to render
+    set: { layer: cluster, components.cert-manager: {} }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.cert-manager changes nothing.*version, monitor, or values" }
+  - it: a version on a chart that follows another fails to render
+    set: { layer: cluster, components.agentgateway-crds.version: v9.9.9 }
+    asserts:
+      - failedTemplate: { errorPattern: "components.agentgateway-crds.*components.agentgateway" }
+  - it: values that aren't a mapping fail to render
+    set: { layer: cluster, components.keda.values: [a] }
+    asserts:
+      - failedTemplate: { errorPattern: "components.keda.values must be a mapping" }
+  - it: values for an entry that isn't a Helm chart fail to render
+    set: { layer: cluster, components.gatekeeper-templates-psp.values: { a: 1 } }
+    asserts:
+      - failedTemplate: { errorPattern: "components.gatekeeper-templates-psp.*isn't a Helm chart" }
+  - it: a component that isn't a mapping fails to render
+    set: { layer: cluster, components.keda: true }
+    asserts:
+      - failedTemplate: { errorPattern: "components.keda.*\\{\\}" }
+  - it: a list of components fails to render
+    set: { layer: cluster, components: [keda] }
+    asserts:
+      - failedTemplate: { errorPattern: "components must be a mapping" }
+  - it: the old key enable fails to render, saying what replaces it
+    set: { layer: core, enable: [keda] }
+    asserts:
+      - failedTemplate: { errorPattern: "^.*enable is gone.*components" }
+  - it: the old key monitor fails to render, saying what replaces it
+    set: { layer: core, monitor: { add: [keda] } }
+    asserts:
+      - failedTemplate: { errorPattern: "^.*monitor is gone.*monitor: true" }
+  - it: the old key pullThroughCacheIp fails to render, saying what replaces it
+    set: { layer: core, pullThroughCacheIp: 10.0.0.5 }
+    asserts:
+      - failedTemplate: { errorPattern: "^.*pullThroughCacheIp is gone.*components.zot.ip" }
+  - it: the old key argocdAgent fails to render, saying what replaces it
+    set: { layer: core, argocdAgent: { principalPort: 443 } }
+    asserts:
+      - failedTemplate: { errorPattern: "^.*argocdAgent is gone.*components.argocd-agent" }
+  - it: the old key authentik fails to render, saying what replaces it
+    set: { layer: core, authentik: { postgresHost: db } }
+    asserts:
+      - failedTemplate: { errorPattern: "^.*authentik is gone.*components.authentik" }
+  - it: the old key keycloak fails to render, saying what replaces it
+    set: { layer: core, keycloak: { postgresHost: db } }
+    asserts:
+      - failedTemplate: { errorPattern: "^.*keycloak is gone.*components.keycloak" }
+  - it: the old key oauth2Proxy fails to render, saying what replaces it
+    set: { layer: core, oauth2Proxy: { issuerUrl: x } }
+    asserts:
+      - failedTemplate: { errorPattern: "^.*oauth2Proxy is gone.*components.oauth2-proxy" }
+  - it: the old key arc fails to render, saying what replaces it
+    set: { layer: core, arc: { maxRunners: 5 } }
+    asserts:
+      - failedTemplate: { errorPattern: "^.*arc is gone.*components.arc" }
+  - it: the old key velero fails to render, saying what replaces it
+    set: { layer: core, velero: { bucket: b } }
+    asserts:
+      - failedTemplate: { errorPattern: "^.*velero is gone.*components.velero" }
+  - it: the old key nfs fails to render, saying what replaces it
+    set: { layer: core, nfs: { server: nas } }
+    asserts:
+      - failedTemplate: { errorPattern: "^.*nfs is gone.*components.csi-driver-nfs" }
+  - it: the old key democraticCsi fails to render, saying what replaces it
+    set: { layer: core, democraticCsi: { driver: d } }
+    asserts:
+      - failedTemplate: { errorPattern: "^.*democraticCsi is gone.*components.democratic-csi" }
+  - it: an empty components key fails to render, instead of installing nothing
+    set: { layer: core, components: null }
+    asserts:
+      - failedTemplate: { errorPattern: "components must be a mapping" }
+  - it: every old key is named at once
+    set: { layer: core, enable: [arc], arc: { maxRunners: 5 } }
+    asserts:
+      - failedTemplate: { errorPattern: "arc is gone.*enable is gone" }
+  - it: a chart with no values of ours takes the cluster's
+    set: { layer: platform, components.keda.values: { operator: { replicaCount: 2 } } }
+    documentSelector: { path: metadata.name, value: keda }
+    asserts:
+      - equal: { path: spec.source.helm.valuesObject, value: { operator: { replicaCount: 2 } } }
+  - it: values merge over ours, and win even when false, empty, or null
+    set:
+      layer: core
+      components.cert-manager.values:
+        crds: { enabled: false, keep: false }
+        extraArgs: []
+        resources: null
+        podLabels: { team: "" }
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - equal: { path: spec.source.helm.valuesObject.crds.enabled, value: false }
+      - equal: { path: spec.source.helm.valuesObject.extraArgs, value: [] }
+      - equal: { path: spec.source.helm.valuesObject.podLabels.team, value: "" }
+  - it: values the cluster doesn't name keep ours
+    set: { layer: platform, components.agent-sandbox.values: { image: { repository: example } } }
+    documentSelector: { path: metadata.name, value: agent-sandbox }
+    asserts:
+      - equal: { path: spec.source.helm.valuesObject.image.repository, value: example }
+      - exists: { path: spec.source.helm.valuesObject.image.tag }
+      - equal: { path: spec.source.helm.valuesObject.controller.extensions, value: true }
+  - it: a scalar can replace a mapping of ours
+    set: { layer: platform, components.agent-sandbox.values: { controller: "x" } }
+    documentSelector: { path: metadata.name, value: agent-sandbox }
+    asserts:
+      - equal: { path: spec.source.helm.valuesObject.controller, value: x }
+  - it: values beat the monitor's
+    set:
+      layer: core
+      components.kube-prometheus-stack: {}
+      components.cert-manager.values.prometheus.servicemonitor.enabled: false
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - equal:
+          { path: spec.source.helm.valuesObject.prometheus.servicemonitor.enabled, value: false }
+  - it: values keep template syntax meant for the chart
+    set: { layer: platform, components.keda.values: { a: "{{ .Release.Name }}" } }
+    documentSelector: { path: metadata.name, value: keda }
+    asserts:
+      - equal: { path: spec.source.helm.valuesObject.a, value: "{{ .Release.Name }}" }
+  - it: a chart that follows another takes its own values
+    set:
+      layer: platform
+      components.arc.githubConfigUrl: https://github.com/example
+      components.arc-runners.values: { minRunners: 2 }
+    documentSelector: { path: metadata.name, value: arc-runners }
+    asserts:
+      - equal: { path: spec.source.helm.valuesObject.minRunners, value: 2 }
+      - equal: { path: spec.source.helm.valuesObject.maxRunners, value: 5 }
+  - it: values for a chart that follows another don't install it
+    set: { layer: platform, components.arc-runners.values: { minRunners: 2 } }
+    asserts:
+      - hasDocuments: { count: 0 }
+  - it: a misspelled top-level key fails to render, instead of dropping every opt-in component
+    set: { layer: platform, component: { keda: {} } }
+    asserts:
+      - failedTemplate: { errorPattern: "unknown key: component; " }
+  - it: a chart that follows another, with nothing set, is told what it takes
+    set: { layer: cluster, components.arc-runners: {} }
+    asserts:
+      - failedTemplate: { errorPattern: "components.arc-runners takes only values" }
+  - it: agent-sandbox at a commit keeps the catalog's image, since commits have none published
+    set:
+      layer: platform
+      components.agent-sandbox.version: 0123456789abcdef0123456789abcdef01234567
+    documentSelector: { path: metadata.name, value: agent-sandbox }
+    asserts:
+      - matchRegex: { path: spec.source.helm.valuesObject.image.tag, pattern: '^v\d+\.\d+\.\d+$' }

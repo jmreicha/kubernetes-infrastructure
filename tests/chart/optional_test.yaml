@@ -1,15 +1,15 @@
-# Opt-in catalog entries (enable), the same in every layer.
+# Opt-in catalog entries, installed when listed in components, the same in every layer.
 suite: optional
 templates: [templates/applications.yaml]
 tests:
   - it: an opt-in component is off by default
-    values: [../../examples/baremetal-complete.yaml]
-    set: { layer: core, enable: [longhorn], pullThroughCacheIp: "" }
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core }
     asserts:
       - notEqual: { path: metadata.name, value: zot }
   - it: enabling zot renders it as a LoadBalancer on the requested IP
-    values: [../../examples/baremetal-complete.yaml]
-    set: { layer: core, enable: [longhorn, zot], pullThroughCacheIp: 10.10.0.5 }
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.zot: { ip: 10.10.0.5 } }
     documentSelector: { path: metadata.name, value: zot }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.service.type, value: LoadBalancer }
@@ -18,21 +18,21 @@ tests:
           value: 10.10.0.5
       - equal: { path: spec.source.helm.valuesObject.persistence, value: true }
   - it: zot mirrors each upstream registry on demand under its host name
-    values: [../../examples/baremetal-complete.yaml]
-    set: { layer: core, enable: [longhorn, zot], pullThroughCacheIp: 10.10.0.5 }
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.zot: { ip: 10.10.0.5 } }
     documentSelector: { path: metadata.name, value: zot }
     asserts:
       - matchRegex:
           path: 'spec.source.helm.valuesObject.configFiles["config.json"]'
           pattern: '"urls":\s*\["https://registry-1.docker.io"\],\s*"onDemand":\s*true,\s*"tlsVerify":\s*true,\s*"content":\s*\[\{"prefix":\s*"\*\*",\s*"destination":\s*"/docker.io"\}\]'
   - it: no platform component is installed unless enabled
-    values: [../../examples/eks-complete.yaml]
-    set: { layer: platform, enable: [] }
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: platform }
     asserts:
       - hasDocuments: { count: 0 }
   - it: the enabled storage is the only one installed
-    values: [../../examples/baremetal-complete.yaml]
-    set: { layer: core, enable: [local-path-provisioner], pullThroughCacheIp: "" }
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core }
     asserts:
       - containsDocument:
           kind: Application
@@ -44,26 +44,26 @@ tests:
     values: [../../examples/eks-complete.yaml]
     set: { layer: cluster, disable: [] }
     asserts:
-      - failedTemplate: { errorPattern: "disable is gone.*list.*enable" }
+      - failedTemplate: { errorPattern: "disable is gone.*components" }
   - it: a leftover disable list fails the bootstrap layer too
     values: [../../examples/eks-complete.yaml]
     set: { layer: bootstrap, disable: [kargo] }
     asserts:
       - failedTemplate: { errorPattern: "disable is gone" }
   - it: bare metal with no storage fails to render, naming the choices
-    values: [../../examples/baremetal-complete.yaml]
-    set: { layer: platform, enable: [strimzi] }
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: platform, provider: baremetal, components.strimzi: {} }
     asserts:
       - failedTemplate:
-          errorPattern: "exactly one default storage: longhorn, rook, or local-path-provisioner in enable, or defaultStorageClass"
+          errorPattern: "exactly one default storage: longhorn, rook, or local-path-provisioner in components, or defaultStorageClass"
   - it: bare metal with two storage choices fails to render
-    values: [../../examples/baremetal-complete.yaml]
-    set: { layer: core, enable: [longhorn, rook] }
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.rook: {} }
     asserts:
       - failedTemplate: { errorPattern: "exactly one default storage" }
   - it: bare metal with its own StorageClass installs none of ours
-    values: [../../examples/baremetal-complete.yaml]
-    set: { layer: core, enable: [], defaultStorageClass: nfs }
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core, provider: baremetal, defaultStorageClass: nfs }
     asserts:
       - notEqual: { path: metadata.name, value: longhorn }
       - notEqual: { path: metadata.name, value: local-path-provisioner }
@@ -75,13 +75,13 @@ tests:
       - notEqual: { path: metadata.name, value: tetragon }
   - it: enabling tetragon renders it in kube-system
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [tetragon] }
+    set: { layer: core, components.tetragon: {} }
     documentSelector: { path: metadata.name, value: tetragon }
     asserts:
       - equal: { path: spec.destination.namespace, value: kube-system }
   - it: enabling falco renders it with the modern eBPF driver
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [falco] }
+    set: { layer: core, components.falco: {} }
     documentSelector: { path: metadata.name, value: falco }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.driver.kind, value: modern_ebpf }
@@ -130,8 +130,7 @@ tests:
     values: [../../examples/eks-minimal.yaml]
     set:
       layer: platform
-      enable: [authentik]
-      authentik: { postgresHost: db.example.com, postgresPort: 25060 }
+      components.authentik: { postgresHost: db.example.com, postgresPort: 25060 }
     documentSelector: { path: metadata.name, value: authentik }
     asserts:
       - equal: { path: spec.destination.namespace, value: authentik }
@@ -148,7 +147,7 @@ tests:
           content: { name: AUTHENTIK_POSTGRESQL__PORT, value: "25060" }
   - it: keycloak uses the seeded Secret and the external Postgres from cluster values
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [keycloak], keycloak: { postgresHost: db.example.com } }
+    set: { layer: platform, components.keycloak: { postgresHost: db.example.com } }
     documentSelector: { path: metadata.name, value: keycloak }
     asserts:
       - equal: { path: spec.source.chart, value: keycloakx }
@@ -159,8 +158,7 @@ tests:
     values: [../../examples/eks-minimal.yaml]
     set:
       layer: platform
-      enable: [oauth2-proxy]
-      oauth2Proxy: { issuerUrl: "https://auth.example.com/application/o/proxy/" }
+      components.oauth2-proxy: { issuerUrl: "https://auth.example.com/application/o/proxy/" }
     documentSelector: { path: metadata.name, value: oauth2-proxy }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.config.existingSecret, value: oauth2-proxy }
@@ -178,8 +176,8 @@ tests:
     values: [../../examples/baremetal-minimal.yaml]
     set:
       layer: core
-      enable: [local-path-provisioner, csi-driver-nfs]
-      nfs: { server: nas.example.com, share: /export/k8s }
+      components.local-path-provisioner: {}
+      components.csi-driver-nfs: { server: nas.example.com, share: /export/k8s }
     documentSelector: { path: metadata.name, value: csi-driver-nfs }
     asserts:
       - equal: { path: spec.destination.namespace, value: kube-system }
@@ -198,8 +196,8 @@ tests:
     set:
       {
         layer: core,
-        enable: [local-path-provisioner, democratic-csi],
-        democraticCsi: { driver: freenas-api-iscsi },
+        components.local-path-provisioner: {},
+        components.democratic-csi: { driver: freenas-api-iscsi },
       }
     documentSelector: { path: metadata.name, value: democratic-csi }
     asserts:
@@ -233,7 +231,7 @@ tests:
       - notEqual: { path: metadata.name, value: grafana }
   - it: kube-prometheus-stack leaves CRDs, Grafana, and kube-state-metrics to other entries
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [kube-prometheus-stack] }
+    set: { layer: core, components.kube-prometheus-stack: {} }
     documentSelector: { path: metadata.name, value: kube-prometheus-stack }
     asserts:
       - equal: { path: spec.destination.namespace, value: monitoring }
@@ -252,7 +250,7 @@ tests:
           }
   - it: victoria-metrics-k8s-stack leaves Grafana and kube-state-metrics to other entries
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [victoria-metrics-k8s-stack] }
+    set: { layer: core, components.victoria-metrics-k8s-stack: {} }
     documentSelector: { path: metadata.name, value: victoria-metrics-k8s-stack }
     asserts:
       - equal: { path: spec.destination.namespace, value: monitoring }
@@ -266,7 +264,7 @@ tests:
       - equal: { path: spec.source.helm.valuesObject.defaultDashboards.enabled, value: false }
   - it: grafana reads the seeded Secret and points at Prometheus
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [kube-prometheus-stack, grafana] }
+    set: { layer: core, components.kube-prometheus-stack: {}, components.grafana: {} }
     documentSelector: { path: metadata.name, value: grafana }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.admin.existingSecret, value: grafana }
@@ -275,7 +273,7 @@ tests:
           value: http://kube-prometheus-stack-prometheus.monitoring:9090
   - it: grafana points at VMSingle with VictoriaMetrics
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [victoria-metrics-k8s-stack, grafana] }
+    set: { layer: core, components.victoria-metrics-k8s-stack: {}, components.grafana: {} }
     documentSelector: { path: metadata.name, value: grafana }
     asserts:
       - equal:
@@ -283,7 +281,7 @@ tests:
           value: http://vmsingle-victoria-metrics-k8s-stack.monitoring:8428
   - it: monitoring is a privileged namespace, for node-exporter
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [kube-prometheus-stack] }
+    set: { layer: core, components.kube-prometheus-stack: {} }
     documentSelector: { path: metadata.name, value: kube-prometheus-stack }
     asserts:
       - equal:
@@ -297,7 +295,7 @@ tests:
       - notEqual: { path: metadata.name, value: arc-runners }
   - it: enabling arc renders the controller before its runners
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [arc], arc: { githubConfigUrl: https://github.com/example } }
+    set: { layer: platform, components.arc: { githubConfigUrl: https://github.com/example } }
     asserts:
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: arc, any: true }
@@ -305,7 +303,7 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: arc-runners, any: true }
   - it: arc runners register as the cluster with the seeded GitHub App in Kubernetes mode
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [arc], arc: { githubConfigUrl: https://github.com/example } }
+    set: { layer: platform, components.arc: { githubConfigUrl: https://github.com/example } }
     documentSelector: { path: metadata.name, value: arc-runners }
     asserts:
       - equal: { path: spec.destination.namespace, value: arc-runners }
@@ -326,8 +324,8 @@ tests:
     set:
       {
         layer: platform,
-        enable: [arc],
-        arc: { githubConfigUrl: https://github.com/example, maxRunners: 12 },
+
+        components.arc: { githubConfigUrl: https://github.com/example, maxRunners: 12 },
       }
     documentSelector: { path: metadata.name, value: arc-runners }
     asserts:
@@ -339,7 +337,7 @@ tests:
       - notEqual: { path: metadata.name, value: openbao }
   - it: openbao runs three Raft replicas with no injector, after the default StorageClass exists
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [openbao] }
+    set: { layer: platform, components.openbao: {} }
     documentSelector: { path: metadata.name, value: openbao }
     asserts:
       - equal: { path: spec.destination.namespace, value: openbao }
@@ -349,7 +347,7 @@ tests:
       - equal: { path: spec.source.helm.valuesObject.server.ha.raft.enabled, value: true }
   - it: openbao auto-unseals from the seeded key and joins and self-initializes
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [openbao] }
+    set: { layer: platform, components.openbao: {} }
     documentSelector: { path: metadata.name, value: openbao }
     asserts:
       - contains:
@@ -385,7 +383,7 @@ tests:
       - notEqual: { path: metadata.name, value: tailscale-operator }
   - it: tailscale-operator joins the tailnet under the cluster's name, with the API proxy off
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [tailscale-operator] }
+    set: { layer: platform, components.tailscale-operator: {} }
     documentSelector: { path: metadata.name, value: tailscale-operator }
     asserts:
       - equal: { path: spec.destination.namespace, value: tailscale }
@@ -409,7 +407,7 @@ tests:
       - notEqual: { path: metadata.name, value: chaos-mesh }
   - it: chaos-mesh targets only annotated namespaces, on containerd, with cert-manager certs
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [chaos-mesh] }
+    set: { layer: platform, components.chaos-mesh: {} }
     documentSelector: { path: metadata.name, value: chaos-mesh }
     asserts:
       - equal: { path: spec.destination.namespace, value: chaos-mesh }
@@ -437,7 +435,7 @@ tests:
           }
   - it: chaos-mesh ignores the random rollme annotation, so pods don't restart on every sync
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [chaos-mesh] }
+    set: { layer: platform, components.chaos-mesh: {} }
     documentSelector: { path: metadata.name, value: chaos-mesh }
     asserts:
       - contains:
@@ -461,21 +459,21 @@ tests:
       - contains: { path: spec.syncPolicy.syncOptions, content: RespectIgnoreDifferences=true }
   - it: agentgateway brings its CRDs one wave earlier
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [agentgateway] }
+    set: { layer: platform, components.agentgateway: {} }
     documentSelector: { path: metadata.name, value: agentgateway-crds }
     asserts:
       - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "3" }
       - equal: { path: spec.source.chart, value: agentgateway-crds }
   - it: agentgateway installs after its CRDs, from the OCI registry as Argo CD names it
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [agentgateway] }
+    set: { layer: platform, components.agentgateway: {} }
     documentSelector: { path: metadata.name, value: agentgateway }
     asserts:
       - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "4" }
       - equal: { path: spec.source.repoURL, value: cr.agentgateway.dev/charts }
   - it: neither AI gateway is offered on doks, which this project gives no Gateway API CRDs
     values: [../../examples/doks-minimal.yaml]
-    set: { layer: platform, enable: [agentgateway] }
+    set: { layer: platform, components.agentgateway: {} }
     asserts:
       - hasDocuments: { count: 0 }
   - it: envoy gateway calls no extension by default
@@ -486,7 +484,7 @@ tests:
       - notExists: { path: spec.source.helm.valuesObject }
   - it: enabling envoy-ai-gateway has Envoy Gateway call it, with a timeout, failing closed
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [envoy-ai-gateway] }
+    set: { layer: core, components.envoy-ai-gateway: {} }
     documentSelector: { path: metadata.name, value: envoy-gateway }
     asserts:
       - equal:
@@ -521,20 +519,20 @@ tests:
             post: [Translation, Cluster, Route]
   - it: envoy gateway on doks isn't rendered, even with envoy-ai-gateway enabled
     values: [../../examples/doks-minimal.yaml]
-    set: { layer: core, enable: [envoy-ai-gateway] }
+    set: { layer: core, components.envoy-ai-gateway: {} }
     asserts:
       - notEqual: { path: metadata.name, value: envoy-gateway }
       - notEqual: { path: metadata.name, value: envoy-ai-gateway }
       - notEqual: { path: metadata.name, value: envoy-ai-gateway-crds }
   - it: envoy-ai-gateway's CRDs sync before its controller
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [envoy-ai-gateway] }
+    set: { layer: core, components.envoy-ai-gateway: {} }
     documentSelector: { path: metadata.name, value: envoy-ai-gateway-crds }
     asserts:
       - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "1" }
   - it: no envoy-ai-gateway render generates a certificate or a seed
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [envoy-ai-gateway] }
+    set: { layer: core, components.envoy-ai-gateway: {} }
     documentSelector: { path: metadata.name, value: envoy-ai-gateway }
     asserts:
       - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "2" }
@@ -553,7 +551,7 @@ tests:
           }
   - it: agent-sandbox installs from its git repo, with templates, claims, and warm pools, on every provider
     values: [../../examples/doks-minimal.yaml]
-    set: { layer: platform, enable: [agent-sandbox] }
+    set: { layer: platform, components.agent-sandbox: {} }
     documentSelector: { path: metadata.name, value: agent-sandbox }
     asserts:
       - equal: { path: spec.source.path, value: helm }

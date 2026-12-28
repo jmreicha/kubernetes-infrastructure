@@ -4,6 +4,7 @@ rules:
     unresolved-reference:
       except-paths:
         - data.catalog # cluster/values.yaml catalog, passed with conftest --data
+        - data.replacedKeys # the same file, passed the same way
   style:
     line-length:
       max-line-length: 140

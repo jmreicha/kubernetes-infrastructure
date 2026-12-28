@@ -19,7 +19,7 @@ values_rows() {
 @test "every opt-in entry is enabled in at least one example, so the checks render it" {
   opt_in=$(yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | sort)
   [ -n "$opt_in" ]
-  missing=$(comm -23 <(echo "$opt_in") <(yq -N '.enable // [] | .[]' examples/*.yaml | sort -u))
+  missing=$(comm -23 <(echo "$opt_in") <(yq -N '.components // {} | keys | .[]' examples/*.yaml | sort -u))
   [ -z "$missing" ] || {
     echo "enabled in no example: $missing"
     return 1
@@ -30,16 +30,32 @@ values_rows() {
 settings_for() { # provider
   local skip
   case $1 in
-    eks) skip='lbIpPool|pullThroughCacheIp|nfs|democraticCsi|defaultStorageClass' ;;
+    eks) skip='lbIpPool|defaultStorageClass' ;;
     baremetal) skip='region|vpcId' ;;
-    doks) skip='apiServerHost|apiServerPort|region|vpcId|lbIpPool|pullThroughCacheIp|nfs|democraticCsi|defaultStorageClass' ;;
+    doks) skip='apiServerHost|apiServerPort|region|vpcId|lbIpPool|defaultStorageClass' ;;
   esac
-  sed -n '/^allowed_keys := {/,/^}/p' policies/values.rego | grep -oE '"[a-zA-Z]+"' | tr -d '"' | grep -vxE "$skip" | sort
+  yq '.clusterKeys[]' cluster/values.yaml | grep -vxE "$skip" | sort
+}
+
+@test "the chart and the values policy accept the same cluster keys" {
+  policy=$(sed -n '/^allowed_keys := {/,/^}/p' policies/values.rego | grep -oE '"[a-zA-Z]+"' | tr -d '"' | sort)
+  [ -n "$policy" ]
+  diff <(echo "$policy") <(yq '.clusterKeys[]' cluster/values.yaml | sort)
+}
+
+@test "the chart accepts every key it defines" {
+  keys=$(yq '[.clusterKeys[], .chartKeys[]] | .[]' cluster/values.yaml)
+  for key in $(yq 'keys | .[]' cluster/values.yaml); do
+    grep -qxF "$key" <<<"$keys" || {
+      echo "$key is in neither clusterKeys nor chartKeys"
+      return 1
+    }
+  done
 }
 
 @test "each complete example shows exactly the settings its provider supports, set or commented out" {
   for p in eks baremetal doks; do
-    [ "$(settings_for $p | wc -l)" -gt 10 ]
+    [ "$(settings_for $p | wc -l)" -gt 5 ]
     diff <(settings_for $p) <(grep -oE '^(# )?[a-zA-Z]+:' "examples/$p-complete.yaml" | tr -d '#: ' | sort -u)
   done
 }
@@ -48,22 +64,27 @@ settings_for() { # provider
   for p in eks baremetal doks; do
     offered=$(p=$p yq '.catalog[] | select(.optIn and (.providers | contains([strenv(p)]))) | .name' cluster/values.yaml | sort)
     [ -n "$offered" ]
-    diff <(echo "$offered") <(sed -n '/^enable:/,/^[a-z]/p' "examples/$p-complete.yaml" | grep -oE '^  (# )?- [a-z0-9-]+' | sed 's/.*- //' | sort)
+    shown=$(uncommented $p | yq '.components | keys | .[]' | sort)
+    # An always-installed entry may be shown too, to change it.
+    optional=$(yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | sort)
+    diff <(echo "$offered") <(comm -12 <(echo "$shown") <(echo "$optional"))
   done
 }
 
 # The complete example with every commented-out setting and entry turned on, conflicts included.
-uncommented() { sed -E 's/^( *)# ( *(- [a-z0-9-]+( |$)|[a-z][a-zA-Z0-9]*:( |$)))/\1\2/' "examples/$1-complete.yaml"; }
+uncommented() { sed -E 's/^( *)# ( *[a-z][a-zA-Z0-9-]*:( |$))/\1\2/' "examples/$1-complete.yaml"; }
 
 # Entries that can't be enabled together, one group per line.
 conflicts='kube-prometheus-stack victoria-metrics-k8s-stack
 longhorn rook local-path-provisioner
 argocd-agent argocd-agent-principal'
 
+opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | grep -xF "$(yq '.components | keys | .[]')"; }
+
 @test "a complete example leaves an entry off only when a conflicting one is enabled" {
   for p in eks baremetal doks; do
-    on=$(yq '.enable[]' "examples/$p-complete.yaml")
-    for name in $(uncommented $p | yq '.enable[]' | grep -vxF "$on"); do
+    on=$(yq '.components | keys | .[]' "examples/$p-complete.yaml")
+    for name in $(uncommented $p | opt_in_of | grep -vxF "$on"); do
       group=$(grep -wE "$name" <<<"$conflicts" | tr ' ' '\n')
       [ -n "$group" ] && grep -qxF "$group" <<<"$on" || {
         echo "$p-complete.yaml leaves $name off, but nothing it enables conflicts with it"
@@ -75,21 +96,20 @@ argocd-agent argocd-agent-principal'
 
 @test "every commented-out choice in a complete example is valid once swapped in" {
   for p in eks baremetal doks; do
-    on=$(yq '.enable[]' "examples/$p-complete.yaml")
-    off=$(uncommented $p | yq '.enable[]' | grep -vxF "$on")
+    on=$(yq '.components | keys | .[]' "examples/$p-complete.yaml")
+    off=$(uncommented $p | yq '.components | keys | .[]' | grep -vxF "$on")
     [ -n "$off" ]
     choices=$off
     [ $p != baremetal ] || choices+=$'\ndefaultStorageClass'
     for name in $choices; do
       # defaultStorageClass replaces the same entries that longhorn does.
       group=$(grep -wE "${name/defaultStorageClass/longhorn}" <<<"$conflicts" | tr ' ' '\n')
-      enable=$(
-        grep -vxF "$group" <<<"$on"
+      keep=$(
+        if [ -n "$group" ]; then grep -vxF "$group" <<<"$on"; else echo "$on"; fi
         [ $name = defaultStorageClass ] || echo "$name"
       )
-      uncommented $p | enable=$enable yq '.enable = (strenv(enable) | split("\n"))' >"$BATS_TEST_TMPDIR/$p-complete.yaml"
+      uncommented $p | keep=$keep yq '.components |= pick(strenv(keep) | split("\n"))' >"$BATS_TEST_TMPDIR/$p-complete.yaml"
       [ $name = defaultStorageClass ] || yq -i 'del(.defaultStorageClass)' "$BATS_TEST_TMPDIR/$p-complete.yaml"
-      grep -qx argocd-agent <<<"$enable" || yq -i 'del(.argocdAgent)' "$BATS_TEST_TMPDIR/$p-complete.yaml"
       run scripts/check-values "$BATS_TEST_TMPDIR/$p-complete.yaml"
       [ "$status" -eq 0 ] || {
         echo "$p with $name: $output"
@@ -99,16 +119,17 @@ argocd-agent argocd-agent-principal'
   done
 }
 
-@test "a complete example shows every field of its settings that the spec or another example has" {
-  fields() { uncommented "$1" | yq -o json | jq -r 'paths | map(select(type == "string")) | select(length > 1) | join(".")' | sort -u; }
-  fields eks >"$BATS_TEST_TMPDIR/all"
-  fields baremetal >>"$BATS_TEST_TMPDIR/all"
-  fields doks >>"$BATS_TEST_TMPDIR/all"
-  # The spec names nested fields too, so one missing from every example still counts.
-  grep -oE '`[a-z][A-Za-z]*\.[A-Za-z]+`' docs/spec/values.yass.yaml | tr -d '`' >>"$BATS_TEST_TMPDIR/all"
+@test "a complete example shows every setting of its components that the policy accepts" {
+  # Give every entry a bogus key: the policy's message then lists the keys it accepts there.
+  yq -o json '{"clusterName": "all", "components": (.catalog | map({"key": .name, "value": {"bogus": 1}}) | from_entries)}' cluster/values.yaml >"$BATS_TEST_TMPDIR/all.json"
+  run scripts/check-values "$BATS_TEST_TMPDIR/all.json"
+  accepted=$(sed -nE 's/.*components\.([a-z0-9-]+): unknown key bogus; allowed: \[(.*)\].*/\1 \2/p' <<<"$output" | tr -d '",' \
+    | while read -r name keys; do for key in $keys; do echo "$name $key"; done; done | grep -vE ' (version|monitor|values)$')
+  [ "$(wc -l <<<"$accepted")" -gt 10 ]
   for p in eks baremetal doks; do
-    settings=$(settings_for $p)
-    missing=$(comm -23 <(sort -u "$BATS_TEST_TMPDIR/all" | grep -E "^($(tr '\n' '|' <<<"$settings" | sed 's/|$//'))\.") <(fields $p))
+    offered=$(p=$p yq '.catalog[] | select(.providers | contains([strenv(p)])) | .name' cluster/values.yaml)
+    missing=$(comm -23 <(grep -E "^($(tr '\n' '|' <<<"$offered" | sed 's/|$//')) " <<<"$accepted" | sort) \
+      <(uncommented $p | yq -o json .components | jq -r 'to_entries[] | .key as $c | .value | keys[] | "\($c) \(.)"' | sort))
     [ -z "$missing" ] || {
       echo "$p-complete.yaml leaves out: $missing"
       return 1
@@ -116,39 +137,53 @@ argocd-agent argocd-agent-principal'
   done
 }
 
+@test "a complete example shows version, monitor, and values" {
+  for p in eks baremetal doks; do
+    for key in version monitor values; do
+      [ "$(uncommented $p | key=$key yq '[.components[] | select(has(strenv(key)))] | length')" -gt 0 ]
+    done
+  done
+}
+
 @test "the Catalog's install column matches how the chart decides" {
   spec=$(yq -N 'select(.design == "Catalog") | .content | to_entries | .[] | .key + " " + (.value.install | sub("^with .*"; "with"))' root.yass.yaml | sort)
-  chart=$(yq '.catalog' cluster/values.yaml -o json | jq -r '.[] | .name + " " + (if .optIn then "enable" elif .when then "with" else "always" end)' | sort)
+  chart=$(yq '.catalog' cluster/values.yaml -o json | jq -r '.[] | .name + " " + (if .optIn then "opt-in" elif .when or .follows then "with" else "always" end)' | sort)
   [ -n "$spec" ]
   diff <(echo "$spec") <(echo "$chart")
 }
 
-@test "a CRDs entry is pinned to the same release as the controller it serves" {
-  n=0
-  for crds in $(yq '.catalog[].name | select(test("-crds$"))' cluster/values.yaml); do
-    main=${crds%-crds}
-    versions=$(crds=$crds main=$main yq '.catalog[] | select(.name == strenv(crds) or .name == strenv(main)) | .version' cluster/values.yaml)
-    # prometheus-operator-crds serves other charts, so it has no controller entry.
-    [ "$(wc -l <<<"$versions")" -eq 2 ] || continue
-    n=$((n + 1))
+@test "an entry is pinned to the same release as the entry it follows" {
+  pairs=$(yq '.catalog[] | select(.follows) | .name + " " + .follows' cluster/values.yaml)
+  [ -n "$pairs" ]
+  while read -r name lead; do
+    versions=$(name=$name lead=$lead yq '.catalog[] | select(.name == strenv(name) or .name == strenv(lead)) | .version' cluster/values.yaml)
+    [ "$(wc -l <<<"$versions")" -eq 2 ]
     [ "$(sort -u <<<"$versions" | wc -l)" -eq 1 ] || {
-      echo "$crds and $main differ: $versions"
+      echo "$name and $lead differ: $versions"
       return 1
     }
+  done <<<"$pairs"
+}
+
+@test "a CRDs entry follows the controller it serves" {
+  for crds in $(yq '.catalog[].name | select(test("-crds$"))' cluster/values.yaml); do
+    main=${crds%-crds}
+    # prometheus-operator-crds serves other charts, so it has no controller entry.
+    [ -n "$(main=$main yq '.catalog[] | select(.name == strenv(main)) | .name' cluster/values.yaml)" ] || continue
+    [ "$(crds=$crds yq '.catalog[] | select(.name == strenv(crds)) | .follows' cluster/values.yaml)" = "$main" ]
   done
-  [ "$n" -gt 0 ]
 }
 
 @test "agent-sandbox runs the controller image of the release its chart comes from" {
   pin=$(yq '.catalog[] | select(.name == "agent-sandbox") | .version' cluster/values.yaml)
-  tag=$(helm template c cluster -f examples/doks-minimal.yaml --set 'layer=platform,enable={agent-sandbox}' | yq 'select(.metadata.name == "agent-sandbox" and .kind == "Application") | .spec.source.helm.valuesObject.image.tag')
+  tag=$(helm template c cluster -f examples/doks-minimal.yaml --set layer=platform --set-json 'components.agent-sandbox={}' | yq 'select(.metadata.name == "agent-sandbox" and .kind == "Application") | .spec.source.helm.valuesObject.image.tag')
   [ -n "$pin" ]
   [ "$tag" = "$pin" ]
 }
 
 @test "an entry the Catalog installs with others names what its condition checks" {
   while read -r name with; do
-    when=$(name=$name yq '.catalog[] | select(.name == strenv(name)) | .when' cluster/values.yaml)
+    when=$(name=$name yq '.catalog[] | select(.name == strenv(name)) | .when // .follows' cluster/values.yaml)
     case $when in
       *apps.metricsStack*) when=$(sed -n '/define "apps.metricsStack"/,/end -}}$/p' cluster/templates/_helpers.tpl) ;;
     esac
@@ -177,8 +212,8 @@ argocd-agent argocd-agent-principal'
         return 1
       fi
     done
-    for name in $(yq '.enable // [] | .[]' "$f"); do
-      name=$name yq '.enable -= [strenv(name)]' "$f" >"$BATS_TEST_TMPDIR/less.yaml"
+    for name in $(yq '.components // {} | keys | .[]' "$f"); do
+      name=$name yq 'del(.components[strenv(name)])' "$f" >"$BATS_TEST_TMPDIR/less.yaml"
       if scripts/check-values "$BATS_TEST_TMPDIR/less.yaml" >/dev/null; then
         echo "$f doesn't need $name"
         return 1
@@ -213,7 +248,7 @@ generate_with() {
 }
 
 @test "the catalog page generator rejects a bad row, naming it, and leaves the page alone" {
-  for change in 's/, +about: "[^"]*"//' 's/install: "enable"/install: "enabled"/' 's/providers: "baremetal"/providers: "baremtal"/'; do
+  for change in 's/, +about: "[^"]*"//' 's/install: "opt-in"/install: "optin"/' 's/providers: "baremetal"/providers: "baremtal"/'; do
     generate_with "$change"
     # A change that matches nothing would test the good row.
     if cmp -s root.yass.yaml "$repo/root.yass.yaml"; then

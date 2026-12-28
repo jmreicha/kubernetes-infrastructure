@@ -1,4 +1,5 @@
 {{- /* kubechecks' Argo CD API token (docs/spec/platform): generated once by a Job, before kubechecks syncs. */ -}}
+{{- include "apps.checkValues" . -}}
 {{- $entry := dict }}
 {{- range .Values.catalog }}{{ if eq .name "kubechecks" }}{{ $entry = . }}{{ end }}{{ end }}
 {{- if and (eq .Values.layer "platform") $entry (eq (include "apps.enabled" (dict "entry" $entry "root" $)) "true") }}

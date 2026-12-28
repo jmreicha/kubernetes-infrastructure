@@ -11,7 +11,7 @@ tests:
       - notExists: { path: metadata.labels.monitored }
   - it: with a stack, a default-on entry gets its monitor values and label
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [kube-prometheus-stack] }
+    set: { layer: core, components.kube-prometheus-stack: {} }
     documentSelector: { path: metadata.name, value: cert-manager }
     asserts:
       - equal:
@@ -19,51 +19,57 @@ tests:
       - equal: { path: metadata.labels.monitored, value: "true" }
   - it: monitor values merge over the entry's own values
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [kube-prometheus-stack] }
+    set: { layer: core, components.kube-prometheus-stack: {} }
     documentSelector: { path: metadata.name, value: cert-manager }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.crds.enabled, value: true }
   - it: kube-state-metrics is monitored by default
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [victoria-metrics-k8s-stack] }
+    set: { layer: core, components.victoria-metrics-k8s-stack: {} }
     documentSelector: { path: metadata.name, value: kube-state-metrics }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.prometheus.monitor.enabled, value: true }
-  - it: monitor.add turns on an entry that is off by default
-    values: [../../examples/eks-complete.yaml]
-    set: { layer: platform, enable: [keda, kube-prometheus-stack], monitor: { add: [keda] } }
+  - it: "monitor: true turns on an entry that is off by default"
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: platform, components.keda.monitor: true, components.kube-prometheus-stack: {} }
     documentSelector: { path: metadata.name, value: keda }
     asserts:
       - equal: { path: metadata.labels.monitored, value: "true" }
-  - it: an entry off by default stays off unless added
-    values: [../../examples/eks-complete.yaml]
-    set: { layer: platform, enable: [keda, kube-prometheus-stack], monitor: { add: [] } }
+  - it: an entry off by default stays off unless asked for
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: platform, components.keda: {}, components.kube-prometheus-stack: {} }
     documentSelector: { path: metadata.name, value: keda }
     asserts:
       - notExists: { path: metadata.labels.monitored }
-  - it: monitor.remove turns off a default-on entry
+  - it: "monitor: false turns off a default-on entry"
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: cluster, enable: [kube-prometheus-stack], monitor: { remove: [cilium] } }
+    set: { layer: cluster, components.cilium.monitor: false, components.kube-prometheus-stack: {} }
     documentSelector: { path: metadata.name, value: cilium }
+    asserts:
+      - notExists: { path: metadata.labels.monitored }
+  - it: "rook's monitor also covers its cluster chart"
+    values: [../../examples/baremetal-rook.yaml]
+    set: { layer: core, components.rook.monitor: false, components.kube-prometheus-stack: {} }
+    documentSelector: { path: metadata.name, value: rook-ceph-cluster }
     asserts:
       - notExists: { path: metadata.labels.monitored }
   - it: skipMonitors, used by bootstrap, leaves every monitor out
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: cluster, enable: [kube-prometheus-stack], skipMonitors: true }
+    set: { layer: cluster, components.kube-prometheus-stack: {}, skipMonitors: true }
     documentSelector: { path: metadata.name, value: cilium }
     asserts:
       - notExists: { path: metadata.labels.monitored }
       - notExists: { path: spec.source.helm.valuesObject.prometheus.serviceMonitor }
   - it: the prometheus-operator CRDs come with the bootstrap layer in wave 0
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: cluster, enable: [victoria-metrics-k8s-stack] }
+    set: { layer: cluster, components.victoria-metrics-k8s-stack: {} }
     documentSelector: { path: metadata.name, value: prometheus-operator-crds }
     asserts:
       - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "0" }
       - equal: { path: spec.project, value: core }
   - it: Prometheus accepts OTLP metrics and labels them with the sending pod
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [kube-prometheus-stack] }
+    set: { layer: core, components.kube-prometheus-stack: {} }
     documentSelector: { path: metadata.name, value: kube-prometheus-stack }
     asserts:
       - equal:

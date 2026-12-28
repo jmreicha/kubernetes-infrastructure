@@ -9,32 +9,33 @@ page=$({
 
 # Component catalog
 
-Every component this platform can install, by category. To turn on one marked `enable`, add its name to
-the cluster's values file, and to turn it off, remove the name:
+Every component this platform can install, by category. To turn on one marked **Opt-in**, list it in
+the cluster's values file, and to turn it off, remove it:
 
 ```yaml
-enable:
-  - grafana
-  - velero
+components:
+  grafana: {}
+  keda:
+    version: <chart version>
 ```
 
-Some also need settings or a Secret. `examples/<provider>-complete.yaml` shows them next to each component.
+Without `version`, a component runs the version pinned in `cluster/values.yaml`. An always-installed one can be
+listed too, to change it. Some components need settings or a Secret;
+`examples/<provider>-complete.yaml` shows them in place.
 
 The **Installed** column says what puts a component on a cluster:
 
 - **Always:** every cluster on its providers has it.
-- **`enable`:** it's off until `enable` lists it.
-- **With another component or setting:** it has no name of its own to enable, and comes with what's named.
-
-Pinned versions are in `cluster/values.yaml`.
+- **Opt-in:** it's off until `components` lists it.
+- **With another component or setting:** it can't be turned on by itself, and comes with what's named.
 M
   yq -N 'select(.design == "Catalog") | .content' root.yass.yaml | yq -o json -I0 '.' | jq -r '
-    {always: "Always", enable: "`enable`"} as $kinds
+    {always: "Always", "opt-in": "Opt-in"} as $kinds
     | {eks: "EKS", baremetal: "bare metal", doks: "DigitalOcean"} as $providers
     | to_entries
     | (.[] | .key as $name | .value
         | if (.about // "") == "" then error("\($name): about is missing")
-          elif (.install // "" | test("^(always|enable|with .+)$") | not) then error("\($name): install must be always, enable, or with ...")
+          elif (.install // "" | test("^(always|opt-in|with .+)$") | not) then error("\($name): install must be always, opt-in, or with ...")
           elif (.providers // "" | split(",") | length == 0 or any(.[]; $providers[.] == null)) then error("\($name): unknown provider in \(.providers)")
           else empty end),
       (group_by(.value.category)[]

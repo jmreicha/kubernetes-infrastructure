@@ -8,6 +8,8 @@ tags:
 links:
   - target: 65
     kind: amends
+  - target: 87
+    kind: amendedby
 ---
 
 # Per-entry monitors with cluster overrides

@@ -52,6 +52,8 @@
         },
         "optIn": { "type": "boolean" },
         "when": { "type": "string" },
+        "kustomize": { "type": "boolean" },
+        "follows": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" },
         "values": { "type": "string" },
         "monitor": { "type": "string" },
         "monitorByDefault": { "type": "boolean" },

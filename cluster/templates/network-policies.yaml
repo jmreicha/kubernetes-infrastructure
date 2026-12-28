@@ -1,4 +1,5 @@
 {{- /* Default-deny ingress per managed namespace, owned by the lowest layer that deploys into it (docs/spec/security). */ -}}
+{{- include "apps.checkValues" . -}}
 {{- $own := dict "cluster" (list "bootstrap") "core" (list "core") "platform" (list "platform") }}
 {{- $lower := dict "cluster" (list) "core" (list "bootstrap") "platform" (list "bootstrap" "core") }}
 {{- /* DigitalOcean manages Cilium on doks; without audit mode these would enforce. */ -}}

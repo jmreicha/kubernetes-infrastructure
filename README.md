@@ -20,7 +20,7 @@ A cluster comes up in three layers, each waiting for the one before it to be Syn
   pinned version, namespace, layer, providers, and sync wave. The chart turns the catalog plus a
   cluster's values into Argo CD Applications.
 - **`clusters/<name>.yaml`** holds the only per-cluster settings: provider (`eks`,
-  `baremetal`, or `doks`), API endpoint, domain, `enable` list, and `op://` references for secrets.
+  `baremetal`, or `doks`), API endpoint, domain, `components`, and `op://` references for secrets.
   It's a Helm values file layered over `cluster/values.yaml` (`helm template cluster/ -f clusters/<name>.yaml`).
   Argo CD renders it from git, so merging a change to it updates the cluster. See `examples/`.
 - **`scripts/bootstrap-cluster`** installs Cilium and Argo CD, seeds the 1Password Connect secrets, and applies a single
@@ -134,40 +134,62 @@ Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back 
 
 ## Common changes
 
-- **Turn components on or off** per cluster, the same way in every layer: `enable: [name]`.
-  Nothing beyond the required components is on by default. Taking a name off the list uninstalls it.
-- **Storage (bare metal):** enable exactly one of `longhorn`, `rook`, or `local-path-provisioner`, or
-  set `defaultStorageClass` to your own. `enable: [csi-driver-nfs]` and `[democratic-csi]` add NFS and
+- **Turn components on or off** per cluster, the same way in every layer: list them under `components`.
+  Nothing beyond the required components is on by default. Removing an entry uninstalls the component.
+- **Change a component on one cluster**, required ones included, in its entry:
+
+  ```yaml
+  components:
+    keda:
+      version: <chart version> # exact; without it, the catalog's version runs
+      monitor: true # needs a metrics stack
+      values: # anything the chart accepts, merged over this project's values
+        operator:
+          replicaCount: 2
+  ```
+
+  The cluster's `values` win, and a list replaces the whole list. CI here checks only the catalog's versions and
+  values, so check your own. Never put a secret in `values`; reference a Secret from the config folder.
+
+- **Storage (bare metal):** list exactly one of `longhorn`, `rook`, or `local-path-provisioner`, or
+  set `defaultStorageClass` to your own. `csi-driver-nfs` and `democratic-csi` add NFS and
   iSCSI StorageClasses next to the default one.
-- **Upgrading from a release that had `disable`:** every cluster has to do this, even one that never set
-  `disable`. Newer releases install nothing optional by default, and Argo CD uninstalls what `enable`
-  doesn't list. For a cluster pinned to a release
-  with its values in another repo (`valuesRepo`), go in this order, because the old chart installs
-  Longhorn when it reads values without `disable`:
-  1. Commit and push a higher `gitRevision`, keep `disable` if you have it, and add to `enable` every
-     formerly default component you run: `longhorn` or `local-path-provisioner`, `kubevirt`, `cdi`,
-     `keda`, `k6-operator`, `strimzi`, `openeverest`, `atlas-operator`, `crossplane`, `reloader`,
-     `argocd-image-updater`, `kargo`, and `kubechecks`. Wait until the `targetRevision` of
-     `root-core` and `root-platform` is the new release. With `disable` still there they report an error and change nothing.
-  2. Delete `disable` in your copy, and rerun bootstrap with `--no-wait` before you push. That moves the
+- **Upgrading from a release that had `enable` or `disable`:** every cluster has to do this.
+  `components` replaces both, along with `monitor`, `pullThroughCacheIp`, and the settings blocks such as
+  `velero`. The new chart names each old key and what to write instead.
+
+  From a release that had `disable`, even one where you never set it, first list every
+  formerly default component you run: `longhorn` or `local-path-provisioner`, `kubevirt`, `cdi`, `keda`, `k6-operator`, `strimzi`, `openeverest`,
+  `atlas-operator`, `crossplane`, `reloader`, `argocd-image-updater`, `kargo`, and `kubechecks`. Argo CD
+  uninstalls any you leave out, without an error if the file has no old keys.
+
+  For a cluster pinned to a release with its values in another repo (`valuesRepo`), go in this
+  order, because the old chart uninstalls whatever `enable` no longer lists:
+  1. Commit and push a higher `gitRevision` and a full `components` map, and keep every old key. Wait until the
+     `targetRevision` of `root-core` and `root-platform` is the new release. With the old keys still there they
+     report an error and change nothing.
+  2. Delete the old keys in your copy, and rerun bootstrap with `--no-wait` before you push. That moves the
      `cluster` root, which `gitRevision` alone never does.
   3. Commit and push the deletion.
 
   The other two setups differ:
-  - **`valuesRepo` without `gitRevision`:** the cluster tracks `main`, so it upgrades when `main` drops
-    `disable`. Add the `enable` entries before then, and delete `disable` after. Skip the bootstrap rerun.
-  - **Values file in this repo:** the chart and the values come from the same commit, so replace `disable`
-    with the `enable` entries in one commit.
+  - **`valuesRepo` without `gitRevision`:** the cluster tracks `main`, so it upgrades when `main` does. Add
+    `components` before then, and delete the old keys after. Skip the bootstrap rerun.
+  - **Values file in this repo:** the chart and the values come from the same commit, so replace the old keys
+    in one commit.
 
-- **Identity:** `enable: [authentik]`, `[keycloak]`, or `[oauth2-proxy]`, with the settings shown
+- **Going back to a release that had `enable`:** put the old keys back before you lower `gitRevision`. The old
+  chart ignores `components`, so without them Argo CD uninstalls everything opt-in.
+
+- **Identity:** list `authentik`, `keycloak`, or `oauth2-proxy`, with the settings shown
   in the complete examples and their Secrets from the config folder. Authentik and Keycloak need an external Postgres.
-- **Argo CD agent:** `enable: [argocd-agent]` with `argocdAgent.principalAddress` reports a
-  cluster's Argo CD to a hub; the hub sets `enable: [argocd-agent-principal]`. Certificates come
+- **Argo CD agent:** `argocd-agent` with its `principalAddress` and `principalPort` reports a
+  cluster's Argo CD to a hub; the hub lists `argocd-agent-principal`. Certificates come
   from the config folder.
-- **Pull-through cache (bare metal):** `enable: [zot]` plus `pullThroughCacheIp`, then apply
+- **Pull-through cache (bare metal):** list `zot` with its `ip`, then apply
   `scripts/talos-registry-patch clusters/<name>.yaml` to the Talos machine config.
 - **Upgrade a project:** Renovate opens the PR; to do it by hand, bump `version` in
-  `cluster/values.yaml`.
+  `cluster/values.yaml`. To hold back or move one cluster, set `version` in its `components`.
 - **Add a project:** add a catalog entry to `cluster/values.yaml` and to the `Catalog` in
   `root.yass.yaml`, add any per-project rules to the spec under `docs/spec/`, and update the expected
   Applications in `tests/chart/layers_test.yaml`.

@@ -459,8 +459,8 @@ tests:
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: argo-cd, any: true }
   - it: cdi is not installed without kubevirt
-    values: [../../examples/baremetal-complete.yaml]
-    set: { layer: platform, enable: [longhorn, strimzi, cdi] }
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: platform, components.strimzi: {}, components.cdi: {} }
     asserts:
       - hasDocuments: { count: 1 }
       - containsDocument:
@@ -531,8 +531,8 @@ tests:
     asserts:
       - notExists: { path: spec.source.helm.valuesObject.args }
   - it: doks cluster layer renders Argo CD but not Cilium, which DigitalOcean manages
-    values: [../../examples/doks-complete.yaml]
-    set: { layer: cluster, enable: [] }
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: cluster }
     asserts:
       - hasDocuments: { count: 1 }
       - containsDocument: { kind: Application, apiVersion: argoproj.io/v1alpha1, name: argo-cd }

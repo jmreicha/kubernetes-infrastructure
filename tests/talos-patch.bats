@@ -36,7 +36,7 @@ setup() {
 }
 
 zot_values() {
-  yq '.enable = ["zot"] | .pullThroughCacheIp = "10.10.0.5"' examples/baremetal-complete.yaml >"$BATS_TEST_TMPDIR/zot.yaml"
+  yq '.components = {"zot": {"ip": "10.10.0.5"}}' examples/baremetal-complete.yaml >"$BATS_TEST_TMPDIR/zot.yaml"
   echo "$BATS_TEST_TMPDIR/zot.yaml"
 }
 
@@ -56,7 +56,7 @@ zot_values() {
 @test "registry patch needs zot enabled" {
   run scripts/talos-registry-patch examples/baremetal-minimal.yaml
   [ "$status" -ne 0 ]
-  [[ "$output" == *"enable: [zot]"* ]]
+  [[ "$output" == *"components.zot.ip"* ]]
 }
 
 # Applies a patch to a freshly generated Talos config and validates it, offline.

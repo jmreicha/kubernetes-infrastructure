@@ -17,7 +17,7 @@ spec:
         key: lab-velero
         property: repository-password
 ---
-# Only off EKS, or with velero.s3Url: an AWS-style credentials file.
+# Only off EKS, or with components.velero.s3Url: an AWS-style credentials file.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
