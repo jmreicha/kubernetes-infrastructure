@@ -120,12 +120,13 @@ syncPolicy:
 {{- toYaml $out -}}
 {{- end -}}
 
-{{/* Namespaces each layer's charts create beside their own (extraNamespaces), for its AppProject. */}}
-{{- define "apps.extraNamespaces" -}}
+{{/* Namespaces each layer's AppProject allows: {layer: [ns]} for every entry the provider has, installed or not.
+     Argo CD deletes nothing in a namespace the project doesn't list, so a removed component's has to stay. */}}
+{{- define "apps.projectNamespaces" -}}
 {{- $out := dict "bootstrap" (list) "core" (list) "platform" (list) -}}
 {{- range .Values.catalog -}}
-{{- if eq (include "apps.enabled" (dict "entry" . "root" $)) "true" -}}
-{{- $_ := set $out .layer (concat (get $out .layer) (.extraNamespaces | default list) | uniq) -}}
+{{- if has $.Values.provider .providers -}}
+{{- $_ := set $out .layer (concat (get $out .layer) (list .namespace) (.extraNamespaces | default list) | uniq) -}}
 {{- end -}}
 {{- end -}}
 {{- toYaml $out -}}

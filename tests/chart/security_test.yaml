@@ -71,6 +71,44 @@ tests:
             path: spec.destinations,
             content: { server: https://kubernetes.default.svc, namespace: "*" },
           }
+  - it: the core AppProject keeps the namespaces of components the cluster dropped, so Argo CD can empty them
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: cluster, clusterValuesFile: clusters/baremetal.yaml }
+    template: templates/projects.yaml
+    documentSelector: { path: metadata.name, value: core }
+    asserts:
+      - contains:
+          {
+            path: spec.destinations,
+            content: { server: https://kubernetes.default.svc, namespace: envoy-gateway-system },
+          }
+      - contains:
+          {
+            path: spec.destinations,
+            content: { server: https://kubernetes.default.svc, namespace: opentelemetry },
+          }
+      - notContains:
+          {
+            path: spec.destinations,
+            content: { server: https://kubernetes.default.svc, namespace: strimzi },
+          }
+  - it: the platform AppProject keeps the namespaces of components the cluster dropped
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: cluster, clusterValuesFile: clusters/eks-minimal.yaml }
+    template: templates/projects.yaml
+    documentSelector: { path: metadata.name, value: platform }
+    asserts:
+      - contains:
+          {
+            path: spec.destinations,
+            content: { server: https://kubernetes.default.svc, namespace: strimzi },
+          }
+      # kubevirt is bare metal only.
+      - notContains:
+          {
+            path: spec.destinations,
+            content: { server: https://kubernetes.default.svc, namespace: kubevirt },
+          }
   - it: the platform AppProject only sources platform chart repos
     values: [../../examples/baremetal-complete.yaml]
     set: { layer: bootstrap, clusterValuesFile: clusters/baremetal.yaml }

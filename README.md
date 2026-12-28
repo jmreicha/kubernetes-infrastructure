@@ -201,6 +201,10 @@ Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back 
   3. Raise `gitRevision` in the same commit, push it, and rerun bootstrap with `--no-wait`, which moves the `cluster`
      root. A cluster that tracks `main` has no `gitRevision`: do steps 1 and 2 before `main` moves.
 
+  Go straight to v0.10.1 or later. Earlier versions leave a removed component running when it has its own namespace.
+  Every version leaves `agentgateway`, `envoy-ai-gateway`, and `agent-sandbox` running. If that happened, check what is
+  in the component's namespace, then delete the namespace.
+
   Argo CD keeps the CRDs of a component it uninstalls, and what you created with them, but nothing acts on those
   any more. Without `envoy-gateway`, external-dns also deletes the DNS records of your routes.
 
