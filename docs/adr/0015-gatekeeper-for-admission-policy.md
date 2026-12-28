@@ -1,10 +1,13 @@
 ---
 number: 15
-title: "Gatekeeper for admission policy"
+title: Gatekeeper for admission policy
 status: accepted
 date: 2026-10-11
 tags:
   - security
+links:
+  - target: 90
+    kind: amendedby
 ---
 
 # Gatekeeper for admission policy

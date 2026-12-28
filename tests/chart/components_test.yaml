@@ -24,13 +24,6 @@ tests:
     documentSelector: { path: metadata.name, value: cilium }
     asserts:
       - equal: { path: spec.source.targetRevision, value: 9.9.9 }
-  - it: a chart from the same release moves with its component
-    set:
-      layer: platform
-      components.agentgateway.version: v9.9.9
-    documentSelector: { path: metadata.name, value: agentgateway-crds }
-    asserts:
-      - equal: { path: spec.source.targetRevision, value: v9.9.9 }
   - it: arc's runners move with arc
     set:
       layer: platform
@@ -39,28 +32,18 @@ tests:
     documentSelector: { path: metadata.name, value: arc-runners }
     asserts:
       - equal: { path: spec.source.targetRevision, value: 9.9.9 }
-  - it: envoy-ai-gateway's CRDs move with it
-    set: { layer: core, components.envoy-ai-gateway.version: v9.9.9 }
-    documentSelector: { path: metadata.name, value: envoy-ai-gateway-crds }
-    asserts:
-      - equal: { path: spec.source.targetRevision, value: v9.9.9 }
   - it: rook's cluster moves with its operator
     values: [../../examples/baremetal-rook.yaml]
     set: { layer: core, components.rook.version: v9.9.9 }
     documentSelector: { path: metadata.name, value: rook-ceph-cluster }
     asserts:
       - equal: { path: spec.source.targetRevision, value: v9.9.9 }
-  - it: agent-sandbox runs the image of the version it is set to
-    set: { layer: platform, components.agent-sandbox.version: v9.9.9 }
-    documentSelector: { path: metadata.name, value: agent-sandbox }
-    asserts:
-      - equal: { path: spec.source.targetRevision, value: v9.9.9 }
-      - equal: { path: spec.source.helm.valuesObject.image.tag, value: v9.9.9 }
   - it: a chart from git accepts a full commit
+    values: [../../examples/baremetal-minimal.yaml]
     set:
-      layer: platform
-      components.agent-sandbox.version: 0123456789abcdef0123456789abcdef01234567
-    documentSelector: { path: metadata.name, value: agent-sandbox }
+      layer: core
+      components.local-path-provisioner.version: 0123456789abcdef0123456789abcdef01234567
+    documentSelector: { path: metadata.name, value: local-path-provisioner }
     asserts:
       - equal:
           path: spec.source.targetRevision
@@ -91,9 +74,9 @@ tests:
       - failedTemplate:
           { errorPattern: "components.cert-manager changes nothing.*version, monitor, or values" }
   - it: a version on a chart that follows another fails to render
-    set: { layer: cluster, components.agentgateway-crds.version: v9.9.9 }
+    set: { layer: cluster, components.arc-runners.version: 9.9.9 }
     asserts:
-      - failedTemplate: { errorPattern: "components.agentgateway-crds.*components.agentgateway" }
+      - failedTemplate: { errorPattern: "components.arc-runners.*components.arc" }
   - it: values that aren't a mapping fail to render
     set: { layer: cluster, components.keda.values: [a] }
     asserts:
@@ -181,17 +164,23 @@ tests:
       - equal: { path: spec.source.helm.valuesObject.extraArgs, value: [] }
       - equal: { path: spec.source.helm.valuesObject.podLabels.team, value: "" }
   - it: values the cluster doesn't name keep ours
-    set: { layer: platform, components.agent-sandbox.values: { image: { repository: example } } }
-    documentSelector: { path: metadata.name, value: agent-sandbox }
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.local-path-provisioner.values: { storageClass: { name: fast } } }
+    documentSelector: { path: metadata.name, value: local-path-provisioner }
     asserts:
-      - equal: { path: spec.source.helm.valuesObject.image.repository, value: example }
-      - exists: { path: spec.source.helm.valuesObject.image.tag }
-      - equal: { path: spec.source.helm.valuesObject.controller.extensions, value: true }
+      - equal: { path: spec.source.helm.valuesObject.storageClass.name, value: fast }
+      - equal: { path: spec.source.helm.valuesObject.storageClass.defaultClass, value: true }
+      - exists: { path: spec.source.helm.valuesObject.nodePathMap }
   - it: a scalar can replace a mapping of ours
-    set: { layer: platform, components.agent-sandbox.values: { controller: "x" } }
-    documentSelector: { path: metadata.name, value: agent-sandbox }
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.local-path-provisioner.values: { storageClass: "x" } }
+    documentSelector: { path: metadata.name, value: local-path-provisioner }
     asserts:
-      - equal: { path: spec.source.helm.valuesObject.controller, value: x }
+      - equal: { path: spec.source.helm.valuesObject.storageClass, value: x }
+  - it: a removed component fails to render, instead of being uninstalled
+    set: { layer: cluster, components.agentgateway: {} }
+    asserts:
+      - failedTemplate: { errorPattern: "components.agentgateway is not in the catalog" }
   - it: values beat the monitor's
     set:
       layer: core
@@ -227,10 +216,3 @@ tests:
     set: { layer: cluster, components.arc-runners: {} }
     asserts:
       - failedTemplate: { errorPattern: "components.arc-runners takes only values" }
-  - it: agent-sandbox at a commit keeps the catalog's image, since commits have none published
-    set:
-      layer: platform
-      components.agent-sandbox.version: 0123456789abcdef0123456789abcdef01234567
-    documentSelector: { path: metadata.name, value: agent-sandbox }
-    asserts:
-      - matchRegex: { path: spec.source.helm.valuesObject.image.tag, pattern: '^v\d+\.\d+\.\d+$' }

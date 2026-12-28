@@ -27,6 +27,7 @@ The **Installed** column says what puts a component on a cluster:
 
 - **Always:** every cluster on its providers has it.
 - **Opt-in:** it's off until `components` lists it.
+- **Opt-in, or with another component:** it also comes with any of the ones named.
 - **With another component or setting:** it can't be turned on by itself, and comes with what's named.
 M
   yq -N 'select(.design == "Catalog") | .content' root.yass.yaml | yq -o json -I0 '.' | jq -r '
@@ -35,14 +36,15 @@ M
     | to_entries
     | (.[] | .key as $name | .value
         | if (.about // "") == "" then error("\($name): about is missing")
-          elif (.install // "" | test("^(always|opt-in|with .+)$") | not) then error("\($name): install must be always, opt-in, or with ...")
+          elif (.install // "" | test("^(always|opt-in( or with .+)?|with .+)$") | not) then error("\($name): install must be always, opt-in, or with ...")
           elif (.providers // "" | split(",") | length == 0 or any(.[]; $providers[.] == null)) then error("\($name): unknown provider in \(.providers)")
           else empty end),
       (group_by(.value.category)[]
-    | "", "## \(.[0].value.category | if . == "ai" then "AI" else (.[0:1] | ascii_upcase) + .[1:] end)", "",
+    | "", "## \(.[0].value.category | (.[0:1] | ascii_upcase) + .[1:])", "",
       "| Component | What it does | Installed | Layer | Providers |", "| --- | --- | --- | --- | --- |",
       (sort_by(.key)[] | .value as $v
-        | ($v.install | $kinds[.] // ("With " + (ltrimstr("with ") | split(" or ") | map("`\(.)`") | join(" or ")))) as $install
+        | ($v.install | $kinds[.] // ((if startswith("opt-in or ") then "Opt-in, or with " else "With " end)
+            + (ltrimstr("opt-in or ") | ltrimstr("with ") | split(" or ") | map("`\(.)`") | join(" or ")))) as $install
         | ($v.providers | split(",") | if length == ($providers | length) then "All" else map($providers[.]) | join(", ") end) as $on
         | "| `\(.key)` | \($v.about) | \($install) | \($v.layer) | \($on) |"))'
 } | oxfmt --stdin-filepath="$out")

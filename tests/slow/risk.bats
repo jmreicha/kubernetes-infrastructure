@@ -11,10 +11,18 @@ setup() {
   [ "$status" -eq 0 ]
 }
 
-@test "dropping cert-manager fails on its deleted CRDs" {
-  yq -i 'del(.catalog[] | select(.name == "cert-manager"))' "$repo/cluster/values.yaml"
+@test "a chart that stops rendering its CRDs fails, because Argo CD prunes them" {
+  yq -i '(.catalog[] | select(.name == "external-secrets") | .values) = "installCRDs: false\n"' "$repo/cluster/values.yaml"
   run "$repo/scripts/verify-risk" HEAD "$BATS_TEST_TMPDIR/out"
   [ "$status" -ne 0 ]
   echo "$output" >"$BATS_TEST_TMPDIR/log"
-  grep -E "FAIL.*deletes cert-manager/CustomResourceDefinition/" "$BATS_TEST_TMPDIR/log"
+  grep -E "FAIL.*deletes external-secrets/CustomResourceDefinition/" "$BATS_TEST_TMPDIR/log"
+}
+
+@test "dropping a whole component passes, and reports the CRDs it leaves behind" {
+  yq -i 'del(.catalog[] | select(.name == "external-secrets"))' "$repo/cluster/values.yaml"
+  run "$repo/scripts/verify-risk" HEAD "$BATS_TEST_TMPDIR/out"
+  [ "$status" -eq 0 ]
+  echo "$output" >"$BATS_TEST_TMPDIR/log"
+  grep -E "WARN.*stops managing external-secrets/CustomResourceDefinition/" "$BATS_TEST_TMPDIR/log"
 }

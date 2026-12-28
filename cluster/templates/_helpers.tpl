@@ -41,6 +41,18 @@
 {{- end -}}
 {{- end -}}
 {{- end -}}
+{{- if not (kindIs "bool" $v.externalCni) }}{{ fail "externalCni must be true or false" }}{{ end -}}
+{{- if and $v.externalCni (eq $v.provider "doks") -}}
+{{- fail "externalCni is not allowed on doks; DigitalOcean manages the CNI there" -}}
+{{- end -}}
+{{- if and $v.externalCni (hasKey $v.components "zot") -}}
+{{- fail "zot needs cilium, which gives it components.zot.ip; it can't be used with externalCni" -}}
+{{- end -}}
+{{- if ne $v.provider "doks" -}}
+{{- if eq (hasKey $v.components "cilium") $v.externalCni -}}
+{{- fail "eks and bare metal need exactly one CNI: cilium in components, or externalCni: true when the cluster brings its own" -}}
+{{- end -}}
+{{- end -}}
 {{- if eq $v.provider "baremetal" -}}
 {{- $storage := list -}}
 {{- range list "longhorn" "rook" "local-path-provisioner" }}{{ if hasKey $v.components . }}{{ $storage = append $storage . }}{{ end }}{{ end -}}
@@ -51,14 +63,25 @@
 {{- end -}}
 {{- end -}}
 
-{{/* Whether a catalog entry is installed: its provider, being listed when optIn, the entry it follows, and its `when` template. */}}
+{{/* Whether a catalog entry is installed: its provider, being listed or brought in by installWith when optIn, the entry it follows, and its `when` template. */}}
 {{- define "apps.enabled" -}}
 {{- $e := .entry -}}{{- $v := .root.Values -}}
 {{- $ok := has $v.provider $e.providers -}}
-{{- if $e.optIn -}}{{- $ok = and $ok (hasKey $v.components $e.name) -}}{{- end -}}
+{{- if $e.optIn -}}
+{{- $asked := hasKey $v.components $e.name -}}
+{{- range $v.catalog -}}
+{{- if and (has .name ($e.installWith | default list)) (hasKey $v.components .name) (has $v.provider .providers) }}{{ $asked = true }}{{ end -}}
+{{- end -}}
+{{- $ok = and $ok $asked -}}
+{{- end -}}
 {{- if $e.follows -}}{{- $ok = and $ok (hasKey $v.components $e.follows) -}}{{- end -}}
 {{- if and $ok $e.when -}}{{- $ok = eq (tpl $e.when .root | trim) "true" -}}{{- end -}}
 {{- $ok -}}
+{{- end -}}
+
+{{/* apps.enabled for an entry by name. */}}
+{{- define "apps.installed" -}}
+{{- range .root.Values.catalog }}{{ if eq .name $.name }}{{ include "apps.enabled" (dict "entry" . "root" $.root) }}{{ end }}{{ end -}}
 {{- end -}}
 
 {{/* The version an entry runs: the cluster's, set on it or the entry it follows, or the catalog's (ADR 87). */}}

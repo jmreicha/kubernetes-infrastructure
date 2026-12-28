@@ -8,6 +8,8 @@ tags:
 links:
   - target: 73
     kind: amends
+  - target: 89
+    kind: amendedby
 ---
 
 # Renovate merges non-breaking chart updates

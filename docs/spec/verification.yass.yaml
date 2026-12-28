@@ -113,7 +113,9 @@ INPUT:
     SEE: Verification.Render
 RETURN:
   - MUST: report every resource added, removed, or changed between the two renders, grouped by fixture and Application
-  - MUST: "fail when the change deletes a CustomResourceDefinition, drops a served version from one, deletes a PersistentVolumeClaim, changes a StatefulSet's volumeClaimTemplates, changes a StorageClass, or changes an Application's destination namespace"
+  - MUST: "fail when the change drops a CustomResourceDefinition from an Application that stays, drops a served version from one, deletes a PersistentVolumeClaim, changes a StatefulSet's volumeClaimTemplates, changes a StorageClass, or changes an Application's destination namespace"
+  - WHEN: "a CustomResourceDefinition, or a resource annotated `helm.sh/resource-policy: keep`, is removed together with its whole Application"
+    MUST: report it without failing, because Argo CD leaves it in the cluster
   - MUST: "report, without failing, any other deleted resource, any change to an AppProject, and any change to an admission webhook configuration"
   - MUST: pass when the change produces no failing finding
 ERROR:

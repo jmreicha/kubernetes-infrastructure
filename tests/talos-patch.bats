@@ -67,6 +67,13 @@ talos_accepts() { # patch-file
   talosctl validate --config "$t/patched.yaml" --mode metal
 }
 
+@test "patch is refused for a cluster that brings its own CNI" {
+  yq 'del(.components.cilium, .components.zot, .lbIpPool) | .externalCni = true' examples/baremetal-complete.yaml >"$BATS_TEST_TMPDIR/v.yaml"
+  run scripts/talos-cilium-patch "$BATS_TEST_TMPDIR/v.yaml"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *cilium* ]]
+}
+
 @test "Talos accepts the Cilium patch" {
   scripts/talos-cilium-patch examples/baremetal-complete.yaml >"$BATS_TEST_TMPDIR/cilium.yaml"
   run talos_accepts "$BATS_TEST_TMPDIR/cilium.yaml"

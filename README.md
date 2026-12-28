@@ -1,8 +1,32 @@
 # Kubernetes Infrastructure
 
-Foundational infrastructure for EKS, bare-metal (Talos), and DigitalOcean (DOKS) Kubernetes
-clusters, delivered by
-Argo CD. One values file per cluster; everything else is shared and pinned.
+This project turns a fresh Kubernetes cluster into a working one: networking, GitOps, certificates, secrets, and
+storage. It also offers optional components that many clusters need, such as monitoring, backups, ingress, and
+policy. It runs on EKS, bare metal (Talos), and DigitalOcean (DOKS), and Argo CD delivers it.
+
+## What it's responsible for
+
+| The platform                                                     | You                                                             |
+| ---------------------------------------------------------------- | --------------------------------------------------------------- |
+| Installs the few components every cluster needs                  | Create the cluster, its nodes, and its cloud permissions        |
+| Offers optional components, each off until your values file asks | Choose them, one values file per cluster                        |
+| Pins, tests, and updates the version of each                     | Choose when to upgrade, with `gitRevision`                      |
+| Installs operators and controllers                               | Create what they act on: routes, issuers, databases, dashboards |
+| Defines the name and keys of each Secret a component reads       | Keep the Secrets in 1Password                                   |
+
+It doesn't run your applications. Those belong in their own repos, and this one shouldn't know about them.
+
+**Always installed:** Argo CD, cert-manager, External Secrets, 1Password Connect, and metrics-server, plus the EBS CSI
+driver and AWS Load Balancer Controller on EKS. You also choose a CNI (Cilium or your own), and default storage on
+bare metal. Everything else is opt-in; [the component catalog](docs/catalog.md) lists it.
+
+**Before adding a component,** check that it passes all three:
+
+1. It serves the cluster or many of its applications, not one application.
+2. A cluster that wants it would otherwise have to install and update it by itself.
+3. Someone will run it. Unused components still cost updates, tests, and specs.
+
+Make it opt-in, unless the cluster or the delivery of the other components fails without it. See ADR 90.
 
 ## How it works
 
@@ -10,11 +34,11 @@ Argo CD. One values file per cluster; everything else is shared and pinned.
 
 A cluster comes up in three layers, each waiting for the one before it to be Synced and Healthy:
 
-| Layer     | What                                                                | Installed by                      |
-| --------- | ------------------------------------------------------------------- | --------------------------------- |
-| bootstrap | Cilium (CNI), Argo CD, and the Prometheus CRDs with a metrics stack | `scripts/bootstrap-cluster`, once |
-| core      | What every cluster needs: DNS, certs, storage, policy, etc.         | Argo CD, AppProject `core`        |
-| platform  | What applications use: Kafka, databases, VMs, Kargo, etc.           | Argo CD, AppProject `platform`    |
+| Layer     | What                                                                                         | Installed by                      |
+| --------- | -------------------------------------------------------------------------------------------- | --------------------------------- |
+| bootstrap | Cilium, unless you bring your own CNI, Argo CD, and the Prometheus CRDs with a metrics stack | `scripts/bootstrap-cluster`, once |
+| core      | What the cluster itself uses: DNS, certs, storage, policy, etc.                              | Argo CD, AppProject `core`        |
+| platform  | What applications use: Kafka, databases, VMs, Kargo, etc.                                    | Argo CD, AppProject `platform`    |
 
 - **`cluster/`** is a Helm chart. `cluster/values.yaml` is the catalog: every project with its chart,
   pinned version, namespace, layer, providers, and sync wave. The chart turns the catalog plus a
@@ -23,7 +47,7 @@ A cluster comes up in three layers, each waiting for the one before it to be Syn
   `baremetal`, or `doks`), API endpoint, domain, `components`, and `op://` references for secrets.
   It's a Helm values file layered over `cluster/values.yaml` (`helm template cluster/ -f clusters/<name>.yaml`).
   Argo CD renders it from git, so merging a change to it updates the cluster. See `examples/`.
-- **`scripts/bootstrap-cluster`** installs Cilium and Argo CD, seeds the 1Password Connect secrets, and applies a single
+- **`scripts/bootstrap-cluster`** installs Cilium (unless the cluster brings its own CNI) and Argo CD, seeds the 1Password Connect secrets, and applies a single
   `cluster` root Application. From then on Argo CD manages everything, including itself.
 - **Renovate** keeps versions current (after 7 days of stability), and CI checks every change. It merges
   tooling updates, and the minor and patch chart updates that shouldn't change behavior, once every check
@@ -72,7 +96,8 @@ scripts/bootstrap
 
 ## Bring up a cluster
 
-1. Start from a fresh cluster. On Talos, disable kube-proxy and flannel in the machine config.
+1. Start from a fresh cluster. On Talos, disable kube-proxy and flannel in the machine config. To run a CNI other
+   than Cilium, install it now, keep kube-proxy unless it replaces it, and set `externalCni: true` in step 2.
 2. Copy the closest example to `clusters/<name>.yaml`, then set `clusterName` to `<name>` and
    replace the addresses and `op://` references (secrets are references, never values):
 
@@ -156,6 +181,29 @@ Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back 
 - **Storage (bare metal):** list exactly one of `longhorn`, `rook`, or `local-path-provisioner`, or
   set `defaultStorageClass` to your own. `csi-driver-nfs` and `democratic-csi` add NFS and
   iSCSI StorageClasses next to the default one.
+- **Upgrading from v0.9:** fewer components are always installed, and Argo CD uninstalls any you don't list.
+  1. Add the ones you use to `components`. Give these an empty `values`, which v0.9 accepts too. With only `{}`, v0.9
+     fails to render, and so does going back to it:
+
+     ```yaml
+     components:
+       cilium: # required on EKS and bare metal
+         values: {}
+       envoy-gateway:
+         values: {}
+     ```
+
+     The others are `gatekeeper`, `karpenter`, `kor`, and, if you use them without a component that brings them,
+     `kube-state-metrics`, `opentelemetry-operator`, and `snapshot-controller`.
+
+  2. Remove `agentgateway`, `envoy-ai-gateway`, and `agent-sandbox`, which are gone. Delete their resources first,
+     while their controllers still run.
+  3. Raise `gitRevision` in the same commit, push it, and rerun bootstrap with `--no-wait`, which moves the `cluster`
+     root. A cluster that tracks `main` has no `gitRevision`: do steps 1 and 2 before `main` moves.
+
+  Argo CD keeps the CRDs of a component it uninstalls, and what you created with them, but nothing acts on those
+  any more. Without `envoy-gateway`, external-dns also deletes the DNS records of your routes.
+
 - **Upgrading from a release that had `enable` or `disable`:** every cluster has to do this.
   `components` replaces both, along with `monitor`, `pullThroughCacheIp`, and the settings blocks such as
   `velero`. The new chart names each old key and what to write instead.

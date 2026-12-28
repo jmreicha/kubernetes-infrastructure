@@ -7,6 +7,7 @@ setup() {
 }
 
 @test "a chart pinned to a missing version fails" {
+  yq -i '.components.kor = {}' "$repo/examples/eks-minimal.yaml"
   yq -i '(.catalog[] | select(.name == "kor") | .version) = "99.9.9"' "$repo/cluster/values.yaml"
   run "$repo/scripts/verify-render" "$BATS_TEST_TMPDIR/out"
   [ "$status" -ne 0 ]
@@ -22,7 +23,7 @@ setup() {
 }
 
 @test "a monitor snippet that renders no monitor fails, even when the fixture doesn't monitor it" {
-  yq -i '.components."kube-prometheus-stack" = {}' "$repo/examples/eks-minimal.yaml"
+  yq -i '.components."kube-prometheus-stack" = {} | .components.kor = {}' "$repo/examples/eks-minimal.yaml"
   yq -i '(.catalog[] | select(.name == "kor") | .monitor) = "notAKey: true\n"' "$repo/cluster/values.yaml"
   run "$repo/scripts/verify-render" "$BATS_TEST_TMPDIR/out"
   [ "$status" -ne 0 ]

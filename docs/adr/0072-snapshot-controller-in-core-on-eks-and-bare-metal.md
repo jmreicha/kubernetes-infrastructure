@@ -5,6 +5,9 @@ status: accepted
 date: 2026-12-24
 tags:
   - storage
+links:
+  - target: 90
+    kind: amendedby
 ---
 
 # Snapshot controller in core on EKS and bare metal

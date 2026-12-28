@@ -10,7 +10,7 @@ previous one being Synced and Healthy in Argo CD:
 
 | Layer     | Installed by                   | Purpose                                 | Spec                  |
 | --------- | ------------------------------ | --------------------------------------- | --------------------- |
-| bootstrap | `helm install` (once)          | Cilium, Argo CD, Connect secrets        | `docs/spec/bootstrap` |
+| bootstrap | `helm install` (once)          | CNI, Argo CD, Connect secrets           | `docs/spec/bootstrap` |
 | core      | Argo CD, AppProject `core`     | Cluster works, is secure and observable | `docs/spec/core`      |
 | platform  | Argo CD, AppProject `platform` | What applications consume               | `docs/spec/platform`  |
 | config    | Argo CD, AppProject `config`   | The owner's folder: add-on Secrets      | `docs/spec/bootstrap` |
@@ -26,6 +26,9 @@ autoscaling, admission policy, runtime security, secrets delivery, and metrics.
 **Platform** is what applications consume: operators and tools that act on application
 workloads or that teams opt into, such as Kafka, databases, VMs, migrations, promotion,
 load testing, and autoscaling on app events.
+
+Being in core doesn't make a component always installed. Only what the cluster, or the delivery of the other
+components, fails without is (ADR 90).
 
 Rule of thumb: if removing it breaks the cluster or an invariant other components rely on,
 such as the default StorageClass, it's core. If removing it only takes away a capability
@@ -48,7 +51,11 @@ How the boundary is enforced:
 Optionality works the same way in every layer. A catalog entry is either required, and always
 installed, or opt-in, and installed only when `clusters/<name>.yaml` lists it under `components`.
 Nothing opt-in is on by default, so that map plus the required entries is what the cluster runs. See
-ADR 83.
+ADRs 83 and 90.
+
+A few opt-in entries also come with the ones that need them: `kube-state-metrics` with a metrics stack or `openeverest`,
+`opentelemetry-operator` with any telemetry backend, and `snapshot-controller` with `velero` or a storage driver
+that takes snapshots.
 
 An entry in `components` can also set the component's chart `version`, its `monitor`, its own settings, and any
 chart `values`. Required components can be listed too, to change them. The cluster's `values` are merged last, so
@@ -60,6 +67,16 @@ version set on the main one, and take their own `values`. See ADR 87.
 An unknown name is rejected, and so is a required one with nothing to change. A name the provider doesn't offer, such as
 `kubevirt` on EKS, is accepted and does nothing.
 
+- **CNI.** EKS and bare metal need exactly one: list `cilium`, or set `externalCni: true` and install your own
+  before bootstrap. Your own then also has to route Services, and replaces what Cilium does here: LoadBalancer
+  addresses on bare metal, network policies, and encryption between nodes. Don't switch a running cluster from one
+  to the other; its network goes down. DigitalOcean manages the CNI on DOKS. See ADR 91.
+- **Ingress.** `envoy-gateway` runs the Gateway API and is the only owner of its CRDs. After you remove
+  it, Gateways and routes stay on the cluster, but nothing serves changes to them, and external-dns deletes their
+  DNS records.
+- **Policy.** `gatekeeper` brings the gatekeeper-library templates and six rules that report and never block.
+- **Node autoscaling (EKS).** `karpenter` adds nodes once you create a NodePool. After you remove
+  it, NodePools and nodes stay, but nothing adds, replaces, or removes nodes.
 - **Storage.** Bare metal needs exactly one default storage, and anything else is rejected.
   `longhorn` is replicated. `local-path-provisioner` is node-local, with no replication. `rook` runs
   Rook Ceph (block pool only, three-way replicated, over every unused node device). To bring your own,
@@ -69,8 +86,7 @@ An unknown name is rejected, and so is a required one with nothing to change. A 
   adds a non-default `nfs-csi` StorageClass. `democratic-csi` adds a non-default
   `iscsi` StorageClass against TrueNAS, a ZFS host, or Synology; its `driver` names the
   driver and its whole config is one `op://` reference. Nodes need the Talos `iscsi-tools` extension.
-- **Volume snapshots.** EKS and bare metal always run the CSI snapshot controller, which owns the
-  snapshot CRDs. Only `velero` installs a VolumeSnapshotClass; otherwise add one for the driver in use.
+- **Volume snapshots.** `snapshot-controller` owns the snapshot CRDs, which stay if you remove it. Only `velero` installs a VolumeSnapshotClass; otherwise add one for the driver in use.
   local-path-provisioner volumes can't be snapshotted. See ADR 72.
 - **Backups.** `velero` with `bucket` and `region` backs up cluster objects
   and volume data to an S3-compatible bucket; `s3Url` points it at a store other than AWS S3.
@@ -82,11 +98,14 @@ An unknown name is rejected, and so is a required one with nothing to change. A 
   beyond install; add routes, realms, and clients per cluster.
 - **Metrics.** `kube-prometheus-stack` or `victoria-metrics-k8s-stack`
   (never both) installs a full metrics stack in `monitoring`, with the prometheus-operator CRDs
-  and a ServiceMonitor for core's kube-state-metrics. `grafana` adds Grafana with a
+  and kube-state-metrics. `grafana` adds Grafana with a
   datasource for whichever stack is on; its admin password comes from 1Password. See ADRs 65-66.
   With a stack on, core infrastructure (Cilium, Argo CD, cert-manager, external-secrets, storage,
   DNS, Karpenter, runtime inspection, kube-state-metrics) gets ServiceMonitors by default;
   `monitor: true` or `monitor: false` in a component's entry changes that per cluster. See ADR 68.
+- **Node faults.** `node-problem-detector` reads each node's kernel log and reports faults, such as hung tasks,
+  out-of-memory kills, and read-only filesystems, as node conditions and events. It fixes nothing. With a metrics
+  stack on, it also raises alerts for most of them. See ADR 92.
 - **Logs and traces.** `victoria-logs` collects every container's logs, and
   `victoria-traces` stores OpenTelemetry traces. Each works with either
   metrics stack or none. Grafana gets a datasource for each, and links them when both are on. See
@@ -112,23 +131,6 @@ An unknown name is rejected, and so is a required one with nothing to change. A 
 - **Chaos experiments.** `chaos-mesh` installs Chaos Mesh with its dashboard (token
   auth, no route) and DNS chaos server. Experiments only affect namespaces annotated
   `chaos-mesh.org/inject=enabled`, so core is out of reach unless annotated on purpose. See ADR 71.
-- **AI gateways.** Both install a controller only; gateways, routes, and provider keys go in the config folder.
-  - `agentgateway` runs its own proxies for LLM, MCP, and agent traffic, on GatewayClass
-    `agentgateway`. Each Gateway gets a LoadBalancer Service by default, and the network policies only
-    report traffic, so it can be reached from outside the cluster. To keep one internal, give it
-    an `AgentgatewayParameters` with Service type `ClusterIP`. Turning agentgateway off deletes its
-    backends and policies. See ADR 84.
-  - `envoy-ai-gateway` adds LLM and MCP routes to Envoy Gateway. Create its two Secrets before
-    you enable it: no Envoy Gateway route on the cluster can change until its controller runs. Quotas
-    (`QuotaPolicy`) and `InferencePool` backends need more setup, which this project doesn't do. See ADR 85.
-  - **Turning envoy-ai-gateway off:** first delete every resource in the `aigateway.envoyproxy.io` group and
-    wait for them to go. Then remove it from `components`. The controller also puts the finalizer
-    `aigateway.envoyproxy.io/finalizer` on every ReferenceGrant; once it has stopped, remove that finalizer
-    by hand, or those grants can never be deleted.
-- **Agent sandboxes.** `agent-sandbox` gives each agent session a stateful pod with a stable
-  name. For more isolation than a container, install gVisor or Kata Containers on the nodes, add a
-  RuntimeClass, and name it in the sandbox. On Talos they are system extensions. Turning it off deletes
-  every sandbox. See ADR 86.
 - **Runtime inspection.** Falco and Tetragon are opt-in on every provider; neither is
   installed unless listed in `components`.
 - **Pull-through cache.** `zot` with `ip` (an address in
@@ -137,8 +139,8 @@ An unknown name is rejected, and so is a required one with nothing to change. A 
   Talos mirror config that points nodes at it; Talos falls back to upstream if zot is down.
   On EKS, use an ECR pull-through cache configured outside the cluster instead.
 - **Domain-gated.** external-dns (core) is installed only when `clusters/<name>.yaml` sets
-  `domain`, since not every cluster owns a DNS zone. It makes records for Services and Ingresses. On EKS
-  and bare metal it also covers the hostnames of HTTPRoutes, GRPCRoutes, and TLSRoutes. On DigitalOcean
+  `domain`, since not every cluster owns a DNS zone. It makes records for Services and Ingresses. With
+  `envoy-gateway` enabled it also covers the hostnames of HTTPRoutes, GRPCRoutes, and TLSRoutes. On DigitalOcean
   routes get no records, because only some clusters there have the Gateway API CRDs. `kubechecks` is rejected without it.
 - **Knock-on effects.** `kargo` needs its `kargo-admin` Secret from the config folder. `cdi` needs
   `kubevirt` enabled too, and `kubevirt` can run without `cdi`.
@@ -166,6 +168,7 @@ Decisions are recorded as ADRs in [`docs/adr/`](adr/), managed with
 - Operator-created workloads (KubeVirt's virt-handler, database pods) aren't in any render, so only the dryrun Constraints see them.
 - `argocd-initial-admin-secret` stays in the cluster until Argo CD SSO exists; deleting it now would lose admin access.
 - Egress is unrestricted; tighten with Hubble data after audit mode.
+- No test runs a cluster with `externalCni`; only its render and the bootstrap steps are checked.
 - On doks there are no network policies and no WireGuard: DigitalOcean manages Cilium, so audit
   mode can't be turned on and policies would enforce immediately.
 - argocd-agent's PKI (CA, server and client certificates, JWT key) is issued outside this project

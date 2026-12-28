@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The bootstrap layer (docs/spec/bootstrap): Cilium, seeded secrets, Argo CD, then the
+# The bootstrap layer (docs/spec/bootstrap): Cilium unless the cluster brings its own CNI, seeded secrets, Argo CD, then the
 # AppProjects and cluster root. Everything after that is Argo CD's job.
 # Usage: scripts/bootstrap-cluster clusters/<name>.yaml|<dir>/<name>/values.yaml [--no-wait]   (kubectl context = target cluster)
 #   or:  curl -fsSL https://raw.githubusercontent.com/jmreicha/kubernetes-platform/<tag>/scripts/bootstrap-cluster | bash -s -- <values.yaml>
@@ -43,6 +43,9 @@ val() { yq -r "$1" "$values"; }
   || die "invalid cluster values in $values"
 [ "$(val .clusterName)" = "$name" ] || die "clusterName $(val .clusterName) does not match the file or folder name $name"
 provider=$(val .provider)
+# On doks, DigitalOcean manages Cilium; with externalCni, the cluster brings its own CNI.
+cilium=false
+[ "$provider" = doks ] || [ "$(val '.components // {} | has("cilium")')" = false ] || cilium=true
 # The values file's path in the repo Argo CD reads it from: this one, or valuesRepo.
 rel=$(val '.valuesRepo.path // ""')
 [ -n "$rel" ] || rel="clusters/$name.yaml"
@@ -55,8 +58,8 @@ fi
 # 2. Reach the cluster.
 kubectl cluster-info >/dev/null 2>&1 || die "cannot reach the API server for context $(kubectl config current-context 2>/dev/null)"
 
-# 3. Talos must run without kube-proxy and flannel.
-if [ "$provider" = baremetal ]; then
+# 3. With Cilium, Talos must run without kube-proxy and flannel.
+if [ "$provider" = baremetal ] && $cilium; then
   nodes=$(
     kubectl get pods -A -l k8s-app=kube-proxy -o jsonpath='{.items[*].spec.nodeName}'
     kubectl get pods -A -l app=flannel -o jsonpath='{.items[*].spec.nodeName}'
@@ -89,15 +92,14 @@ fi
 
 # 4. CNI first; on EKS it replaces the VPC CNI.
 # Talos may already have installed it from scripts/talos-cilium-patch; Argo CD adopts it.
-# On doks, DigitalOcean manages Cilium, so it is neither installed nor adopted.
-if [ "$provider" = doks ]; then
-  echo "bootstrap: Cilium is managed by DigitalOcean on doks; skipping it" >&2
+if ! $cilium; then
+  echo "bootstrap: the cluster brings its own CNI; not installing Cilium" >&2
 elif kubectl -n kube-system get daemonset cilium >/dev/null 2>&1; then
   echo "bootstrap: Cilium is already installed; leaving it for Argo CD to adopt" >&2
 else
   install cilium
 fi
-if [ "$provider" = eks ]; then
+if [ "$provider" = eks ] && $cilium; then
   kubectl -n kube-system delete daemonset aws-node --ignore-not-found
   ! kubectl -n kube-system get daemonset aws-node >/dev/null 2>&1 || die "the AWS VPC CNI (aws-node) is still present"
 fi
@@ -151,7 +153,7 @@ kubectl -n argocd rollout status deployment/argo-cd-argocd-server --timeout=10m 
 # 7. Hand over: AppProjects and the cluster root, then wait for Argo CD to adopt both releases.
 render bootstrap | kubectl apply -f - >/dev/null
 adopt=(argo-cd)
-[ "$provider" = doks ] || adopt=(cilium argo-cd)
+! $cilium || adopt=(cilium argo-cd)
 for app in "${adopt[@]}"; do
   # Argo CD creates these from the roots after handover, and a plain wait fails at once on NotFound.
   kubectl -n argocd wait "application/$app" --for=create --timeout=10m >/dev/null \

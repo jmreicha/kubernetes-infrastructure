@@ -9,11 +9,12 @@ base_eks := {
 	"secretRefs": {
 		"onepasswordCredentials": "op://v/i/creds", "onepasswordToken": "op://v/i/token",
 	},
+	"components": {"cilium": {}},
 }
 
 base_bm := object.union(object.remove(base_eks, ["region", "vpcId"]), {
 	"provider": "baremetal", "apiServerHost": "localhost", "apiServerPort": 7445,
-	"lbIpPool": ["10.0.0.0/28"], "components": {"longhorn": {}},
+	"lbIpPool": ["10.0.0.0/28"], "components": {"cilium": {}, "longhorn": {}},
 })
 
 test_valid_eks_passes if count(values.deny) == 0 with data.catalog as catalog with input as base_eks
@@ -63,7 +64,51 @@ any_starts_with(messages, prefix) if {
 	startswith(m, prefix)
 }
 
-with_components(base, c) := object.union(object.remove(base, ["components"]), {"components": c})
+# Every one of these clusters runs Cilium, so tests name only what they're about.
+with_components(base, c) := object.union(object.remove(base, ["components"]), {"components": object.union({"cilium": {}}, c)})
+
+external_cni(base) := object.union(object.remove(base, ["components", "lbIpPool", "apiServerHost", "apiServerPort"]), {
+	"components": object.remove(base.components, ["cilium"]),
+	"externalCni": true,
+})
+
+test_no_cni_denied if {
+	every base in [base_eks, base_bm] {
+		values.deny["eks and bare metal need exactly one CNI: cilium in components, or externalCni: true when the cluster brings its own"] with data.catalog as catalog
+			with input as object.union(object.remove(base, ["components"]), {"components": object.remove(base.components, ["cilium"])})
+	}
+}
+
+test_both_cnis_denied if {
+	values.deny["eks and bare metal need exactly one CNI: cilium in components, or externalCni: true when the cluster brings its own"] with data.catalog as catalog with input as object.union(base_eks, {"externalCni": true})
+}
+
+test_external_cni_needs_none_of_ciliums_settings if {
+	every base in [base_eks, base_bm] {
+		count(values.deny) == 0 with data.catalog as catalog with input as external_cni(base)
+	}
+}
+
+test_external_cni_false_is_no_choice if {
+	values.deny["eks and bare metal need exactly one CNI: cilium in components, or externalCni: true when the cluster brings its own"] with data.catalog as catalog with input as object.union(external_cni(base_bm), {"externalCni": false})
+}
+
+test_external_cni_must_be_boolean if {
+	values.deny["wrong type for externalCni: expected boolean"] with data.catalog as catalog
+		with input as object.union(external_cni(base_bm), {"externalCni": "calico"})
+}
+
+test_lb_pool_without_cilium_denied if {
+	some m in values.deny with data.catalog as catalog with input as object.union(external_cni(base_bm), {"lbIpPool": ["10.0.0.0/28"]})
+	contains(m, "lbIpPool")
+}
+
+test_zot_without_cilium_denied if {
+	external := external_cni(base_bm)
+	some m in values.deny with data.catalog as catalog
+		with input as object.union(external, {"components": object.union(external.components, {"zot": {"ip": "10.0.0.5"}})})
+	contains(m, "zot")
+}
 
 test_domain_with_kubechecks_needs_no_secret_ref if {
 	count(values.deny) == 0 with data.catalog as catalog with input as object.union(with_components(base_eks, {"kubechecks": {}}), {"domain": "example.com"})
@@ -95,7 +140,7 @@ test_component_must_be_a_mapping if {
 
 test_components_must_be_a_mapping if {
 	every v in [null, ["kargo"]] {
-		values.deny["wrong type for components: expected object"] with data.catalog as catalog with input as with_components(base_eks, v)
+		values.deny["wrong type for components: expected object"] with data.catalog as catalog with input as object.union(object.remove(base_eks, ["components"]), {"components": v})
 	}
 }
 
@@ -229,6 +274,7 @@ catalog := array.concat(
 		on_baremetal("democratic-csi"), on_baremetal("rook"),
 		object.union(on_baremetal("local-path-provisioner"), {"path": "deploy/chart"}),
 		object.union(opt_in("keda"), {"monitor": "x: 1"}),
+		object.union(opt_in("cilium"), {"providers": ["eks", "baremetal"]}),
 		{"name": "templates", "version": "v1.0.0", "path": "library", "kustomize": true},
 		{"name": "cert-manager", "version": "v1.0.0", "monitor": "x: 1"},
 		{"name": "rook-ceph-cluster", "version": "1.0.0", "providers": ["baremetal"], "follows": "rook", "monitor": "x: 1"},
@@ -238,6 +284,11 @@ catalog := array.concat(
 base_doks := object.union(object.remove(base_eks, ["region", "vpcId", "apiServerHost", "apiServerPort"]), {"provider": "doks"})
 
 test_valid_doks_passes if count(values.deny) == 0 with data.catalog as catalog with input as base_doks
+
+test_external_cni_on_doks_denied if {
+	values.deny["externalCni is not allowed on doks; DigitalOcean manages the CNI there"] with data.catalog as catalog
+		with input as object.union(base_doks, {"externalCni": true})
+}
 
 test_eks_still_requires_api_server if {
 	values.deny["missing required key: apiServerHost"] with data.catalog as catalog with input as object.remove(base_eks, ["apiServerHost"])

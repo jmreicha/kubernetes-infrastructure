@@ -12,6 +12,10 @@ apiServerPort: 443
 region: us-west-2
 vpcId: vpc-0123456789abcdef0
 
+# The CNI, in place of the AWS one; to keep that or run another, set externalCni: true instead.
+components:
+  cilium: {}
+
 # 1Password Connect credentials and token, which bootstrap reads.
 secretRefs:
   onepasswordCredentials: op://infra/eks-connect/credentials

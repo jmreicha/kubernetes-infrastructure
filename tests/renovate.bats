@@ -143,9 +143,7 @@ longhorn 1.13.0 minor
 rook-ceph v1.21.0 minor
 rook-ceph-cluster v1.21.0 minor
 authentik 2026.8.3 minor
-gateway-helm 1.10.1 patch
-ai-gateway-helm v1.3.0 patch
-ai-gateway-crds-helm v1.3.0 patch
+gateway-helm 1.10.1 minor
 velero 12.2.6 patch
 velero/velero-plugin-for-aws v1.14.0 patch image
 ghcr.io/zapier/kubechecks v3.5.0 patch image
@@ -197,6 +195,5 @@ UPDATES
   groups=$(node -e '
     const cfg = eval("(" + require("fs").readFileSync(".github/renovate.json5", "utf8") + ")");
     for (const r of cfg.packageRules) if (r.groupName) console.log(r.groupName, (r.matchDepNames || []).join(" "));')
-  grep -qx 'agentgateway agentgateway agentgateway-crds' <<<"$groups"
-  grep -qx 'envoy-gateway gateway-helm ai-gateway-helm ai-gateway-crds-helm' <<<"$groups"
+  grep -qx 'velero velero velero/velero-plugin-for-aws' <<<"$groups"
 }

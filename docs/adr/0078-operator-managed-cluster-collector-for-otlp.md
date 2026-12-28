@@ -8,6 +8,8 @@ tags:
 links:
   - target: 9
     kind: amends
+  - target: 90
+    kind: amendedby
 ---
 
 # Operator-managed cluster collector for OTLP

@@ -8,7 +8,7 @@ version: v1
 spec: Core
 INPUT:
   - CONFORMS: ./bootstrap@Bootstrap::RETURN
-  - MUST: rely on Argo CD, Cilium, and the seeded Secrets being in place without re-checking them
+  - MUST: rely on Argo CD, the CNI, and the seeded Secrets being in place without re-checking them
   - WHEN: any of those guarantees does not hold when the core layer starts
     MUST: let the affected core Applications fail to sync, and report the failure through Core ERROR
 RETURN:
@@ -21,18 +21,33 @@ SIDE-EFFECT:
     MUST: render no external-dns Application
   - MUST: render no Application for any other catalog entry
   - MUST: "install cert-manager with its CRDs (`crds.enabled=true`)"
-  - MUST: install Gatekeeper with its controller and audit enabled and no constraints
-  - WHEN: the provider is eks or baremetal
+  - WHEN: gatekeeper is enabled
+    MUST: install Gatekeeper with its controller and audit enabled
+  - WHEN: velero is enabled, or a storage driver that takes snapshots is, and the Catalog offers snapshot-controller for the provider
+    USES: ../../root@Catalog
+    MUST: install the snapshot controller without it being listed
+  - WHEN: snapshot-controller is installed
     MUST: "install the snapshot controller as the only owner of the `snapshot.storage.k8s.io` and `groupsnapshot.storage.k8s.io` CRDs"
-  - WHEN: the provider is eks or baremetal
+  - WHEN: snapshot-controller is installed
     MUST: "keep the snapshot CRDs in the cluster if the Application that installed them is removed"
-  - WHEN: the provider is eks or baremetal
+  - WHEN: snapshot-controller is installed
     MUST-NOT: "install the snapshot controller's conversion webhook or any VolumeSnapshotClass"
   - WHEN: falco is enabled
     MUST: install Falco with its default ruleset and the modern eBPF driver
   - WHEN: tetragon is enabled
     MUST: install Tetragon in kube-system with its default configuration and no TracingPolicies
-  - MUST: install the OpenTelemetry operator with no OpenTelemetryCollector resources
+  - WHEN: node-problem-detector is enabled
+    MUST: "install node-problem-detector in kube-system, reading only the kernel log"
+  - WHEN: node-problem-detector is enabled
+    MUST-NOT: "mount `/etc/localtime` from the host, which a node with a read-only `/etc` rejects, or run a monitor that needs a systemd journal"
+  - WHEN: node-problem-detector is monitored
+    MUST: "install its alerting rules, without the ones for Docker"
+  - WHEN: opentelemetry-operator is enabled and no metrics stack, victoria-logs, or victoria-traces is
+    MUST: install the OpenTelemetry operator with no OpenTelemetryCollector resources
+  - WHEN: a metrics stack or openeverest is enabled
+    MUST: install kube-state-metrics without it being listed
+  - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
+    MUST: install the OpenTelemetry operator without it being listed
   - WHEN: kube-prometheus-stack is enabled
     MUST: "install it in `monitoring` with Prometheus, Alertmanager, node-exporter, its default rules and dashboard ConfigMaps, and its operator webhook certificate from cert-manager"
   - WHEN: kube-prometheus-stack is enabled
@@ -88,20 +103,6 @@ SIDE-EFFECT:
   - WHEN: grafana is enabled
     MUST: "install Grafana in `monitoring` with no route, its admin credentials read from the Secret seeded by SecretSeed, a dashboard sidecar watching every namespace, and a default datasource for whichever metrics stack is enabled"
     SEE: ./bootstrap@SecretSeed
-  - WHEN: envoy-ai-gateway is enabled and the Catalog offers it for the provider
-    USES: ../../root@Catalog
-    MUST: "install the Envoy AI Gateway controller, with its CRDs synced before it, at a release that supports the installed Envoy Gateway"
-  - WHEN: envoy-ai-gateway is enabled and the Catalog offers it for the provider
-    USES: ../../root@Catalog
-    MUST: "have Envoy Gateway call the AI Gateway controller when it configures any route, and accept Backend resources"
-  - WHEN: Envoy Gateway cannot reach the enabled AI Gateway controller
-    MUST: "stop waiting after a timeout and keep the routes it last configured, instead of publishing an AI route without its checks"
-  - WHEN: envoy-ai-gateway is not enabled
-    MUST: "configure Envoy Gateway with no extension"
-  - WHEN: envoy-ai-gateway is enabled and the Catalog offers it for the provider
-    USES: ../../root@Catalog
-    MUST: "take its webhook certificate from cert-manager and its session and file id encryption seeds from the Secrets seeded by ConfigSecrets, so no render generates a new one"
-    SEE: ./bootstrap@ConfigSecrets
 ERROR:
   - WHEN: any core Application is not Synced and Healthy 30 minutes after the core root Application is applied
     MUST: fail, naming every Application that is Degraded, OutOfSync, Missing, or Progressing
@@ -119,12 +120,14 @@ RETURN:
   - CONFORMS: Core::RETURN
 SIDE-EFFECT:
   - CONFORMS: Core::SIDE-EFFECT
-  - MUST: install Karpenter with settings.clusterName from clusterName
+  - WHEN: karpenter is enabled
+    MUST: install Karpenter with settings.clusterName from clusterName
   - MUST: install the AWS Load Balancer Controller with clusterName, region, and vpcId
   - MUST: "install the EBS CSI driver with a gp3 StorageClass marked default, created through the chart's storageClasses value"
-  - MUST: "run the EBS CSI driver's snapshotter sidecar whether or not the snapshot CRDs exist when the chart renders"
+  - WHEN: snapshot-controller is installed
+    MUST: "run the EBS CSI driver's snapshotter sidecar whether or not the snapshot CRDs exist when the chart renders"
   - WHEN: the cluster values carry a domain
-    MUST: "configure external-dns with the aws provider (Route53), domainFilters set to domain, with the HTTPRoute, GRPCRoute, and TLSRoute sources next to Service and Ingress so Envoy Gateway's routes get records, and policy sync so records never go stale"
+    MUST: "configure external-dns with the aws provider (Route53), domainFilters set to domain, with the HTTPRoute, GRPCRoute, and TLSRoute sources next to Service and Ingress when envoy-gateway is enabled so Envoy Gateway's routes get records, and policy sync so records never go stale"
   - MUST-NOT: set an IRSA role annotation on any ServiceAccount
 ERROR:
   - WHEN: a Pod Identity association is missing and the controller cannot reach AWS
@@ -169,7 +172,7 @@ SIDE-EFFECT:
   - WHEN: "the cluster values carry `defaultStorageClass`"
     MUST: install no StorageClass, and mark no StorageClass default
   - WHEN: the cluster values carry a domain
-    MUST: "configure external-dns with the cloudflare provider, domainFilters set to domain, with the HTTPRoute, GRPCRoute, and TLSRoute sources next to Service and Ingress so Envoy Gateway's routes get records, and policy sync, reading the API token from the Secret seeded by SecretSeed"
+    MUST: "configure external-dns with the cloudflare provider, domainFilters set to domain, with the HTTPRoute, GRPCRoute, and TLSRoute sources next to Service and Ingress when envoy-gateway is enabled so Envoy Gateway's routes get records, and policy sync, reading the API token from the Secret seeded by SecretSeed"
     SEE: ./bootstrap@SecretSeed
   - WHEN: argocd-agent is enabled
     MUST: "install the Argo CD agent in autonomous mode, so this cluster's Argo CD keeps managing its own Applications and the principal at `components.argocd-agent.principalAddress` gets central visibility, authenticating with mutual TLS"

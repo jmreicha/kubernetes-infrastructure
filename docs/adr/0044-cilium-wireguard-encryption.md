@@ -1,11 +1,14 @@
 ---
 number: 44
-title: "Cilium WireGuard encryption"
+title: Cilium WireGuard encryption
 status: accepted
 date: 2026-10-11
 tags:
   - networking
   - security
+links:
+  - target: 91
+    kind: amendedby
 ---
 
 # Cilium WireGuard encryption

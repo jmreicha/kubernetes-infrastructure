@@ -1,10 +1,13 @@
 ---
 number: 86
 title: Opt-in Agent Sandbox for isolated agent workloads
-status: accepted
+status: superseded
 date: 2026-12-27
 tags:
   - ai
+links:
+  - target: 89
+    kind: supersededby
 ---
 
 # Opt-in Agent Sandbox for isolated agent workloads

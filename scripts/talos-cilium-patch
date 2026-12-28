@@ -9,6 +9,10 @@ values=${1:?usage: scripts/talos-cilium-patch clusters/<name>.yaml}
   echo "talos-cilium-patch: only for baremetal (Talos) clusters" >&2
   exit 1
 }
+[ "$(yq '.components // {} | has("cilium")' "$values")" = true ] || {
+  echo "talos-cilium-patch: the cluster values don't list cilium in components" >&2
+  exit 1
+}
 # Isolated Helm cache so a broken local repo config can't affect installs.
 cache="$root/.cache/helm"
 mkdir -p "$cache"

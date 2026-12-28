@@ -1,10 +1,13 @@
 ---
 number: 84
 title: Opt-in agentgateway for LLM MCP and agent traffic
-status: accepted
+status: superseded
 date: 2026-12-27
 tags:
   - ai
+links:
+  - target: 89
+    kind: supersededby
 ---
 
 # Opt-in agentgateway for LLM MCP and agent traffic

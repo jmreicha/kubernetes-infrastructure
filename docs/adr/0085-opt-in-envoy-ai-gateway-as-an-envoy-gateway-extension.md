@@ -1,10 +1,13 @@
 ---
 number: 85
 title: Opt-in Envoy AI Gateway as an Envoy Gateway extension
-status: accepted
+status: superseded
 date: 2026-12-27
 tags:
   - ai
+links:
+  - target: 89
+    kind: supersededby
 ---
 
 # Opt-in Envoy AI Gateway as an Envoy Gateway extension

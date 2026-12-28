@@ -2,8 +2,9 @@
 {{- include "apps.checkValues" . -}}
 {{- $own := dict "cluster" (list "bootstrap") "core" (list "core") "platform" (list "platform") }}
 {{- $lower := dict "cluster" (list) "core" (list "bootstrap") "platform" (list "bootstrap" "core") }}
-{{- /* DigitalOcean manages Cilium on doks; without audit mode these would enforce. */ -}}
-{{- if and (hasKey $own .Values.layer) (ne .Values.provider "doks") }}
+{{- /* The CRD comes with Cilium. On doks DigitalOcean manages it, and without audit mode these would enforce. */ -}}
+{{- $cilium := eq (include "apps.installed" (dict "name" "cilium" "root" .)) "true" }}
+{{- if and (hasKey $own .Values.layer) $cilium }}
 {{- $ns := include "apps.namespaces" . | fromYaml }}
 {{- $taken := list }}
 {{- /* One wave after every Application: their syncs create these namespaces. */ -}}
@@ -48,9 +49,6 @@ spec:
     - fromEntities: [cluster]
       toPorts: [{ ports: [{ port: "4317", protocol: TCP }, { port: "4318", protocol: TCP }] }]
     {{- end }}
-    {{- if eq $n "agentgateway-system" }}
-    - fromEntities: [cluster]
-    {{- end }}
     {{- if eq $n "chaos-mesh" }}
     - fromEntities: [cluster]
       toPorts: [{ ports: [{ port: "53", protocol: ANY }] }]
@@ -61,9 +59,7 @@ spec:
 {{- end }}
 {{- end }}
 {{- /* The principal accepts agents from other clusters (docs/spec/security). */ -}}
-{{- $principal := dict "name" "argocd-agent-principal" }}
-{{- range .Values.catalog }}{{ if eq .name "argocd-agent-principal" }}{{ $principal = . }}{{ end }}{{ end }}
-{{- if and (eq .Values.layer "cluster") (ne .Values.provider "doks") (eq (include "apps.enabled" (dict "entry" $principal "root" $)) "true") }}
+{{- if and (eq .Values.layer "cluster") $cilium (eq (include "apps.installed" (dict "name" "argocd-agent-principal" "root" .)) "true") }}
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

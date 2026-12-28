@@ -3,7 +3,7 @@ suite: schema
 templates: [templates/applications.yaml]
 tests:
   - it: a well-formed entry renders
-    values: [../../examples/eks-minimal.yaml]
+    values: [../../examples/doks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -14,14 +14,14 @@ tests:
             version: 1.0.0,
             namespace: demo,
             layer: core,
-            providers: [eks],
+            providers: [doks],
             wave: 2,
             category: system,
           }
     asserts:
       - hasDocuments: { count: 1 }
   - it: a misspelled key is rejected
-    values: [../../examples/eks-minimal.yaml]
+    values: [../../examples/doks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -32,7 +32,7 @@ tests:
             version: 1.0.0,
             namespace: demo,
             layer: core,
-            providers: [eks],
+            providers: [doks],
             wave: 2,
             category: system,
             optinal: true,
@@ -40,7 +40,7 @@ tests:
     asserts:
       - failedTemplate: { errorPattern: "optinal" }
   - it: the category is set as an Application label
-    values: [../../examples/eks-minimal.yaml]
+    values: [../../examples/doks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -51,14 +51,14 @@ tests:
             version: 1.0.0,
             namespace: demo,
             layer: core,
-            providers: [eks],
+            providers: [doks],
             wave: 2,
             category: storage,
           }
     asserts:
       - equal: { path: metadata.labels.category, value: storage }
   - it: an unknown category is rejected
-    values: [../../examples/eks-minimal.yaml]
+    values: [../../examples/doks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -69,14 +69,14 @@ tests:
             version: 1.0.0,
             namespace: demo,
             layer: core,
-            providers: [eks],
+            providers: [doks],
             wave: 2,
             category: gitops,
           }
     asserts:
       - failedTemplate: { errorPattern: "category" }
   - it: a missing category is rejected
-    values: [../../examples/eks-minimal.yaml]
+    values: [../../examples/doks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -87,13 +87,13 @@ tests:
             version: 1.0.0,
             namespace: demo,
             layer: core,
-            providers: [eks],
+            providers: [doks],
             wave: 2,
           }
     asserts:
       - failedTemplate: { errorPattern: "category" }
   - it: a missing version is rejected
-    values: [../../examples/eks-minimal.yaml]
+    values: [../../examples/doks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -103,14 +103,14 @@ tests:
             repoURL: https://charts.example.com,
             namespace: demo,
             layer: core,
-            providers: [eks],
+            providers: [doks],
             wave: 2,
             category: system,
           }
     asserts:
       - failedTemplate: { errorPattern: "version" }
   - it: an unknown layer is rejected
-    values: [../../examples/eks-minimal.yaml]
+    values: [../../examples/doks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -121,14 +121,14 @@ tests:
             version: 1.0.0,
             namespace: demo,
             layer: platfrom,
-            providers: [eks],
+            providers: [doks],
             wave: 2,
             category: system,
           }
     asserts:
       - failedTemplate: { errorPattern: "layer" }
   - it: an unknown provider is rejected
-    values: [../../examples/eks-minimal.yaml]
+    values: [../../examples/doks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -146,7 +146,7 @@ tests:
     asserts:
       - failedTemplate: { errorPattern: "providers" }
   - it: chart and path together are rejected
-    values: [../../examples/eks-minimal.yaml]
+    values: [../../examples/doks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -158,14 +158,14 @@ tests:
             version: 1.0.0,
             namespace: demo,
             layer: core,
-            providers: [eks],
+            providers: [doks],
             wave: 2,
             category: system,
           }
     asserts:
       - failedTemplate: {}
   - it: optional, which optIn replaced, is rejected
-    values: [../../examples/eks-minimal.yaml]
+    values: [../../examples/doks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -176,7 +176,7 @@ tests:
             version: 1.0.0,
             namespace: demo,
             layer: core,
-            providers: [eks],
+            providers: [doks],
             wave: 2,
             category: system,
             optional: true,
@@ -184,7 +184,7 @@ tests:
     asserts:
       - failedTemplate: {}
   - it: an entry may carry monitor values and monitorByDefault
-    values: [../../examples/eks-minimal.yaml]
+    values: [../../examples/doks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -195,7 +195,7 @@ tests:
             version: 1.0.0,
             namespace: demo,
             layer: core,
-            providers: [eks],
+            providers: [doks],
             wave: 2,
             category: system,
             monitor: "serviceMonitor: {{ enabled: true }}",
@@ -204,7 +204,7 @@ tests:
     asserts:
       - hasDocuments: { count: 1 }
   - it: monitorByDefault without monitor values is rejected
-    values: [../../examples/eks-minimal.yaml]
+    values: [../../examples/doks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -215,7 +215,7 @@ tests:
             version: 1.0.0,
             namespace: demo,
             layer: core,
-            providers: [eks],
+            providers: [doks],
             wave: 2,
             category: system,
             monitorByDefault: true,

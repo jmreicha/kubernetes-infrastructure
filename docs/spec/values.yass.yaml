@@ -14,7 +14,11 @@ INPUT:
   - MAY: "carry `gitRevision`, the revision of this repo the cluster tracks (default `main`), so a values repo can pin the platform to a release tag"
   - MUST: "carry `clusterName`, a string equal to `<cluster-name>` in the file name, or in the folder name for `valuesRepo.path`"
   - MUST: "carry `provider`, exactly one of `eks`, `baremetal`, or `doks`"
-  - WHEN: provider is eks or baremetal
+  - WHEN: the Catalog offers cilium for the provider
+    USES: ../../root@Catalog
+    MUST: "choose the CNI: either list `cilium` in `components`, or carry `externalCni: true`, which says the cluster gets its CNI and Service routing outside this project"
+  - WHEN: cilium is enabled and the Catalog offers it for the provider
+    USES: ../../root@Catalog
     MUST: "carry `apiServerHost` and `apiServerPort`, the address Cilium uses in place of kube-proxy"
   - WHEN: argocd-agent is enabled
     MUST: "carry `principalAddress` and `principalPort` in its `components` entry, where the hub's principal listens"
@@ -24,9 +28,9 @@ INPUT:
     SEE: ./bootstrap@ConfigSecrets
   - WHEN: provider is eks
     MUST: "carry `region` and `vpcId`"
-  - WHEN: provider is baremetal
+  - WHEN: provider is baremetal and this project installs Cilium
     MUST: "carry `lbIpPool`, a list of one or more CIDRs that Cilium LB-IPAM allocates LoadBalancer addresses from"
-  - WHEN: provider is baremetal
+  - WHEN: provider is baremetal and this project installs Cilium
     SHOULD: "set `apiServerHost` to `localhost` and `apiServerPort` to `7445`, the Talos KubePrism endpoint"
   - MUST: "carry `kubernetesVersion`, the cluster's Kubernetes minor version, such as `1.34`"
   - MAY: "carry `coreOnly: true`, which stops installation after the core layer"
@@ -106,7 +110,10 @@ ERROR:
   - WHEN: the Catalog offers longhorn for the provider, and the values choose no default storage or more than one
     USES: ../../root@Catalog
     MUST: "be rejected, naming the choices: longhorn, rook, local-path-provisioner, and `defaultStorageClass`"
-  - WHEN: any rejection above concerns a replaced top-level key, a key not listed in this spec, a `components` name, mapping, version, or `values`, or the choice of default storage
+  - WHEN: the Catalog offers cilium for the provider, and the values choose no CNI, or both cilium and `externalCni`
+    USES: ../../root@Catalog
+    MUST: "be rejected, naming both choices"
+  - WHEN: any rejection above concerns a replaced top-level key, a key not listed in this spec, a `components` name, mapping, version, or `values`, or the choice of default storage or CNI
     MUST: also fail every render of the cluster/ chart with the same guidance, because Argo CD prunes whatever a successful render leaves out
   - WHEN: "a `components` entry carries `monitor`, and neither it nor an entry that follows it has `monitor` values"
     MUST: be rejected, naming the entry and listing the entries that can be monitored
@@ -115,6 +122,11 @@ ERROR:
   - WHEN: "`defaultStorageClass` is present and the Catalog does not offer longhorn for the provider"
     USES: ../../root@Catalog
     MUST: be rejected, because core already provides the default StorageClass there
+  - WHEN: "`externalCni` is present and the Catalog does not offer cilium for the provider"
+    USES: ../../root@Catalog
+    MUST: be rejected, because the provider already manages the CNI there
+  - WHEN: "`externalCni` is true, and `lbIpPool` is present or zot is enabled"
+    MUST: "be rejected, because only Cilium hands out those addresses"
   - WHEN: clusterName does not match the file name without .yaml
     MUST: be rejected, naming both values
   - MUST: be rejected, naming the offending key, for any key not listed in this spec

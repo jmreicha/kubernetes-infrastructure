@@ -1,10 +1,13 @@
 ---
 number: 47
-title: "gatekeeper-library constraints in dryrun"
+title: gatekeeper-library constraints in dryrun
 status: accepted
 date: 2026-10-11
 tags:
   - security
+links:
+  - target: 90
+    kind: amendedby
 ---
 
 # gatekeeper-library constraints in dryrun

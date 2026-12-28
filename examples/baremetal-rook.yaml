@@ -13,8 +13,9 @@ apiServerPort: 7445
 # Addresses for LoadBalancer Services, announced over L2.
 lbIpPool: [10.10.0.0/28]
 
-# Default storage, replicated by Rook Ceph; needs three nodes with an unused disk.
+# The CNI, and default storage, replicated by Rook Ceph; needs three nodes with an unused disk.
 components:
+  cilium: {} # the CNI; to run another, set externalCni: true instead
   rook: {}
 
 # 1Password Connect credentials and token, which bootstrap reads.
