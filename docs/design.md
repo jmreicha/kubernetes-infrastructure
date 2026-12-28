@@ -42,7 +42,9 @@ How the boundary is enforced:
   them (`Core::RETURN` → `Platform::INPUT`).
 - **Permissions.** AppProject `core` may create any cluster-scoped resource. AppProject
   `platform` is limited to CRDs, ClusterRoles, ClusterRoleBindings, webhook
-  configurations, Namespaces, IngressClasses, and the few other kinds in `platformClusterKinds`.
+  configurations, Namespaces, IngressClasses, and the few other kinds in `platformClusterKinds`. Each project
+  also lists the namespaces of components the cluster doesn't install, because Argo CD can't clean up in a namespace
+  its project doesn't list.
 - **Core-only clusters.** `coreOnly: true` stops after core, for clusters that serve no
   apps.
 

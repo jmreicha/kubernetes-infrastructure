@@ -21,7 +21,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: core
+  project: {{ ternary "platform" "core" (eq .layer "platform") }}
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd

@@ -1,5 +1,6 @@
 # Render-tier policies over one fixture's bundle (docs/spec/verification Verification.Render).
-# input: {cluster, apps, repo: [cluster/ chart docs], charts: {app: [docs]}, unstable: {app: [{kind, name}]}, platformClusterKinds}
+# input: {cluster, apps, repo: [cluster/ chart docs], roots: {layer root: [docs]},
+# charts: {app: [docs]}, unstable: {app: [{kind, name}]}, platformClusterKinds}
 package render
 
 repo_url := "kubernetes-platform"
@@ -154,11 +155,63 @@ allowed_platform(d) if {
 	k.group == "*"
 }
 
+# Every object an Application renders, from a catalog chart or, for a layer root, from the cluster/ chart.
+objects_of(name) := [o |
+	some d in array.concat(object.get(input.charts, name, []), object.get(object.get(input, "roots", {}), name, []))
+	some o in object.get(d, "items", [d])
+]
+
+projects_by_name[p.metadata.name] := p if {
+	some p in input.repo
+	p.kind == "AppProject"
+}
+
+deny contains sprintf("%s: AppProject %s is not rendered", [a.metadata.name, a.spec.project]) if {
+	some a in input.apps
+	not projects_by_name[a.spec.project]
+}
+
+# Without this, a bundle that lost its roots would pass unchecked.
+deny contains sprintf("%s: its objects are missing from input.roots", [a.metadata.name]) if {
+	some a in input.apps
+	startswith(a.metadata.name, "root-")
+	not input.roots[a.metadata.name]
+}
+
+sources_of(a) := object.get(a.spec, "sources", [object.get(a.spec, "source", {})])
+
+deny contains sprintf("%s: reads %s, which AppProject %s does not list", [a.metadata.name, src.repoURL, a.spec.project]) if {
+	some a in input.apps
+	some src in sources_of(a)
+	allowed := {r | some r in projects_by_name[a.spec.project].spec.sourceRepos}
+	count({src.repoURL, "*"} & allowed) == 0
+}
+
+deny contains sprintf("%s: deploys to namespace %s, which AppProject %s does not list", [a.metadata.name, ns, a.spec.project]) if {
+	some a in input.apps
+	ns := a.spec.destination.namespace
+	count({ns, "*"} & project_namespaces[a.spec.project]) == 0
+}
+
+project_namespaces[name] := {d.namespace | some d in p.spec.destinations} if some name, p in projects_by_name
+
+# Argo CD fails the whole sync over one such object, and never prunes it.
+deny contains sprintf(
+	"%s: renders %s/%s into namespace %s, which AppProject %s does not list",
+	[a.metadata.name, d.kind, d.metadata.name, ns, a.spec.project],
+) if {
+	some a in input.apps
+	some d in objects_of(a.metadata.name)
+	not cluster_scoped(d)
+	ns := d.metadata.namespace
+	count({ns, "*"} & project_namespaces[a.spec.project]) == 0
+}
+
 deny contains sprintf("%s: platform AppProject does not allow cluster-scoped %s/%s", [name, group_of(d), d.kind]) if {
-	some a in catalog_apps
-	a.metadata.labels.layer == "platform"
+	some a in input.apps
+	a.spec.project == "platform"
 	name := a.metadata.name
-	some d in input.charts[name]
+	some d in objects_of(name)
 	cluster_scoped(d)
 	not allowed_platform(d)
 }

@@ -1,10 +1,13 @@
 ---
 number: 41
-title: "AppProjects scoped per layer"
+title: AppProjects scoped per layer
 status: accepted
 date: 2026-10-11
 tags:
   - security
+links:
+  - target: 93
+    kind: amendedby
 ---
 
 # AppProjects scoped per layer

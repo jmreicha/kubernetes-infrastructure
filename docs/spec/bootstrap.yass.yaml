@@ -52,7 +52,7 @@ SIDE-EFFECT:
     SEE: SecretSeed
   - MUST: apply the AppProjects and the cluster root Application last, rendered from the cluster/ chart with layer=cluster
   - WHEN: "the cluster values carry `valuesRepo`"
-    MUST: "render every root Application with two sources, the cluster/ chart from this repo and the values file from `valuesRepo` as `$values`, and let the core AppProject read `valuesRepo.url`"
+    MUST: "render every root Application with two sources, the cluster/ chart from this repo and the values file from `valuesRepo` as `$values`, and let the `core` and `platform` AppProjects read `valuesRepo.url`"
   - WHEN: "the cluster values carry `valuesRepo`"
     MUST: "render, alongside the layer roots, the Application `config`, which syncs every manifest in the folder holding `valuesRepo.path`, recursively and except that values file, in the AppProject `config`"
   - WHEN: "the cluster values carry `valuesRepo`"

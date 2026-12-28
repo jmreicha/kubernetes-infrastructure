@@ -83,6 +83,7 @@ SIDE-EFFECT:
   - MUST: "provide a Rego policy that fails on a Secret with inline data rendered by the cluster/ chart"
   - MUST: "provide a Rego policy that fails on a non-hook resource that differs between two renders and is not in its Application's ignoreDifferences"
   - MUST: "provide a Rego policy that fails on a cluster-scoped kind rendered by a platform-layer Application that platformClusterKinds does not allow"
+  - MUST: "provide a Rego policy that fails on an Application whose AppProject is not rendered, or does not list its source, its destination namespace, or a namespace one of its objects is rendered into"
   - MUST: "provide a Rego policy that fails on an image with no tag or digest, or tagged `latest`"
   - MUST: "provide a Rego policy that fails on a monitored Application whose chart renders no ServiceMonitor, PodMonitor, or PrometheusRule"
 ERROR:

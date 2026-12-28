@@ -8,6 +8,7 @@ app(name, layer, wave, rev) := {
 	"spec": {
 		"project": {"bootstrap": "core", "core": "core", "platform": "platform"}[layer],
 		"source": {"repoURL": "https://charts.example.com", "chart": name, "targetRevision": rev},
+		"destination": {"namespace": name},
 		"syncPolicy": {
 			"automated": {"prune": true, "selfHeal": true},
 			"retry": {"limit": 5},
@@ -19,7 +20,7 @@ app(name, layer, wave, rev) := {
 good := {
 	"cluster": {"provider": "eks"},
 	"apps": [app("cert-manager", "core", "1", "v1.2.3"), app("keda", "platform", "4", "2.21.0")],
-	"repo": [],
+	"repo": [project("core", ["*"]), project("platform", ["*"])],
 	"charts": {"cert-manager": [], "keda": []},
 	"platformClusterKinds": [{"group": "rbac.authorization.k8s.io", "kind": "ClusterRole"}],
 }
@@ -39,7 +40,7 @@ test_range_version_denied if {
 
 test_repo_root_may_track_branch if {
 	root := object.union(app("root-core", "core", "1", "main"), {"spec": object.union(good.apps[0].spec, {"source": {"repoURL": "https://github.com/jmreicha/kubernetes-platform.git", "path": "apps", "targetRevision": "main"}})})
-	count(render.deny) == 0 with input as object.union(good, {"apps": array.concat(good.apps, [root])})
+	count(render.deny) == 0 with input as object.union(good, {"apps": array.concat(good.apps, [root]), "roots": {"root-core": []}})
 }
 
 test_wave_outside_layer_denied if {
@@ -272,4 +273,65 @@ test_job_name_over_63_chars_denied if {
 test_label_value_of_63_chars_passes if {
 	cm := {"kind": "ConfigMap", "metadata": {"name": "c", "labels": {"a": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}}
 	count(render.deny) == 0 with input as object.union(good, {"charts": {"cert-manager": [cm], "keda": []}})
+}
+
+project(name, namespaces) := {"kind": "AppProject", "metadata": {"name": name, "namespace": "argocd"}, "spec": {"sourceRepos": ["https://charts.example.com", "https://github.com/o/lib.git", "https://github.com/jmreicha/kubernetes-platform.git"], "destinations": [{"namespace": n} | some n in namespaces]}}
+
+role(ns) := {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "Role", "metadata": {"name": "r", "namespace": ns}}
+
+test_object_outside_its_project_denied if {
+	some m in render.deny with input as object.union(good, {
+		"repo": [project("core", ["cert-manager"]), project("platform", ["keda"])],
+		"charts": {"cert-manager": [], "keda": [role("kube-system")]},
+	})
+	contains(m, "namespace kube-system")
+}
+
+test_object_in_its_project_passes if {
+	count(render.deny) == 0 with input as object.union(good, {
+		"repo": [project("core", ["cert-manager"]), project("platform", ["keda"])],
+		"charts": {"cert-manager": [role("cert-manager")], "keda": [role("keda")]},
+	})
+}
+
+test_layer_root_object_outside_its_project_denied if {
+	root := object.union(app("root-platform", "platform", "2", "main"), {"spec": object.union(good.apps[1].spec, {"project": "core", "source": {"repoURL": "https://github.com/jmreicha/kubernetes-platform.git", "path": "cluster", "targetRevision": "main"}})})
+	some m in render.deny with input as object.union(good, {
+		"apps": array.concat(good.apps, [root]),
+		"repo": [project("core", ["cert-manager"]), project("platform", ["keda"])],
+		"roots": {"root-platform": [role("keda")]},
+	})
+	contains(m, "root-platform")
+}
+
+scoped := [project("core", ["cert-manager"]), project("platform", ["keda"])]
+
+test_application_without_a_project_denied if {
+	some m in render.deny with input as object.union(good, {"repo": [project("core", ["*"])]})
+	contains(m, "keda: AppProject platform is not rendered")
+}
+
+test_destination_outside_its_project_denied if {
+	some m in render.deny with input as object.union(good, {"repo": [project("core", ["cert-manager"]), project("platform", ["other"])]})
+	contains(m, "deploys to namespace keda")
+}
+
+test_list_item_outside_its_project_denied if {
+	some m in render.deny with input as object.union(good, {
+		"repo": scoped,
+		"charts": {"cert-manager": [], "keda": [{"apiVersion": "v1", "kind": "List", "items": [role("bad")]}]},
+	})
+	contains(m, "namespace bad")
+}
+
+test_source_outside_its_project_denied if {
+	other := object.union(good.apps[1], {"spec": object.union(good.apps[1].spec, {"source": object.union(good.apps[1].spec.source, {"repoURL": "https://other.example.com"})})})
+	some m in render.deny with input as object.union(good, {"apps": [good.apps[0], other]})
+	contains(m, "reads https://other.example.com")
+}
+
+test_layer_root_without_its_objects_denied if {
+	root := object.union(app("root-platform", "platform", "2", "main"), {"spec": object.union(good.apps[1].spec, {"source": {"repoURL": "https://github.com/jmreicha/kubernetes-platform.git", "path": "cluster", "targetRevision": "main"}})})
+	some m in render.deny with input as object.union(good, {"apps": array.concat(good.apps, [root])})
+	contains(m, "root-platform: its objects are missing")
 }

@@ -1134,6 +1134,8 @@ catalog:
     repoURL: https://kedacore.github.io/charts
     version: 2.21.0
     namespace: keda
+    # Its metrics API reads the API server's authentication config there.
+    extraNamespaces: [kube-system]
     layer: platform
     optIn: true
     providers: [eks, baremetal, doks]
@@ -1341,6 +1343,8 @@ catalog:
     repoURL: https://openeverest.github.io/helm-charts
     version: 1.16.2
     namespace: everest-system
+    # The chart puts its operators, monitoring, and databases in namespaces of their own.
+    extraNamespaces: [everest, everest-olm, everest-monitoring]
     layer: platform
     optIn: true
     providers: [eks, baremetal, doks]
@@ -1453,6 +1457,8 @@ catalog:
     repoURL: oci://ghcr.io/akuity/kargo-charts
     version: 1.12.3
     namespace: kargo
+    # The chart keeps resources shared by all Kargo projects here.
+    extraNamespaces: [kargo-shared-resources, kargo-system-resources]
     layer: platform
     optIn: true
     providers: [eks, baremetal, doks]

@@ -1,8 +1,7 @@
 {{- /* AppProjects scoped to each layer's repos and namespaces (docs/spec/security). */ -}}
 {{- include "apps.checkValues" . -}}
 {{- if has .Values.layer (list "bootstrap" "cluster") }}
-{{- $ns := include "apps.namespaces" . | fromYaml }}
-{{- $extra := include "apps.extraNamespaces" . | fromYaml }}
+{{- $ns := include "apps.projectNamespaces" . | fromYaml }}
 {{- $repos := include "apps.repos" . | fromYaml }}
 {{- range $name := list "core" "platform" }}
 {{- $layers := ternary (list "bootstrap" "core") (list "platform") (eq $name "core") }}
@@ -16,17 +15,20 @@ metadata:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
   description: {{ ternary "Bootstrap and core layers." "Platform layer." (eq $name "core") }}
-  {{- $src := ternary (list $.Values.gitRepo) (list) (eq $name "core") }}
-  {{- with $.Values.valuesRepo }}{{ if and .url (eq $name "core") }}{{ $src = append $src .url }}{{ end }}{{ end }}
+  {{- /* Each layer root is in its own layer's project, and reads the chart and the cluster's values. */}}
+  {{- $src := list $.Values.gitRepo }}
+  {{- with $.Values.valuesRepo }}{{ if .url }}{{ $src = append $src .url }}{{ end }}{{ end }}
   {{- range $l := $layers }}{{ $src = concat $src (get $repos $l) }}{{ end }}
-  sourceRepos: {{ if $src }}{{ toJson $src }}{{ else }}[]{{ end }}
+  sourceRepos: {{ toJson $src }}
   destinations:
     - server: https://kubernetes.default.svc
       namespace: argocd
-    {{- range $l := $layers }}{{ range (concat (get $ns $l) (get $extra $l)) }}{{ if ne . "argocd" }}
+    {{- $dest := list }}
+    {{- range $l := $layers }}{{ $dest = concat $dest (get $ns $l) }}{{ end }}
+    {{- range without ($dest | uniq) "argocd" }}
     - server: https://kubernetes.default.svc
       namespace: {{ . }}
-    {{- end }}{{ end }}{{ end }}
+    {{- end }}
   clusterResourceWhitelist:
     {{- if eq $name "core" }}
     - group: "*"
