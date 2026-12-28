@@ -2,7 +2,7 @@
 # conflicts with something enabled here, or only applies to some clusters.
 # Copy what you need to clusters/<name>.yaml; examples/doks-minimal.yaml is the smallest place to start.
 
-# -- Cluster --
+### Cluster
 
 # Must match the file name, without .yaml.
 clusterName: doks-complete
@@ -17,7 +17,7 @@ domain: do.example.com
 # Stop after the core layer, so no platform component is installed.
 # coreOnly: true
 
-# -- Where the config comes from --
+### Where the config comes from
 
 # Release of kubernetes-platform to run. Without it, the cluster tracks main.
 # gitRevision: vX.Y.Z
@@ -39,7 +39,7 @@ secretRefs:
   # Read-only token for a private valuesRepo.
   # valuesRepoToken: op://infra/doks-argocd/token
 
-# -- Components --
+### Components
 
 # Listing an opt-in component installs it; docs/catalog.md describes each. The Secrets named below come from
 # ExternalSecrets like the ones in examples/config/, in this file's folder. Argo CD syncs that folder

@@ -6,7 +6,8 @@ default_stages: [pre-commit]
 exclude: ^archive/
 
 repos:
-  # --- Fixers ---
+  ### Fixers
+
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -60,7 +61,8 @@ repos:
         types_or: [yaml, json, json5, toml, markdown]
         priority: 2
 
-  # --- Read-only checks ---
+  ### Read-only checks
+
   # arbitre (formerly jactionlint) v3 publishes no pre-commit hooks, so mise pins it here.
   - repo: local
     hooks:
@@ -125,7 +127,8 @@ repos:
         pass_filenames: false
         priority: 10
 
-      # --- Tests ---
+      ### Tests
+
       - id: rego-tests
         name: test rego policies (conftest)
         entry: mise exec conftest -- conftest verify --policy policies
@@ -149,7 +152,10 @@ repos:
         require_serial: true
         priority: 20
 
-  # --- Slow tiers (~2 min, Docker): CI runs them; locally `prek run --hook-stage manual --all-files` ---
+  ### Slow tiers
+
+  # About 2 minutes, and they need Docker. CI runs them; locally `prek run --hook-stage manual --all-files`.
+
   # Sequential: both use the shared chart cache.
   - repo: local
     hooks:

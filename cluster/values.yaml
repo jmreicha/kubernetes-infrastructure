@@ -118,7 +118,10 @@ platformClusterKinds:
   - { group: everest.percona.com, kind: PodSchedulingPolicy }
 
 catalog:
-  # --- bootstrap (installed by bootstrap.sh, then adopted) ---
+  ### Bootstrap
+
+  # Installed by bootstrap.sh, then adopted by Argo CD.
+
   - name: cilium
     chart: cilium
     repoURL: https://helm.cilium.io
@@ -238,8 +241,8 @@ catalog:
           policy.csv: |
             g, kubechecks, role:readonly
 
-  # --- core ---
-  # -- storage --
+  ### Core: storage
+
   - name: aws-ebs-csi-driver
     chart: aws-ebs-csi-driver
     repoURL: https://kubernetes-sigs.github.io/aws-ebs-csi-driver
@@ -433,7 +436,8 @@ catalog:
         - node: DEFAULT_PATH_FOR_NON_LISTED_NODES
           paths: [/var/local-path-provisioner]
 
-  # -- compute --
+  ### Core: compute
+
   - name: karpenter
     chart: karpenter
     repoURL: oci://public.ecr.aws/karpenter
@@ -452,7 +456,8 @@ catalog:
       settings:
         clusterName: {{ .Values.clusterName }}
 
-  # -- security --
+  ### Core: security
+
   - name: cert-manager
     chart: cert-manager
     repoURL: https://charts.jetstack.io
@@ -586,7 +591,8 @@ catalog:
             enabled: true
     monitorByDefault: true
 
-  # -- networking --
+  ### Core: networking
+
   - name: envoy-gateway
     chart: gateway-helm
     repoURL: oci://registry-1.docker.io/envoyproxy
@@ -662,7 +668,8 @@ catalog:
       region: {{ .Values.region }}
       vpcId: {{ .Values.vpcId }}
 
-  # -- observability --
+  ### Core: observability
+
   - name: metrics-server
     chart: metrics-server
     repoURL: https://kubernetes-sigs.github.io/metrics-server
@@ -976,7 +983,8 @@ catalog:
         serviceMonitor:
           enabled: true
 
-  # -- system --
+  ### Core: system
+
   # Argo CD agent (argoproj-labs/argocd-agent): opt-in hub-and-spoke visibility over each
   # cluster's own Argo CD. Certificates come from 1Password via bootstrap, never generated.
   - name: argocd-agent
@@ -1099,8 +1107,8 @@ catalog:
           # renovate: datasource=docker depName=yonahdissen/kor
           tag: v0.6.9
 
-  # --- platform ---
-  # -- compute --
+  ### Platform: compute
+
   - name: kubevirt
     chart: kubevirt
     repoURL: oci://ghcr.io/naval-group/kubevirt-stack-charts
@@ -1270,7 +1278,8 @@ catalog:
         mutatingWebhookConfiguration:
           failurePolicy: Ignore
 
-  # -- observability --
+  ### Platform: observability
+
   - name: k6-operator
     chart: k6-operator
     repoURL: https://grafana.github.io/helm-charts
@@ -1324,7 +1333,8 @@ catalog:
       dnsServer:
         create: true
 
-  # -- data --
+  ### Platform: data
+
   - name: strimzi
     chart: strimzi-kafka-operator
     repoURL: https://strimzi.io/charts
@@ -1390,7 +1400,8 @@ catalog:
     wave: 4
     category: data
 
-  # -- networking --
+  ### Platform: networking
+
   # Tailscale operator (ADR 70): apps opt in per Ingress or Service; its proxies run privileged.
   - name: tailscale-operator
     chart: tailscale-operator
@@ -1409,7 +1420,8 @@ catalog:
       apiServerProxyConfig:
         mode: "false"
 
-  # -- system --
+  ### Platform: system
+
   - name: crossplane
     chart: crossplane
     repoURL: https://charts.crossplane.io/stable
@@ -1654,7 +1666,10 @@ catalog:
             name: openbao-admin
             namespace: openbao
 
-  # --- identity add-ons (opt-in); secrets come from the config folder ---
+  ### Identity add-ons
+
+  # Opt-in. Their secrets come from the config folder.
+
   - name: authentik
     chart: authentik
     repoURL: https://charts.goauthentik.io
