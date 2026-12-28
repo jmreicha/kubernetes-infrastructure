@@ -513,7 +513,7 @@ catalog:
   - name: onepassword-connect
     chart: connect
     repoURL: https://1password.github.io/connect-helm-charts
-    version: 2.4.2
+    version: 2.4.4
     namespace: onepassword
     layer: core
     providers: [eks, baremetal, doks]
