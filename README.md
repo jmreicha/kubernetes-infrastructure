@@ -25,8 +25,10 @@ A cluster comes up in three layers, each waiting for the one before it to be Syn
   Argo CD renders it from git, so merging a change to it updates the cluster. See `examples/`.
 - **`scripts/bootstrap-cluster`** installs Cilium and Argo CD, seeds the 1Password Connect secrets, and applies a single
   `cluster` root Application. From then on Argo CD manages everything, including itself.
-- **Renovate** keeps the catalog's versions current (after 7 days of stability); CI checks every
-  change before it merges.
+- **Renovate** keeps versions current (after 7 days of stability), and CI checks every change. It merges
+  tooling updates, and the minor and patch chart updates that shouldn't change behavior, once every check
+  passes. Any other catalog update waits for you as a `fix(deps)` pull request, which publishes a release when
+  you merge it. ADR 88 lists which ones wait.
 
 The specs in [`root.yass.yaml`](root.yass.yaml) and [`docs/spec/`](docs/spec/) are the contract the code
 is built against; [`docs/design.md`](docs/design.md) explains the design, [`docs/catalog.md`](docs/catalog.md) lists every component and how to turn it on, [`docs/send-telemetry.md`](docs/send-telemetry.md) shows application teams how to plug in, and [`docs/adr/`](docs/adr/) records the decisions behind it.
@@ -188,7 +190,8 @@ Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back 
   from the config folder.
 - **Pull-through cache (bare metal):** list `zot` with its `ip`, then apply
   `scripts/talos-registry-patch clusters/<name>.yaml` to the Talos machine config.
-- **Upgrade a project:** Renovate opens the PR; to do it by hand, bump `version` in
+- **Upgrade a project:** Renovate opens the PR. If `Chart app versions` fails on it, the chart carries a breaking
+  app update: read the release notes, and change the title to `fix(deps)` when you merge. To do it by hand, bump `version` in
   `cluster/values.yaml`. To hold back or move one cluster, set `version` in its `components`.
 - **Add a project:** add a catalog entry to `cluster/values.yaml` and to the `Catalog` in
   `root.yass.yaml`, add any per-project rules to the spec under `docs/spec/`, and update the expected

@@ -8,6 +8,8 @@ tags:
 links:
   - target: 80
     kind: amendedby
+  - target: 88
+    kind: amendedby
 ---
 
 # Renovate merges tooling updates once CI passes

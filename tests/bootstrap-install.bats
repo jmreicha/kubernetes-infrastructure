@@ -12,7 +12,8 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
   [ -n "$c" ] && [ -n "$a" ] && [ "$c" -lt "$a" ] && [ "$s" -lt "$a" ] && [ "$a" -lt "$b" ]
   grep -q 'kind: AppProject' "$APPLIED"
   grep -q 'name: cluster' "$APPLIED"
-  grep -q 'helm upgrade --install cilium cilium --repo https://helm.cilium.io --version 1.20.2' "$CALLS"
+  pin=$(yq '.catalog[] | select(.name == "cilium") | .version' cluster/values.yaml)
+  grep -qF "helm upgrade --install cilium cilium --repo https://helm.cilium.io --version $pin" "$CALLS"
 }
 
 @test "no secret value ever appears in a command line or in output" {

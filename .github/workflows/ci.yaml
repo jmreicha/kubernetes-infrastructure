@@ -73,6 +73,29 @@ jobs:
           prek-version: 0.5.5 # keep in step with mise.toml
           extra-args: --all-files --hook-stage manual ${{ matrix.hook }}
 
+  # Not required and not part of Lint/Test: it stops Renovate, which waits for every check, but not a person (ADR 88).
+  chart-apps:
+    name: Chart app versions
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MISE_ENABLE_TOOLS: helm,yq
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # compares the catalog with main's
+          persist-credentials: false
+
+      - name: Install helm and yq
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
+        with:
+          cache_key_prefix: mise-v0-chart-apps
+
+      - name: Compare app versions
+        run: scripts/check-chart-apps "$(git merge-base origin/main HEAD)"
+
   # Branch protection on main requires this name.
   lint-test:
     name: Lint/Test
