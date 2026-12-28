@@ -1,7 +1,7 @@
 ---
 number: 90
 title: Install only what a cluster needs by default
-status: proposed
+status: accepted
 date: 2026-12-28
 tags:
   - system

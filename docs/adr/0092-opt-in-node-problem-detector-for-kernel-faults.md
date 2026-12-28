@@ -1,7 +1,7 @@
 ---
 number: 92
 title: Opt-in node-problem-detector for kernel faults
-status: proposed
+status: accepted
 date: 2026-12-28
 tags:
   - observability

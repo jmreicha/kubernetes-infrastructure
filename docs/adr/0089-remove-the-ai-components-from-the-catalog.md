@@ -1,7 +1,7 @@
 ---
 number: 89
 title: Remove the AI components from the catalog
-status: proposed
+status: accepted
 date: 2026-12-28
 tags:
   - system

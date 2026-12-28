@@ -1,7 +1,7 @@
 ---
 number: 91
 title: Cilium is opt-in beside a bring-your-own CNI
-status: proposed
+status: accepted
 date: 2026-12-28
 tags:
   - networking
