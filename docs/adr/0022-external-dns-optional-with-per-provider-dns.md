@@ -1,10 +1,13 @@
 ---
 number: 22
-title: "external-dns optional with per-provider DNS"
+title: external-dns optional with per-provider DNS
 status: accepted
 date: 2026-10-11
 tags:
   - networking
+links:
+  - target: 96
+    kind: amendedby
 ---
 
 # external-dns optional with per-provider DNS

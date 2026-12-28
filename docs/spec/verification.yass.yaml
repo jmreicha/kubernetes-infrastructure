@@ -15,13 +15,13 @@ related:
 ---
 spec: Verification
 INPUT:
-  - MUST: "accept one complete fixture per provider, `examples/<provider>-complete.yaml`, with a domain set"
+  - MUST: "accept one complete fixture per provider, `examples/<provider>-complete.yaml`"
     CONFORMS: ./values@ClusterValues::INPUT
   - MUST: "show in each complete fixture every setting ClusterValues accepts for its provider and every `optIn` entry the Catalog offers it, set or commented out, so the file documents every option"
     SEE: ../../root@Catalog
   - MUST: "enable in each complete fixture every `optIn` entry its provider offers, except those that would conflict with another enabled entry"
   - MUST: "enable every `optIn` entry in at least one fixture, so no entry goes unchecked because it is off by default"
-  - MUST: "accept one minimal fixture per provider, `examples/<provider>-minimal.yaml`, carrying only the keys ClusterValues requires, so with no domain and no platform-layer entry enabled"
+  - MUST: "accept one minimal fixture per provider, `examples/<provider>-minimal.yaml`, carrying only the keys ClusterValues requires, so with no platform-layer entry enabled"
   - MUST: "enable local-path-provisioner in place of longhorn in `examples/baremetal-minimal.yaml`"
   - MUST: "accept `examples/baremetal-rook.yaml`, the baremetal minimal fixture with rook enabled in place of longhorn"
   - MUST: run on every pull request, including Renovate pull requests that change a pinned version
@@ -64,7 +64,7 @@ RETURN:
     MUST: skip that resource in this tier rather than fail, because the API tier validates it against the pinned chart's own CRD
     SEE: Verification.Api
   - MUST: pass only when every conftest Rego policy under policies/ passes against every rendered manifest
-  - MUST: "fail when the rendered Applications for a fixture are not exactly the catalog entries for its provider and layer, minus external-dns when it has no domain and minus the opt-in entries it does not enable"
+  - MUST: "fail when the rendered Applications for a fixture are not exactly the catalog entries for its provider and layer, minus the opt-in entries it does not enable"
 SIDE-EFFECT:
   - MUST: "pin the CustomResourceDefinition/catalog tag in the repository, where Renovate updates it like any other pin"
   - MUST: report, without failing, APIs deprecated or removed in the next Kubernetes minor version
@@ -96,7 +96,7 @@ ERROR:
 spec: Verification.Api
 INPUT:
   - CONFORMS: Verification.Render::INPUT
-  - MUST: "create a kwok cluster (`kwokctl create cluster`) whose kube-apiserver version equals the fixture's `kubernetesVersion`"
+  - MUST: "create a kwok cluster (`kwokctl create cluster`) whose kube-apiserver version equals `KUBERNETES_VERSION` in tests/tool-versions.env, the version every chart is rendered for"
 RETURN:
   - MUST: "pass only when, after applying every rendered CustomResourceDefinition, every other rendered manifest is accepted by `kubectl apply --dry-run=server`"
   - MUST: apply the manifests in sync-wave order, so a resource that needs a CRD from an earlier wave is validated against it

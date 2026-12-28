@@ -68,7 +68,7 @@ talos_accepts() { # patch-file
 }
 
 @test "patch is refused for a cluster that brings its own CNI" {
-  yq 'del(.components.cilium, .components.zot, .lbIpPool) | .externalCni = true' examples/baremetal-complete.yaml >"$BATS_TEST_TMPDIR/v.yaml"
+  yq 'del(.components.cilium, .components.zot) | .externalCni = true' examples/baremetal-complete.yaml >"$BATS_TEST_TMPDIR/v.yaml"
   run scripts/talos-cilium-patch "$BATS_TEST_TMPDIR/v.yaml"
   [ "$status" -ne 0 ]
   [[ "$output" == *cilium* ]]

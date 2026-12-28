@@ -22,7 +22,7 @@ cache="$root/.cache/helm"
 mkdir -p "$cache"
 export HELM_REPOSITORY_CONFIG="$cache/repositories.yaml" HELM_REPOSITORY_CACHE="$cache/repo" HELM_CACHE_HOME="$cache/home"
 
-k8s=$(yq '.kubernetesVersion' "$values")
+k8s=$KUBERNETES_VERSION
 mkdir -p "$out/apps" "$out/charts" "$out/json"
 rel=${values#"$root/"}
 # MONITOR_ALL=1 (the render tier): monitor every installed entry with a snippet, so each one is checked (ADR 68).
@@ -146,7 +146,8 @@ wait
 echo "rendered $(ls "$out"/charts/*.yaml | wc -l | tr -d ' ') charts for $rel" >&2
 
 # One JSON bundle per fixture for the Rego render policies.
-yq -o json -I0 '.' "$values" >"$out/cluster.json"
+# kubernetesVersion tells the API tier which kube-apiserver to use.
+k8s=$k8s yq -o json -I0 '.kubernetesVersion = strenv(k8s)' "$values" >"$out/cluster.json"
 cat "$out"/apps/*.yaml | yq -N -o json -I0 'select(.kind == "Application")' | jq -s . >"$out/apps.json"
 cat "$out"/apps/*.yaml | yq -N -o json -I0 'select(.kind != null and .kind != "Application")' | jq -s . >"$out/repo.json"
 for layer in core platform; do

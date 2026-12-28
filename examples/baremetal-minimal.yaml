@@ -4,18 +4,12 @@
 # Must match the file name, without .yaml.
 clusterName: baremetal-minimal
 provider: baremetal
-kubernetesVersion: "1.34"
-
-# KubePrism, the API server endpoint on every Talos node.
-apiServerHost: localhost
-apiServerPort: 7445
-
-# Addresses for LoadBalancer Services, announced over L2.
-lbIpPool: [10.10.0.0/28]
 
 # The CNI, and default storage, node-local and not replicated; longhorn and rook replicate.
 components:
-  cilium: {} # the CNI; to run another, set externalCni: true instead
+  cilium: # the CNI; to run another, set externalCni: true instead
+    # Addresses for LoadBalancer Services, announced over L2.
+    lbIpPool: [10.10.0.0/28]
   local-path-provisioner: {}
 
 # 1Password Connect credentials and token, which bootstrap reads.

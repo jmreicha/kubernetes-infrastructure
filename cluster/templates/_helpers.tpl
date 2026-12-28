@@ -10,6 +10,8 @@
 {{- range $key, $_ := $v -}}
 {{- if not (has $key $known) }}{{ fail (printf "unknown key: %s; allowed: %s" $key (join ", " $v.clusterKeys)) }}{{ end -}}
 {{- end -}}
+{{- $providers := list "eks" "baremetal" "doks" -}}
+{{- if not (has $v.provider $providers) }}{{ fail (printf "provider must be one of %v, got %q" $providers (toString $v.provider)) }}{{ end -}}
 {{- if not (kindIs "map" $v.components) -}}
 {{- fail "components must be a mapping from component names to their settings; write {} for none" -}}
 {{- end -}}
@@ -60,6 +62,30 @@
 {{- if ne (len $storage) 1 -}}
 {{- fail (printf "bare metal needs exactly one default storage: longhorn, rook, or local-path-provisioner in components, or defaultStorageClass; got %v" $storage) -}}
 {{- end -}}
+{{- end -}}
+{{- range $v.catalog -}}
+{{- if eq (include "apps.enabled" (dict "entry" . "root" $)) "true" -}}
+{{- $set := (get $v.components .name | default dict).values | default dict -}}
+{{- $name := .name -}}
+{{- $required := get (.requiredValues | default dict) $v.provider | default list -}}
+{{- range concat $required (.neverBlank | default list) -}}
+{{- if or (has . $required) (hasKey $set .) -}}
+{{- $val := get $set . -}}
+{{- $blank := not $val -}}
+{{- /* external-dns drops a zone of only spaces and dots, and then manages every zone. */ -}}
+{{- range (kindIs "slice" $val | ternary $val (list $val)) }}{{ if or (not .) (regexMatch "^[\\s.]*$" (toString .)) }}{{ $blank = true }}{{ end }}{{ end -}}
+{{- if $blank }}{{ fail (printf "components.%s.values needs %s on %s" $name . $v.provider) }}{{ end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if and (eq $v.provider "baremetal") (hasKey $v.components "cilium") -}}
+{{- $pool := $v.components.cilium.lbIpPool -}}
+{{- $v4 := "(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])([.](25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}/([12]?[0-9]|3[0-2])" -}}
+{{- $cidr := printf "^(%s|[0-9a-fA-F]*:[0-9a-fA-F:.]*/(12[0-8]|1[01][0-9]|[1-9]?[0-9]))$" $v4 -}}
+{{- $ok := and (kindIs "slice" $pool) (gt (len ($pool | default list)) 0) -}}
+{{- if $ok }}{{ range $pool }}{{ if not (regexMatch $cidr (toString .)) }}{{ $ok = false }}{{ end }}{{ end }}{{ end -}}
+{{- if not $ok }}{{ fail "components.cilium needs lbIpPool, a list of one or more CIDRs" }}{{ end -}}
 {{- end -}}
 {{- end -}}
 
@@ -129,6 +155,7 @@ syncPolicy:
 {{- $_ := set $out .layer (concat (get $out .layer) (list .namespace) (.extraNamespaces | default list) | uniq) -}}
 {{- end -}}
 {{- end -}}
+{{- range $layer, $names := .Values.removedNamespaces }}{{ $_ := set $out $layer (concat (get $out $layer) $names | uniq) }}{{ end -}}
 {{- toYaml $out -}}
 {{- end -}}
 

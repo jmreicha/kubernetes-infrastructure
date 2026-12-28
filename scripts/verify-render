@@ -11,7 +11,7 @@ mkdir -p "$schemas"
 
 check() { # values-file -> 0 when every render-tier check passes for that fixture
   local values=$1 dir=$2 fail=0 minor skip builtin set locations start=$SECONDS
-  minor=$(yq .kubernetesVersion "$values")
+  minor=$KUBERNETES_VERSION
   rm -rf "$dir" && mkdir -p "$dir"
   "$root/scripts/check-values" "$values" || return 1
   MONITOR_ALL=1 "$root/scripts/render" "$values" "$dir" || return 1

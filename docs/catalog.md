@@ -43,13 +43,13 @@ The **Installed** column says what puts a component on a cluster:
 
 ## Networking
 
-| Component                      | What it does                                                  | Installed     | Layer     | Providers       |
-| ------------------------------ | ------------------------------------------------------------- | ------------- | --------- | --------------- |
-| `aws-load-balancer-controller` | AWS load balancers for Services and Ingresses                 | Always        | core      | EKS             |
-| `cilium`                       | Pod network, network policy, and kube-proxy replacement       | Opt-in        | bootstrap | EKS, bare metal |
-| `envoy-gateway`                | Gateway API ingress                                           | Opt-in        | core      | EKS, bare metal |
-| `external-dns`                 | DNS records for Services, Ingresses, and Envoy Gateway routes | With `domain` | core      | All             |
-| `tailscale-operator`           | Tailnet ingress                                               | Opt-in        | platform  | All             |
+| Component                      | What it does                                                  | Installed | Layer     | Providers       |
+| ------------------------------ | ------------------------------------------------------------- | --------- | --------- | --------------- |
+| `aws-load-balancer-controller` | AWS load balancers for Services and Ingresses                 | Always    | core      | EKS             |
+| `cilium`                       | Pod network, network policy, and kube-proxy replacement       | Opt-in    | bootstrap | EKS, bare metal |
+| `envoy-gateway`                | Gateway API ingress                                           | Opt-in    | core      | EKS, bare metal |
+| `external-dns`                 | DNS records for Services, Ingresses, and Envoy Gateway routes | Opt-in    | core      | All             |
+| `tailscale-operator`           | Tailnet ingress                                               | Opt-in    | platform  | All             |
 
 ## Observability
 
@@ -113,6 +113,5 @@ The **Installed** column says what puts a component on a cluster:
 | `crossplane`             | Cloud resources as Kubernetes objects                  | Opt-in     | platform  | All        |
 | `kargo`                  | Promotion between environments                         | Opt-in     | platform  | All        |
 | `kor`                    | Finds unused resources                                 | Opt-in     | core      | All        |
-| `kubechecks`             | Argo CD diffs on pull requests                         | Opt-in     | platform  | All        |
 | `reloader`               | Restarts annotated workloads when their config changes | Opt-in     | platform  | All        |
 | `zot`                    | Pull-through registry cache                            | Opt-in     | core      | bare metal |

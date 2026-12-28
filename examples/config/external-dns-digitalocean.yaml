@@ -1,4 +1,4 @@
-# With a domain on doks.
+# With external-dns on doks.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:

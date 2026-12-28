@@ -8,17 +8,13 @@ allowed_providers := {"eks", "baremetal", "doks"}
 secret_keys := {"onepasswordCredentials", "onepasswordToken", "valuesRepoToken"}
 
 allowed_keys := {
-	"clusterName", "provider", "kubernetesVersion", "apiServerHost", "apiServerPort",
-	"domain", "region", "vpcId", "lbIpPool", "coreOnly", "components", "defaultStorageClass", "secretRefs", "externalCni",
+	"clusterName", "provider", "externalCni", "components", "defaultStorageClass", "secretRefs",
 	"valuesRepo", "gitRevision",
 }
 
 types := {
-	"clusterName": "string", "provider": "string", "kubernetesVersion": "string",
-	"apiServerHost": "string", "apiServerPort": "number", "domain": "string",
-	"region": "string", "vpcId": "string", "lbIpPool": "array", "coreOnly": "boolean",
-	"components": "object", "defaultStorageClass": "string", "secretRefs": "object",
-	"valuesRepo": "object", "gitRevision": "string", "externalCni": "boolean",
+	"clusterName": "string", "provider": "string", "externalCni": "boolean", "components": "object",
+	"defaultStorageClass": "string", "secretRefs": "object", "valuesRepo": "object", "gitRevision": "string",
 }
 
 entries[e.name] := e if some e in data.catalog
@@ -34,10 +30,18 @@ offered contains name if {
 }
 
 # The settings each component takes in its components entry, beside version, monitor, and values.
-settings := {
+settings[name] := on_provider(all_settings) if some name, all_settings in component_settings
+
+on_provider(all_settings) := {key: setting |
+	some key, setting in all_settings
+	input.provider in object.get(setting, "providers", allowed_providers)
+}
+
+component_settings := {
 	"argocd-agent": {"principalAddress": text, "principalPort": number},
 	"arc": {"githubConfigUrl": text, "maxRunners": optional(number)},
 	"authentik": postgres,
+	"cilium": {"lbIpPool": object.union(cidrs, {"providers": {"baremetal"}})},
 	"csi-driver-nfs": {"server": text, "share": text},
 	"democratic-csi": {"driver": text},
 	"keycloak": postgres,
@@ -50,6 +54,8 @@ text := {"want": "a string", "pattern": `\S`, "required": true}
 
 number := {"want": "a number", "required": true}
 
+cidrs := {"want": "a list of one or more CIDRs", "list": true, "required": true}
+
 url := {"want": "an http or https URL", "pattern": `^https?://\S+$`, "required": true}
 
 postgres := {"postgresHost": text, "postgresPort": optional(number)}
@@ -60,30 +66,23 @@ valid(setting, value) if regex.match(setting.pattern, value)
 
 valid(setting, value) if {
 	not setting.pattern
+	not setting.list
 	is_number(value)
 }
 
-required contains k if some k in {"clusterName", "provider", "kubernetesVersion"}
+valid(setting, value) if {
+	setting.list
+	is_array(value)
+	count(value) > 0
+	every cidr in value {
+		net.cidr_is_valid(cidr)
+	}
+}
+
+required contains k if some k in {"clusterName", "provider"}
 
 # This project installs Cilium: DOKS manages its own.
 runs_cilium if "cilium" in (listed & offered)
-
-# Only Cilium uses the API server address.
-required contains k if {
-	runs_cilium
-	some k in {"apiServerHost", "apiServerPort"}
-}
-
-required contains "region" if input.provider == "eks"
-
-required contains "vpcId" if input.provider == "eks"
-
-required contains "lbIpPool" if {
-	input.provider == "baremetal"
-	runs_cilium
-}
-
-required contains "domain" if "kubechecks" in listed
 
 # Each provides the default StorageClass. The chart checks this too (apps.checkValues).
 storage_choices contains s if some s in ({"longhorn", "rook", "local-path-provisioner"} & listed)
@@ -153,11 +152,6 @@ deny contains "eks and bare metal need exactly one CNI: cilium in components, or
 deny contains "externalCni is not allowed on doks; DigitalOcean manages the CNI there" if {
 	"externalCni" in object.keys(input)
 	input.provider == "doks"
-}
-
-deny contains "lbIpPool needs cilium, which hands out its addresses; remove it when externalCni is true" if {
-	external_cni
-	input.lbIpPool
 }
 
 deny contains "zot needs cilium, which gives it components.zot.ip; it can't be used with externalCni" if {
@@ -233,6 +227,43 @@ exact_version(entry, version) if {
 	entry.path
 	regex.match(`^[0-9a-f]{40}$`, version)
 }
+
+# The chart checks this too (apps.checkValues), and lbIpPool's presence.
+deny contains sprintf("components.%s.values needs %s on %s", [name, key, input.provider]) if {
+	some name in offered
+	on_cluster(name)
+	some key in must_be_set(name)
+	blank(object.get(components, [name, "values", key], null))
+}
+
+must_be_set(name) := required_values | never_blank if {
+	required_values := {k | some k in entries[name].requiredValues[input.provider]}
+	never_blank := {k |
+		some k in entries[name].neverBlank
+		k in object.keys(components[name].values)
+	}
+}
+
+blanks := {null, false, 0, [], {}}
+
+blank(value) if value in blanks
+
+# external-dns drops a zone of only spaces and dots, and then manages every zone.
+blank(value) if regex.match(`^[\s.]*$`, value)
+
+blank(value) if {
+	is_array(value)
+	some item in value
+	blank_item(item)
+}
+
+blank_item(item) if item in blanks
+
+blank_item(item) if regex.match(`^[\s.]*$`, item)
+
+on_cluster(name) if name in listed
+
+on_cluster(name) if not entries[name].optIn
 
 deny contains sprintf("components.%s needs %s, %s", [name, key, setting.want]) if {
 	some name in (listed & offered)

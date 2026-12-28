@@ -8,23 +8,6 @@
 clusterName: eks-complete
 provider: eks
 
-# Kubernetes minor version; API checks run against it.
-kubernetesVersion: "1.34"
-
-# API server endpoint, without https://; Cilium uses it in place of kube-proxy.
-apiServerHost: ABCDEF.gr7.us-west-2.eks.amazonaws.com
-apiServerPort: 443
-
-# For the AWS Load Balancer Controller.
-region: us-west-2
-vpcId: vpc-0123456789abcdef0
-
-# DNS zone this cluster owns. Setting it installs external-dns (Route 53).
-domain: eks.example.com
-
-# Stop after the core layer, so no platform component is installed.
-# coreOnly: true
-
 ### Where the config comes from
 
 # Release of kubernetes-platform to run. Without it, the cluster tracks main.
@@ -72,7 +55,20 @@ components:
   #     replicaCount: 2
 
   # The CNI: list cilium, or set externalCni instead.
-  cilium: {} # pod network, network policy, and encryption between nodes
+  cilium: # pod network, network policy, and encryption between nodes
+    values:
+      # The cluster's API server endpoint, without https://, which Cilium uses in place of kube-proxy.
+      k8sServiceHost: ABCDEF.gr7.us-west-2.eks.amazonaws.com
+
+  # DNS and load balancers.
+  external-dns: # DNS records in Route 53
+    values:
+      # The zones it manages. It creates, changes, and deletes records there.
+      domainFilters: [eks.example.com]
+  aws-load-balancer-controller: # always installed, and needs to know the cluster's VPC
+    values:
+      region: us-west-2
+      vpcId: vpc-0123456789abcdef0
 
   # Ingress and policy.
   envoy-gateway: {} # Gateway API ingress; without it, nothing serves the Gateways and routes on the cluster
@@ -118,7 +114,6 @@ components:
     # Monitored only when asked; this needs a metrics stack.
     monitor: true
   argocd-image-updater: {} # image updates through Argo CD
-  kubechecks: {} # Argo CD diffs on pull requests; needs domain and the Secret kubechecks-vcs-token
   arc: # GitHub Actions runners; needs the Secret arc-github-app
     # The org, repository, or enterprise runners register at, and the most to run (default 5).
     githubConfigUrl: https://github.com/example-org

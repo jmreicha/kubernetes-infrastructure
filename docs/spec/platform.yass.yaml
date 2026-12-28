@@ -20,18 +20,10 @@ SIDE-EFFECT:
     MUST: render the arc-runners Application too
   - WHEN: kubevirt is not enabled
     MUST: render no cdi Application, because CDI is installed only alongside KubeVirt
-  - WHEN: the cluster values carry no domain
-    MUST: render no kubechecks Application, because it has no webhook address
   - MUST: render no Application for any other catalog entry
   - MUST: install the Strimzi operator watching all namespaces, with no Kafka resources
   - MUST: install OpenEverest with its PostgreSQL, MySQL, and MongoDB operators and no database clusters
   - MUST: "install OpenEverest with its bundled OLM in namespace `everest-olm`, telemetry disabled, and its bundled kube-state-metrics disabled, because the kube-state-metrics entry comes with it"
-  - MUST: "install kubechecks with its webhook base URL `https://kubechecks.<domain>`, reading its GitHub token from the Secret `kubechecks-vcs-token` and its Argo CD API token from the Secret `kubechecks-argocd-token`"
-    SEE: ./bootstrap@ConfigSecrets
-  - WHEN: kubechecks is installed
-    MUST: "generate an Argo CD API token for the local `kubechecks` account once, with a Job that signs in with `argocd-initial-admin-secret`, and keep it in the Secret `kubechecks-argocd-token` in namespace `kubechecks` before the kubechecks Application syncs"
-  - WHEN: kubechecks is installed
-    MUST-NOT: "write the generated token to a log"
   - MUST: install Crossplane with no providers, functions, or compositions
   - MUST: install the k6 operator with no TestRun resources
   - MUST: install the Atlas operator with no AtlasSchema or AtlasMigration resources

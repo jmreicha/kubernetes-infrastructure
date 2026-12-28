@@ -4,17 +4,19 @@
 # Must match the file name, without .yaml.
 clusterName: eks-minimal
 provider: eks
-kubernetesVersion: "1.34"
 
-# The cluster's API server endpoint, without https://, and its network.
-apiServerHost: ABCDEF.gr7.us-west-2.eks.amazonaws.com
-apiServerPort: 443
-region: us-west-2
-vpcId: vpc-0123456789abcdef0
-
-# The CNI, in place of the AWS one; to keep that or run another, set externalCni: true instead.
 components:
-  cilium: {}
+  # The CNI, in place of the AWS one; to keep that or run another, set externalCni: true instead.
+  cilium:
+    values:
+      # The cluster's API server endpoint, without https://.
+      k8sServiceHost: ABCDEF.gr7.us-west-2.eks.amazonaws.com
+
+  # Always installed, and needs to know the cluster's VPC.
+  aws-load-balancer-controller:
+    values:
+      region: us-west-2
+      vpcId: vpc-0123456789abcdef0
 
 # 1Password Connect credentials and token, which bootstrap reads.
 secretRefs:

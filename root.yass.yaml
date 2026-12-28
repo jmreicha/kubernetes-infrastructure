@@ -35,8 +35,10 @@ RETURN:
   - WHEN: the provider is baremetal
     MUST: install the baremetal variant of the platform layer
     SEE: docs/spec/platform@Platform.Baremetal
-  - WHEN: coreOnly is true in the cluster values
-    MUST: stop after the core layer, reporting success on the core layer alone
+  - WHEN: the cluster values enable no platform component
+    MUST: "render the platform root Application with nothing in it, and report it Synced and Healthy"
+  - WHEN: the cluster values stop listing their last platform component
+    MUST: "uninstall it, which Argo CD does only when the platform root Application sets `allowEmpty`"
 ERROR:
   - WHEN: the provider is missing, or is any value other than `eks`, `baremetal`, or `doks`
     MUST: fail before any change is made to the cluster, and name the accepted values
@@ -72,7 +74,7 @@ content: |
   Roots
     The cluster/ chart renders by `layer`: cluster, core, or platform.
     layer=cluster renders the AppProjects (wave -1), the cilium and argo-cd
-    Applications (wave 0), the core root Application (wave 1), and, unless coreOnly,
+    Applications (wave 0), the core root Application (wave 1), and
     the platform root Application (wave 2). Each layer root is in its layer's AppProject, because
     Argo CD rejects a whole sync when one object is outside the project. Bootstrap applies only the AppProjects and
     the cluster root Application, which renders cluster/ with layer=cluster; Argo CD then
@@ -160,7 +162,7 @@ content:
   csi-driver-nfs:               { chart: csi-driver-nfs,                      repoURL: https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts, namespace: kube-system,          layer: core,      providers: "baremetal",          wave: 1, category: storage,       install: "opt-in",                                                   about: "NFS volumes, next to the default storage" }
   democratic-csi:               { chart: democratic-csi,                      repoURL: https://democratic-csi.github.io/charts,                                       namespace: democratic-csi,       layer: core,      providers: "baremetal",          wave: 1, category: storage,       install: "opt-in",                                                   about: "iSCSI volumes, next to the default storage" }
   envoy-gateway:                { chart: gateway-helm,                        repoURL: oci://registry-1.docker.io/envoyproxy,                                         namespace: envoy-gateway-system, layer: core,      providers: "eks,baremetal",      wave: 1, category: networking,    install: "opt-in",                                                   about: "Gateway API ingress" }
-  external-dns:                 { chart: external-dns,                        repoURL: https://kubernetes-sigs.github.io/external-dns,                                namespace: external-dns,         layer: core,      providers: "eks,baremetal,doks", wave: 2, category: networking,    install: "with domain",                                              about: "DNS records for Services, Ingresses, and Envoy Gateway routes" }
+  external-dns:                 { chart: external-dns,                        repoURL: https://kubernetes-sigs.github.io/external-dns,                                namespace: external-dns,         layer: core,      providers: "eks,baremetal,doks", wave: 2, category: networking,    install: "opt-in",                                                   about: "DNS records for Services, Ingresses, and Envoy Gateway routes" }
   external-secrets:             { chart: external-secrets,                    repoURL: https://charts.external-secrets.io,                                            namespace: external-secrets,     layer: core,      providers: "eks,baremetal,doks", wave: 1, category: security,      install: "always",                                                   about: "Kubernetes Secrets from 1Password" }
   falco:                        { chart: falco,                               repoURL: https://falcosecurity.github.io/charts,                                        namespace: falco,                layer: core,      providers: "eks,baremetal,doks", wave: 2, category: security,      install: "opt-in",                                                   about: "Alerts on suspicious system calls" }
   gatekeeper:                   { chart: gatekeeper,                          repoURL: https://open-policy-agent.github.io/gatekeeper/charts,                         namespace: gatekeeper-system,    layer: core,      providers: "eks,baremetal,doks", wave: 1, category: security,      install: "opt-in",                                                   about: "Admission policy engine" }
@@ -175,7 +177,6 @@ content:
   kor:                          { chart: kor,                                 repoURL: https://yonahd.github.io/kor,                                                  namespace: kor,                  layer: core,      providers: "eks,baremetal,doks", wave: 2, category: system,        install: "opt-in",                                                   about: "Finds unused resources" }
   kube-prometheus-stack:        { chart: kube-prometheus-stack,               repoURL: https://prometheus-community.github.io/helm-charts,                            namespace: monitoring,           layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability, install: "opt-in",                                                   about: "Metrics and alerting on Prometheus" }
   kube-state-metrics:           { chart: kube-state-metrics,                  repoURL: https://prometheus-community.github.io/helm-charts,                            namespace: kube-system,          layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability, install: "opt-in or with kube-prometheus-stack or victoria-metrics-k8s-stack or openeverest",                                                   about: "Metrics about Kubernetes objects" }
-  kubechecks:                   { chart: kubechecks,                          repoURL: https://zapier.github.io/kubechecks,                                           namespace: kubechecks,           layer: platform,  providers: "eks,baremetal,doks", wave: 4, category: system,        install: "opt-in",                                                   about: "Argo CD diffs on pull requests" }
   kubevirt:                     { chart: kubevirt,                            repoURL: oci://ghcr.io/naval-group/kubevirt-stack-charts,                               namespace: kubevirt,             layer: platform,  providers: "baremetal",          wave: 3, category: compute,       install: "opt-in",                                                   about: "Virtual machines" }
   local-path-provisioner:       { chart: deploy/chart/local-path-provisioner, repoURL: https://github.com/rancher/local-path-provisioner.git,                         namespace: local-path-storage,   layer: core,      providers: "baremetal",          wave: 1, category: storage,       install: "opt-in",                                                   about: "Default storage, node-local and not replicated" }
   longhorn:                     { chart: longhorn,                            repoURL: https://charts.longhorn.io,                                                    namespace: longhorn-system,      layer: core,      providers: "baremetal",          wave: 1, category: storage,       install: "opt-in",                                                   about: "Default storage, replicated" }
@@ -210,11 +211,15 @@ content: |
   system), set as the `category` label on its Application so Argo CD can filter by it.
   Optionality is the same in every layer, and the Catalog's `install` says which kind an entry is:
   `always` is installed in every cluster its providers cover; `opt-in` is marked `optIn` in
-  cluster/values.yaml and enabled only when the cluster values list it in `components`; `with domain`
-  is installed only when the cluster values carry a domain; and `with` other entries is installed
-  only when one of them is enabled. `opt-in or with` other entries is installed when the cluster values list
+  cluster/values.yaml and enabled only when the cluster values list it in `components`; and `with` other entries
+  is installed only when one of them is enabled. `opt-in or with` other entries is installed when the cluster values list
   it, or list one of those entries and its provider has that one; cluster/values.yaml names them in
-  `installWith`. kubechecks also needs a domain, and cdi needs kubevirt.
+  `installWith`. cdi also needs kubevirt.
+  Top-level cluster values describe the cluster or how it is set up. A setting that only one component uses goes in
+  that component's `components` entry: under `values` when it is a value of the chart, or as a key of its own when
+  this project renders something from it. An entry's `requiredValues` in cluster/values.yaml names, per provider,
+  the chart values a cluster has to set, and its `neverBlank` those with a default that a cluster may change but not
+  blank out.
   An entry is `always` only when a cluster on its providers, or the delivery of the other entries, fails
   without it. cilium is opt-in but not optional: every cluster its providers cover either enables it or sets
   `externalCni`, because a cluster without a CNI runs nothing.

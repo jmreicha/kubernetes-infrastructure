@@ -1,13 +1,15 @@
 ---
 number: 32
 title: kubechecks in the platform layer
-status: accepted
+status: superseded
 date: 2026-10-11
 tags:
   - system
 links:
   - target: 82
     kind: amendedby
+  - target: 95
+    kind: supersededby
 ---
 
 # kubechecks in the platform layer

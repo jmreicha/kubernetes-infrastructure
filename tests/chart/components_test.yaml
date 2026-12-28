@@ -48,10 +48,10 @@ tests:
       - equal:
           path: spec.source.targetRevision
           value: 0123456789abcdef0123456789abcdef01234567
-  - it: overriding a component that its own setting installs doesn't install it
-    set: { layer: core, components.external-dns.version: 9.9.9 }
+  - it: overriding a component that another one brings doesn't install it
+    set: { layer: core, components.gatekeeper-templates-psp.version: 9.9.9 }
     asserts:
-      - notEqual: { path: metadata.name, value: external-dns }
+      - notEqual: { path: metadata.name, value: gatekeeper-templates-psp }
   - it: a version range fails to render
     set: { layer: cluster, components.keda.version: 2.x }
     asserts:

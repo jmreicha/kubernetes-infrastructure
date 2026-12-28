@@ -18,11 +18,13 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
   refute grep -q 'wait application/root-platform' "$CALLS"
 }
 
-@test "coreOnly skips the platform wait" {
+@test "coreOnly fails before anything changes, and says what to do instead" {
   yq -i '.coreOnly = true' "$work/clusters/baremetal.yaml"
   run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml"
-  [ "$status" -eq 0 ]
-  refute grep -q 'wait application/root-platform' "$CALLS"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"coreOnly is gone"* ]]
+  # Every kubectl and helm call that would change the cluster is recorded.
+  refute grep -qE '(apply|create|delete|patch|install|upgrade|wait) ' "$CALLS"
 }
 
 @test "--no-wait returns after handover" {

@@ -19,21 +19,21 @@ INPUT:
     MUST: "choose the CNI: either list `cilium` in `components`, or carry `externalCni: true`, which says the cluster gets its CNI and Service routing outside this project"
   - WHEN: cilium is enabled and the Catalog offers it for the provider
     USES: ../../root@Catalog
-    MUST: "carry `apiServerHost` and `apiServerPort`, the address Cilium uses in place of kube-proxy"
+    MUST: "accept the API server address Cilium uses in place of kube-proxy in its `components` entry, as `values.k8sServiceHost` and `values.k8sServicePort`, defaulting to `localhost` and `7445`, the Talos KubePrism endpoint, on baremetal, and to port `443` on eks"
+  - WHEN: cilium is enabled and the provider is one where every cluster has its own API server endpoint
+    MUST: "carry `values.k8sServiceHost` in the `components` entry of cilium"
   - WHEN: argocd-agent is enabled
     MUST: "carry `principalAddress` and `principalPort` in its `components` entry, where the hub's principal listens"
-  - MAY: "carry `domain`, the DNS zone external-dns manages"
+  - WHEN: external-dns is enabled
+    MUST: "carry `values.domainFilters` in its `components` entry, the DNS zones it manages, because without them it manages every zone its token reaches"
   - MUST: "carry `secretRefs.onepasswordCredentials` and `secretRefs.onepasswordToken`, each an op:// reference"
   - MUST-NOT: "carry a secretRefs key other than `onepasswordCredentials`, `onepasswordToken`, and `valuesRepoToken`, because add-on Secrets come from the cluster's config folder"
     SEE: ./bootstrap@ConfigSecrets
-  - WHEN: provider is eks
-    MUST: "carry `region` and `vpcId`"
-  - WHEN: provider is baremetal and this project installs Cilium
-    MUST: "carry `lbIpPool`, a list of one or more CIDRs that Cilium LB-IPAM allocates LoadBalancer addresses from"
-  - WHEN: provider is baremetal and this project installs Cilium
-    SHOULD: "set `apiServerHost` to `localhost` and `apiServerPort` to `7445`, the Talos KubePrism endpoint"
-  - MUST: "carry `kubernetesVersion`, the cluster's Kubernetes minor version, such as `1.34`"
-  - MAY: "carry `coreOnly: true`, which stops installation after the core layer"
+  - WHEN: the Catalog offers aws-load-balancer-controller for the provider
+    USES: ../../root@Catalog
+    MUST: "carry `values.region` and `values.vpcId` in the `components` entry of aws-load-balancer-controller"
+  - WHEN: cilium is enabled, and it hands out the cluster's LoadBalancer addresses because no cloud does
+    MUST: "carry `lbIpPool` in the `components` entry of cilium, a list of one or more CIDRs that Cilium LB-IPAM allocates LoadBalancer addresses from"
   - MAY: "carry `components`, a mapping from catalog entry names to mappings, empty (`{}`) when there is nothing to set"
   - WHEN: "`components` lists an entry marked `optIn`"
     MUST: install that entry, which is not installed otherwise
@@ -48,7 +48,7 @@ INPUT:
     MUST: "merge them over every value this project sets for that chart, key by key, with a list or scalar replacing the one it names, and pass them on without rendering templates in them"
   - MAY: "carry `monitor` (boolean) in the `components` entry of anything that has `monitor` values or is followed by an entry that does, replacing the catalog's default for both"
   - WHEN: zot is enabled
-    MUST: "carry `ip` in its `components` entry, an address in `lbIpPool` that the zot LoadBalancer Service takes and nodes use as their registry mirror"
+    MUST: "carry `ip` in its `components` entry, an address in the `lbIpPool` of cilium that the zot LoadBalancer Service takes and nodes use as their registry mirror"
   - WHEN: csi-driver-nfs is enabled and the Catalog offers it for the provider
     USES: ../../root@Catalog
     MUST: "carry `server` and `share` in its `components` entry, the NFS export the `nfs-csi` StorageClass provisions on"
@@ -74,8 +74,6 @@ INPUT:
   - WHEN: the Catalog offers longhorn for the provider
     USES: ../../root@Catalog
     MUST: "choose exactly one default storage: one of longhorn, rook, or local-path-provisioner in `components`, or `defaultStorageClass`, the name of a StorageClass provided outside this project"
-  - WHEN: kubechecks is enabled
-    MUST: "carry `domain`, because kubechecks needs a webhook address"
   - WHEN: cdi is enabled and the Catalog offers it for the provider
     USES: ../../root@Catalog
     MUST: "also list kubevirt in `components`"
@@ -88,8 +86,8 @@ ERROR:
     MUST: be rejected, naming the missing key
   - WHEN: a key is present with the wrong type, provider is outside the accepted set, or a secretRefs value does not begin with op://
     MUST: be rejected, naming the key and the expected form
-  - WHEN: "`disable`, `enable`, `monitor`, `pullThroughCacheIp`, `argocdAgent`, `authentik`, `keycloak`, `oauth2Proxy`, `arc`, `velero`, `nfs`, or `democraticCsi` is present as a top-level key"
-    MUST: "be rejected, naming the key and what to write in `components` instead"
+  - WHEN: "`disable`, `enable`, `monitor`, `pullThroughCacheIp`, `argocdAgent`, `authentik`, `keycloak`, `oauth2Proxy`, `arc`, `velero`, `nfs`, `democraticCsi`, `coreOnly`, `domain`, `region`, `vpcId`, `apiServerHost`, `apiServerPort`, `lbIpPool`, or `kubernetesVersion` is present as a top-level key"
+    MUST: "be rejected, naming the key and what to do instead"
   - WHEN: "`components` lists a name that is not in the catalog"
     MUST: be rejected, naming it
   - WHEN: "a `components` entry is not a mapping, such as an empty value"
@@ -125,8 +123,10 @@ ERROR:
   - WHEN: "`externalCni` is present and the Catalog does not offer cilium for the provider"
     USES: ../../root@Catalog
     MUST: be rejected, because the provider already manages the CNI there
-  - WHEN: "`externalCni` is true, and `lbIpPool` is present or zot is enabled"
-    MUST: "be rejected, because only Cilium hands out those addresses"
+  - WHEN: "`externalCni` is true and zot is enabled"
+    MUST: "be rejected, because only Cilium hands out its address"
+  - WHEN: the provider is not an accepted one, an enabled component leaves out or blanks a chart value this spec requires, or cilium on baremetal leaves out `lbIpPool`
+    MUST: "be rejected, naming the key, and also fail every render of the cluster/ chart, because Argo CD would otherwise apply a component that can't work, or uninstall every component that names its providers"
   - WHEN: clusterName does not match the file name without .yaml
     MUST: be rejected, naming both values
   - MUST: be rejected, naming the offending key, for any key not listed in this spec

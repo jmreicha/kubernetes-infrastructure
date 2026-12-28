@@ -8,15 +8,6 @@
 clusterName: doks-complete
 provider: doks
 
-# Kubernetes minor version; API checks run against it.
-kubernetesVersion: "1.34"
-
-# DNS zone this cluster owns. Setting it installs external-dns (DigitalOcean, with the Secret digitalocean-api-token).
-domain: do.example.com
-
-# Stop after the core layer, so no platform component is installed.
-# coreOnly: true
-
 ### Where the config comes from
 
 # Release of kubernetes-platform to run. Without it, the cluster tracks main.
@@ -59,6 +50,12 @@ components:
   #   values:
   #     replicaCount: 2
 
+  # DNS.
+  external-dns: # DNS records in DigitalOcean; needs the Secret digitalocean-api-token
+    values:
+      # The zones it manages. It creates, changes, and deletes records there.
+      domainFilters: [do.example.com]
+
   # Policy.
   gatekeeper: {} # policy engine with report-only baseline rules
 
@@ -100,7 +97,6 @@ components:
     # Monitored only when asked; this needs a metrics stack.
     monitor: true
   argocd-image-updater: {} # image updates through Argo CD
-  kubechecks: {} # Argo CD diffs on pull requests; needs domain and the Secret kubechecks-vcs-token
   arc: # GitHub Actions runners; needs the Secret arc-github-app
     # The org, repository, or enterprise runners register at, and the most to run (default 5).
     githubConfigUrl: https://github.com/example-org

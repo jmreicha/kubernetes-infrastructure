@@ -5,7 +5,6 @@ set: { layer: platform }
 tests:
   - it: is off by default
     values: [../../examples/eks-minimal.yaml]
-    set: { coreOnly: false }
     asserts:
       - notEqual: { path: metadata.name, value: vertical-pod-autoscaler }
   - it: enabling it lets pods start when its webhook is down

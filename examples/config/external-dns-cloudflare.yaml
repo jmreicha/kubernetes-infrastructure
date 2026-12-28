@@ -1,4 +1,4 @@
-# With a domain on baremetal.
+# With external-dns on baremetal.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:

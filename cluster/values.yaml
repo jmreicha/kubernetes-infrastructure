@@ -12,8 +12,6 @@ valuesRepo: {}
 # Cluster values defaults (see docs/spec/values).
 provider: ""
 clusterName: ""
-domain: ""
-coreOnly: false
 # The cluster brings its own CNI, in place of the cilium component (ADR 91).
 externalCni: false
 # Each component's version, monitoring, settings, and chart values, by catalog name (ADR 87). Listing one
@@ -27,15 +25,7 @@ clusterKeys:
   [
     clusterName,
     provider,
-    kubernetesVersion,
-    apiServerHost,
-    apiServerPort,
-    domain,
-    region,
-    vpcId,
-    lbIpPool,
     externalCni,
-    coreOnly,
     components,
     defaultStorageClass,
     secretRefs,
@@ -53,11 +43,24 @@ chartKeys:
     replacedKeys,
     pullThroughCacheRegistries,
     privilegedNamespaces,
+    removedNamespaces,
     platformClusterKinds,
     catalog,
   ]
-# Keys the components map replaced, and what to write instead. The chart and the values policy reject them.
+# Namespaces of components that left the catalog, by layer. Their AppProject keeps them, or Argo CD couldn't uninstall
+# those components from a cluster that still runs them.
+removedNamespaces:
+  platform: [kubechecks]
+# Keys that are gone, and what to do instead. The chart and the values policy reject them.
 replacedKeys:
+  coreOnly: remove it; the platform layer installs only what components lists
+  kubernetesVersion: remove it; nothing on the cluster reads it
+  domain: list external-dns under components, with the zone in its values.domainFilters
+  region: set components.aws-load-balancer-controller.values.region
+  vpcId: set components.aws-load-balancer-controller.values.vpcId
+  apiServerHost: set components.cilium.values.k8sServiceHost, or leave it out on Talos
+  apiServerPort: set components.cilium.values.k8sServicePort, or leave it out on Talos and EKS
+  lbIpPool: set components.cilium.lbIpPool
   disable: nothing optional is installed by default; remove it, and list every component to keep under components
   enable: "list each name under components, such as components: {grafana: {}}"
   monitor: "set monitor: true or monitor: false on each entry under components"
@@ -134,6 +137,9 @@ catalog:
     providers: [eks, baremetal]
     wave: 0
     category: networking
+    requiredValues: { eks: [k8sServiceHost] }
+    # The rest have defaults, and a blank one would cut Cilium off from the API server.
+    neverBlank: [k8sServiceHost, k8sServicePort]
     monitor: |
       prometheus:
         enabled: true
@@ -154,8 +160,6 @@ catalog:
         type: wireguard
       # Report, don't drop, until docs/spec/security says otherwise.
       policyAuditMode: true
-      k8sServiceHost: {{ .Values.apiServerHost }}
-      k8sServicePort: {{ .Values.apiServerPort }}
       gatewayAPI:
         enabled: false
       hubble:
@@ -166,7 +170,9 @@ catalog:
           enabled: true
         ui:
           enabled: true
+      # The API server, in place of kube-proxy.
       {{- if eq .Values.provider "eks" }}
+      k8sServicePort: 443
       eni:
         enabled: true
       ipam:
@@ -174,6 +180,9 @@ catalog:
       routingMode: native
       egressMasqueradeInterfaces: eth+
       {{- else }}
+      # KubePrism, which every Talos node serves.
+      k8sServiceHost: localhost
+      k8sServicePort: 7445
       ipam:
         mode: kubernetes
       l2announcements:
@@ -224,7 +233,6 @@ catalog:
     values: |
       configs:
         cm:
-          accounts.kubechecks: apiKey
           # Report child Application health so app-of-apps sync waves wait on it.
           resource.customizations.health.argoproj.io_Application: |
             hs = {}
@@ -237,9 +245,6 @@ catalog:
               end
             end
             return hs
-        rbac:
-          policy.csv: |
-            g, kubechecks, role:readonly
 
   ### Core: storage
 
@@ -610,16 +615,17 @@ catalog:
     version: 1.23.0
     namespace: external-dns
     layer: core
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 2
     category: networking
+    # Without zones, it would manage every one its token reaches.
+    requiredValues: { eks: [domainFilters], baremetal: [domainFilters], doks: [domainFilters] }
     monitor: |
       serviceMonitor:
         enabled: true
     monitorByDefault: true
-    when: '{{ ne .Values.domain "" }}'
     values: |
-      domainFilters: [{{ .Values.domain }}]
       txtOwnerId: {{ .Values.clusterName }}
       policy: sync
       {{- if eq (include "apps.installed" (dict "name" "envoy-gateway" "root" .)) "true" }}
@@ -658,6 +664,7 @@ catalog:
     providers: [eks]
     wave: 2
     category: networking
+    requiredValues: { eks: [region, vpcId] }
     monitor: |
       serviceMonitor:
         enabled: true
@@ -665,8 +672,6 @@ catalog:
     values: |
       clusterName: {{ .Values.clusterName }}
       enableCertManager: true
-      region: {{ .Values.region }}
-      vpcId: {{ .Values.vpcId }}
 
   ### Core: observability
 
@@ -1491,37 +1496,6 @@ catalog:
       api:
         secret:
           name: kargo-admin
-
-  - name: kubechecks
-    chart: kubechecks
-    repoURL: https://zapier.github.io/kubechecks
-    version: 3.1.0
-    namespace: kubechecks
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: system
-    when: '{{ ne .Values.domain "" }}'
-    values: |
-      configMap:
-        create: true
-        env:
-          KUBECHECKS_VCS_TYPE: github
-          KUBECHECKS_ARGOCD_API_SERVER_ADDR: argo-cd-argocd-server.argocd
-          KUBECHECKS_ARGOCD_API_INSECURE: "true"
-          KUBECHECKS_WEBHOOK_URL_BASE: https://kubechecks.{{ .Values.domain }}
-      # The chart defaults to :latest; pin the image (docs/spec/security).
-      deployment:
-        image:
-          # renovate: datasource=docker depName=ghcr.io/zapier/kubechecks
-          tag: v3.5.0
-        # The GitHub token comes from the config folder; templates/kubechecks-token.yaml makes the Argo CD one.
-        envFrom:
-          - secretRef:
-              name: kubechecks-vcs-token
-          - secretRef:
-              name: kubechecks-argocd-token
 
   # GitHub Actions runners (ADR 67): the controller, then one scale set named after the cluster.
   - name: arc
