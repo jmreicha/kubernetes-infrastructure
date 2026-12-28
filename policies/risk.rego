@@ -24,6 +24,12 @@ changed contains k if {
 
 head_apps contains d.renderedBy if some d in input.head
 
+# An Application that renders nothing still prunes.
+head_apps contains d.metadata.name if {
+	some d in input.head
+	d.kind == "Application"
+}
+
 # Deleting a whole Application leaves its CRDs behind, and anything annotated to be kept (Argo CD's
 # shouldBeDeleted). An Application that stays and stops rendering them prunes them.
 kept contains k if {
@@ -52,6 +58,16 @@ deny contains sprintf("%s drops served version %s", [k, v]) if {
 	some k in changed
 	base[k].kind == "CustomResourceDefinition"
 	some v in (served(base[k]) - served(head[k]))
+}
+
+# Another Application can take over a CRD that the removed one left behind.
+deny contains sprintf("%s drops served version %s", [k, v]) if {
+	some k in kept
+	base[k].kind == "CustomResourceDefinition"
+	some d in input.head
+	d.kind == "CustomResourceDefinition"
+	d.metadata.name == base[k].metadata.name
+	some v in (served(base[k]) - served(d))
 }
 
 deny contains sprintf("%s changes volumeClaimTemplates", [k]) if {

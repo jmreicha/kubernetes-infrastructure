@@ -105,7 +105,7 @@ An unknown name is rejected, and so is a required one with nothing to change. A 
   `monitor: true` or `monitor: false` in a component's entry changes that per cluster. See ADR 68.
 - **Node faults.** `node-problem-detector` reads each node's kernel log and reports faults, such as hung tasks,
   out-of-memory kills, and read-only filesystems, as node conditions and events. It fixes nothing. With a metrics
-  stack on, it also raises alerts. See ADR 92.
+  stack on, it also raises alerts for most of them. See ADR 92.
 - **Logs and traces.** `victoria-logs` collects every container's logs, and
   `victoria-traces` stores OpenTelemetry traces. Each works with either
   metrics stack or none. Grafana gets a datasource for each, and links them when both are on. See
