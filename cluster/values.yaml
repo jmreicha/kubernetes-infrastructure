@@ -352,7 +352,7 @@ catalog:
   - name: csi-driver-nfs
     chart: csi-driver-nfs
     repoURL: https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts
-    version: 4.13.4
+    version: 4.13.6
     namespace: kube-system
     layer: core
     optIn: true
