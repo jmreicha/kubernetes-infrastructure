@@ -69,7 +69,9 @@ tests:
     template: templates/projects.yaml
     documentSelector: { path: metadata.name, value: platform }
     asserts:
-      - equal: { path: spec.sourceRepos, value: [] }
+      - equal:
+          path: spec.sourceRepos
+          value: [https://github.com/jmreicha/kubernetes-platform.git]
   - it: values in another repo make the root read the chart here and the values there
     values: [../../examples/baremetal-minimal.yaml]
     set:
@@ -109,6 +111,28 @@ tests:
       - equal:
           path: spec.sources[1].ref
           value: values
+  - it: each layer root is in its layer's project, which lists the namespaces it writes to
+    values: [../../examples/eks-complete.yaml]
+    set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
+    template: templates/roots.yaml
+    asserts:
+      - equal: { path: spec.project, value: core }
+        documentSelector: { path: metadata.name, value: root-core }
+      - equal: { path: spec.project, value: platform }
+        documentSelector: { path: metadata.name, value: root-platform }
+  - it: the platform project may read the values repo
+    values: [../../examples/baremetal-minimal.yaml]
+    set:
+      layer: bootstrap
+      clusterValuesFile: kubernetes/baremetal-minimal/values.yaml
+      valuesRepo:
+        url: https://github.com/example/infra-live.git
+        revision: main
+        path: kubernetes/baremetal-minimal/values.yaml
+    template: templates/projects.yaml
+    documentSelector: { path: metadata.name, value: platform }
+    asserts:
+      - contains: { path: spec.sourceRepos, content: https://github.com/example/infra-live.git }
   - it: the core project may read the values repo
     values: [../../examples/baremetal-minimal.yaml]
     set:

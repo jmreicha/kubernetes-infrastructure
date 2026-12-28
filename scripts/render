@@ -149,12 +149,15 @@ echo "rendered $(ls "$out"/charts/*.yaml | wc -l | tr -d ' ') charts for $rel" >
 yq -o json -I0 '.' "$values" >"$out/cluster.json"
 cat "$out"/apps/*.yaml | yq -N -o json -I0 'select(.kind == "Application")' | jq -s . >"$out/apps.json"
 cat "$out"/apps/*.yaml | yq -N -o json -I0 'select(.kind != null and .kind != "Application")' | jq -s . >"$out/repo.json"
+for layer in core platform; do
+  yq -N -o json -I0 'select(.kind != null)' "$out/apps/$layer.yaml" | jq -s --arg n "root-$layer" '{($n): .}'
+done | jq -s 'add' >"$out/roots.json"
 for f in "$out"/json/*.jsonl; do
   jq -s --arg n "$(basename "$f" .jsonl)" '{($n): .}' "$f"
 done | jq -s 'add // {}' >"$out/charts.json"
 yq -o json '.platformClusterKinds' "$root/cluster/values.yaml" >"$out/kinds.json"
 jq -s 'add // {}' "$out"/charts/*.unstable.json >"$out/unstable.json"
 jq -n --slurpfile c "$out/cluster.json" --slurpfile a "$out/apps.json" --slurpfile r "$out/repo.json" \
-  --slurpfile ch "$out/charts.json" --slurpfile k "$out/kinds.json" --slurpfile u "$out/unstable.json" \
+  --slurpfile ch "$out/charts.json" --slurpfile k "$out/kinds.json" --slurpfile u "$out/unstable.json" --slurpfile l "$out/roots.json" \
   --argjson p "$(yq -o json -I0 '.privilegedNamespaces' "$root/cluster/values.yaml")" \
-  '{cluster: $c[0], apps: $a[0], repo: $r[0], charts: $ch[0], unstable: $u[0], platformClusterKinds: $k[0], privilegedNamespaces: $p}' >"$out/bundle.json"
+  '{cluster: $c[0], apps: $a[0], repo: $r[0], charts: $ch[0], roots: $l[0], unstable: $u[0], platformClusterKinds: $k[0], privilegedNamespaces: $p}' >"$out/bundle.json"

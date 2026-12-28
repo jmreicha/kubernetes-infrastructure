@@ -273,3 +273,32 @@ test_label_value_of_63_chars_passes if {
 	cm := {"kind": "ConfigMap", "metadata": {"name": "c", "labels": {"a": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}}
 	count(render.deny) == 0 with input as object.union(good, {"charts": {"cert-manager": [cm], "keda": []}})
 }
+
+project(name, namespaces) := {"kind": "AppProject", "metadata": {"name": name, "namespace": "argocd"}, "spec": {"destinations": [{"namespace": n} | some n in namespaces]}}
+
+role(ns) := {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "Role", "metadata": {"name": "r", "namespace": ns}}
+
+test_object_outside_its_project_denied if {
+	some m in render.deny with input as object.union(good, {
+		"repo": [project("core", ["cert-manager"]), project("platform", ["keda"])],
+		"charts": {"cert-manager": [], "keda": [role("kube-system")]},
+	})
+	contains(m, "namespace kube-system")
+}
+
+test_object_in_its_project_passes if {
+	count(render.deny) == 0 with input as object.union(good, {
+		"repo": [project("core", ["cert-manager"]), project("platform", ["keda"])],
+		"charts": {"cert-manager": [role("cert-manager")], "keda": [role("keda")]},
+	})
+}
+
+test_layer_root_object_outside_its_project_denied if {
+	root := object.union(app("root-platform", "platform", "2", "main"), {"spec": object.union(good.apps[1].spec, {"project": "core", "source": {"repoURL": "https://github.com/jmreicha/kubernetes-platform.git", "path": "cluster", "targetRevision": "main"}})})
+	some m in render.deny with input as object.union(good, {
+		"apps": array.concat(good.apps, [root]),
+		"repo": [project("core", ["cert-manager"]), project("platform", ["keda"])],
+		"roots": {"root-platform": [role("keda")]},
+	})
+	contains(m, "root-platform")
+}

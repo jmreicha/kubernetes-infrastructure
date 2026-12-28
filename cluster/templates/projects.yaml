@@ -15,10 +15,11 @@ metadata:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
   description: {{ ternary "Bootstrap and core layers." "Platform layer." (eq $name "core") }}
-  {{- $src := ternary (list $.Values.gitRepo) (list) (eq $name "core") }}
-  {{- with $.Values.valuesRepo }}{{ if and .url (eq $name "core") }}{{ $src = append $src .url }}{{ end }}{{ end }}
+  {{- /* Each layer root is in its own layer's project, and reads the chart and the cluster's values. */}}
+  {{- $src := list $.Values.gitRepo }}
+  {{- with $.Values.valuesRepo }}{{ if .url }}{{ $src = append $src .url }}{{ end }}{{ end }}
   {{- range $l := $layers }}{{ $src = concat $src (get $repos $l) }}{{ end }}
-  sourceRepos: {{ if $src }}{{ toJson $src }}{{ else }}[]{{ end }}
+  sourceRepos: {{ toJson $src }}
   destinations:
     - server: https://kubernetes.default.svc
       namespace: argocd

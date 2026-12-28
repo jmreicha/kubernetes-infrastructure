@@ -154,11 +154,31 @@ allowed_platform(d) if {
 	k.group == "*"
 }
 
+# Every object an Application renders, from a catalog chart or, for a layer root, from the cluster/ chart.
+objects_of(name) := array.concat(object.get(input.charts, name, []), object.get(object.get(input, "roots", {}), name, []))
+
+project_namespaces[p.metadata.name] := {d.namespace | some d in p.spec.destinations} if {
+	some p in input.repo
+	p.kind == "AppProject"
+}
+
+# Argo CD fails the whole sync over one such object, and never prunes it.
+deny contains sprintf(
+	"%s: renders %s/%s into namespace %s, which AppProject %s does not list",
+	[a.metadata.name, d.kind, d.metadata.name, ns, a.spec.project],
+) if {
+	some a in input.apps
+	some d in objects_of(a.metadata.name)
+	not cluster_scoped(d)
+	ns := d.metadata.namespace
+	count({ns, "*"} & project_namespaces[a.spec.project]) == 0
+}
+
 deny contains sprintf("%s: platform AppProject does not allow cluster-scoped %s/%s", [name, group_of(d), d.kind]) if {
-	some a in catalog_apps
-	a.metadata.labels.layer == "platform"
+	some a in input.apps
+	a.spec.project == "platform"
 	name := a.metadata.name
-	some d in input.charts[name]
+	some d in objects_of(name)
 	cluster_scoped(d)
 	not allowed_platform(d)
 }

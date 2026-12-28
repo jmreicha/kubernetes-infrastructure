@@ -73,7 +73,8 @@ content: |
     The cluster/ chart renders by `layer`: cluster, core, or platform.
     layer=cluster renders the AppProjects (wave -1), the cilium and argo-cd
     Applications (wave 0), the core root Application (wave 1), and, unless coreOnly,
-    the platform root Application (wave 2). Bootstrap applies only the AppProjects and
+    the platform root Application (wave 2). Each layer root is in its layer's AppProject, because
+    Argo CD rejects a whole sync when one object is outside the project. Bootstrap applies only the AppProjects and
     the cluster root Application, which renders cluster/ with layer=cluster; Argo CD then
     manages everything, including the cluster root itself.
     Each layer root renders cluster/ with values clusters/<cluster-name>.yaml and
