@@ -55,3 +55,20 @@ live() {
   [ "$status" -ne 0 ]
   [[ "$output" == *lab* && "$output" == *other* ]]
 }
+
+@test "a values file named platform.yaml takes its cluster name from its folder" {
+  live
+  mv "$work/lab/values.yaml" "$work/lab/platform.yaml"
+  yq -i '.valuesRepo.path = "kubernetes/lab/platform.yaml"' "$work/lab/platform.yaml"
+  OP_VAULT=Pinchy run scripts/bootstrap-cluster "$work/lab/platform.yaml" --no-wait
+  [ "$status" -eq 0 ]
+  root=$(yq 'select(.kind == "Application" and .metadata.name == "cluster")' "$APPLIED")
+  [ "$(yq '.spec.sources[0].helm.valueFiles[0]' <<<"$root")" = '$values/kubernetes/lab/platform.yaml' ]
+}
+
+@test "a cluster file named platform.yaml without valuesRepo keeps its own name" {
+  mkdir -p "$work/clusters"
+  yq '.clusterName = "platform"' examples/baremetal-minimal.yaml >"$work/clusters/platform.yaml"
+  run scripts/bootstrap-cluster "$work/clusters/platform.yaml" --no-wait
+  [ "$status" -eq 0 ]
+}

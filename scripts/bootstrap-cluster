@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The bootstrap layer (docs/spec/bootstrap): Cilium unless the cluster brings its own CNI, seeded secrets, Argo CD, then the
 # AppProjects and cluster root. Everything after that is Argo CD's job.
-# Usage: scripts/bootstrap-cluster clusters/<name>.yaml|<dir>/<name>/values.yaml [--no-wait]   (kubectl context = target cluster)
+# Usage: scripts/bootstrap-cluster clusters/<name>.yaml|<dir>/<name>/<values|platform>.yaml [--no-wait]   (kubectl context = target cluster)
 #   or:  curl -fsSL https://raw.githubusercontent.com/jmreicha/kubernetes-platform/<tag>/scripts/bootstrap-cluster | bash -s -- <values.yaml>
 # Without --no-wait it then waits for the core and platform layers and reports the outcome.
 set -euo pipefail
@@ -9,7 +9,7 @@ set -euo pipefail
 # will track (the values' gitRevision), and run that copy.
 self=${BASH_SOURCE[0]:-}
 if [ -z "$self" ] || [ ! -f "$(dirname "$self")/../cluster/Chart.yaml" ]; then
-  values=${1:?usage: scripts/bootstrap-cluster clusters/<name>.yaml|<dir>/<name>/values.yaml [--no-wait]}
+  values=${1:?usage: scripts/bootstrap-cluster clusters/<name>.yaml|<dir>/<name>/<values|platform>.yaml [--no-wait]}
   src=$(mktemp -d)
   trap 'rm -rf "$src"' EXIT
   git -c advice.detachedHead=false clone -q --depth 1 --branch "$(yq -r '.gitRevision // "main"' "$values")" --filter=blob:none --sparse \
@@ -19,12 +19,15 @@ if [ -z "$self" ] || [ ! -f "$(dirname "$self")/../cluster/Chart.yaml" ]; then
   exit
 fi
 root=$(cd "$(dirname "$self")/.." && pwd)
-values=${1:?usage: scripts/bootstrap-cluster clusters/<name>.yaml|<dir>/<name>/values.yaml [--no-wait]}
+values=${1:?usage: scripts/bootstrap-cluster clusters/<name>.yaml|<dir>/<name>/<values|platform>.yaml [--no-wait]}
 wait_layers=true
 [ "${2:-}" = --no-wait ] && wait_layers=false
-# The cluster's name is its file's, or its folder's when the file is values.yaml (a values repo's layout).
+# The cluster's name is its file's, or its folder's in a values repo's layout: values.yaml, or platform.yaml
+# with valuesRepo, so clusters/platform.yaml still names a cluster.
 name=$(basename "$values" .yaml)
-[ "$name" = values ] && name=$(basename "$(dirname "$values")")
+if [ "$name" = values ] || { [ "$name" = platform ] && [ -n "$(yq -r '.valuesRepo.path // ""' "$values")" ]; }; then
+  name=$(basename "$(dirname "$values")")
+fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 

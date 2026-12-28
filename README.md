@@ -123,7 +123,8 @@ scripts/bootstrap
    (`--no-wait` returns after handover). It's safe to re-run.
 
 **Values and config in another repo:** keep each cluster in a folder of its own repo, with its
-values as `values.yaml`, and add `valuesRepo` to it. Argo CD then reads the chart from here and
+values as `values.yaml` or `platform.yaml` (one, not both: the `config` Application syncs the
+other as a manifest), and add `valuesRepo` to it. Argo CD then reads the chart from here and
 the values from there, and the `config` Application syncs every other manifest in that folder:
 the ClusterSecretStore and ExternalSecrets that supply add-on Secrets (see `examples/config/`),
 and anything else the cluster needs. For a private repo, add `secretRefs.valuesRepoToken`, a
@@ -132,7 +133,7 @@ read-only token that bootstrap seeds as Argo CD repository credentials:
 ```yaml
 valuesRepo:
   url: https://github.com/<owner>/infra-live.git
-  path: kubernetes/<name>/values.yaml # must end in /<clusterName>/values.yaml
+  path: kubernetes/<name>/values.yaml # must end in /<clusterName>/values.yaml or /<clusterName>/platform.yaml
   revision: main
 secretRefs:
   valuesRepoToken: op://${OP_VAULT}/<name>-argocd/token # one per cluster, so each can be revoked alone
