@@ -11,7 +11,7 @@ tests:
       - notEqual: { path: metadata.name, value: victoria-traces }
   - it: victoria-logs brings the collector, which ships to it from every node
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [victoria-logs] }
+    set: { components.victoria-logs: {} }
     documentSelector: { path: metadata.name, value: victoria-logs-collector }
     asserts:
       - equal:
@@ -20,7 +20,7 @@ tests:
       - equal: { path: spec.source.helm.valuesObject.tolerations, value: [{ operator: Exists }] }
   - it: victoria-logs keeps the name others use and drops old logs before the volume fills
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [victoria-logs] }
+    set: { components.victoria-logs: {} }
     documentSelector: { path: metadata.name, value: victoria-logs }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.server.fullnameOverride, value: victoria-logs }
@@ -28,7 +28,7 @@ tests:
           { path: spec.source.helm.valuesObject.server.retentionMaxDiskUsagePercent, value: 80 }
   - it: victoria-traces keeps the name others use and drops old spans before the volume fills
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [victoria-traces] }
+    set: { components.victoria-traces: {} }
     documentSelector: { path: metadata.name, value: victoria-traces }
     asserts:
       - equal:
@@ -38,14 +38,14 @@ tests:
           value: 80
   - it: are monitored once a metrics stack is on
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [victoria-logs, kube-prometheus-stack] }
+    set: { components.victoria-logs: {}, components.kube-prometheus-stack: {} }
     documentSelector: { path: metadata.name, value: victoria-logs }
     asserts:
       - equal: { path: metadata.labels.monitored, value: "true" }
       - equal: { path: spec.source.helm.valuesObject.server.serviceMonitor.enabled, value: true }
   - it: grafana has no logs or traces datasource without them
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [grafana, kube-prometheus-stack] }
+    set: { components.grafana: {}, components.kube-prometheus-stack: {} }
     documentSelector: { path: metadata.name, value: grafana }
     asserts:
       - lengthEqual:
@@ -54,7 +54,7 @@ tests:
       - notExists: { path: spec.source.helm.valuesObject.plugins }
   - it: grafana reads logs without a metrics stack, through a pinned plugin
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [grafana, victoria-logs] }
+    set: { components.grafana: {}, components.victoria-logs: {} }
     documentSelector: { path: metadata.name, value: grafana }
     asserts:
       - equal:
@@ -69,7 +69,7 @@ tests:
           pattern: ^victoriametrics-logs-datasource@\d+\.\d+\.\d+$
   - it: grafana reads traces through the Jaeger API
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [grafana, victoria-traces] }
+    set: { components.grafana: {}, components.victoria-traces: {} }
     documentSelector: { path: metadata.name, value: grafana }
     asserts:
       - equal:
@@ -82,7 +82,10 @@ tests:
   - it: grafana links logs and traces both ways, next to metrics
     values: [../../examples/eks-minimal.yaml]
     set:
-      enable: [grafana, victoria-metrics-k8s-stack, victoria-logs, victoria-traces]
+      components.grafana: {}
+      components.victoria-metrics-k8s-stack: {}
+      components.victoria-logs: {}
+      components.victoria-traces: {}
     documentSelector: { path: metadata.name, value: grafana }
     asserts:
       - lengthEqual:

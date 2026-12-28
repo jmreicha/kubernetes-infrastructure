@@ -139,7 +139,7 @@ INPUT:
   - WHEN: rook is enabled
     MUST: rely on at least three nodes carrying an unused raw block device, which Ceph claims for its OSDs
   - WHEN: csi-driver-nfs is enabled
-    MUST: "rely on the NFS export at `nfs.server`:`nfs.share` being reachable and writable from every node"
+    MUST: "rely on the NFS export at `components.csi-driver-nfs.server`:`components.csi-driver-nfs.share` being reachable and writable from every node"
   - WHEN: democratic-csi is enabled
     MUST: "rely on every node carrying the Talos `iscsi-tools` system extension, and on the storage backend named in the seeded driver config being reachable"
   - WHEN: local-path-provisioner is enabled
@@ -161,9 +161,9 @@ SIDE-EFFECT:
   - WHEN: rook is enabled
     MUST: "render no local-path-provisioner Application"
   - WHEN: csi-driver-nfs is enabled
-    MUST: "install the NFS CSI driver with a StorageClass `nfs-csi` on `nfs.server`:`nfs.share`, not marked default"
+    MUST: "install the NFS CSI driver with a StorageClass `nfs-csi` on `components.csi-driver-nfs.server`:`components.csi-driver-nfs.share`, not marked default"
   - WHEN: democratic-csi is enabled
-    MUST: "install democratic-csi for iSCSI with the driver `democraticCsi.driver`, reading its full driver config from the Secret seeded by SecretSeed, running iscsiadm on the host through nsenter, with a StorageClass `iscsi` not marked default"
+    MUST: "install democratic-csi for iSCSI with the driver `components.democratic-csi.driver`, reading its full driver config from the Secret seeded by SecretSeed, running iscsiadm on the host through nsenter, with a StorageClass `iscsi` not marked default"
   - WHEN: local-path-provisioner is enabled
     MUST: install local-path-provisioner with its StorageClass marked default
   - WHEN: "the cluster values carry `defaultStorageClass`"
@@ -172,11 +172,11 @@ SIDE-EFFECT:
     MUST: "configure external-dns with the cloudflare provider, domainFilters set to domain, with the HTTPRoute, GRPCRoute, and TLSRoute sources next to Service and Ingress so Envoy Gateway's routes get records, and policy sync, reading the API token from the Secret seeded by SecretSeed"
     SEE: ./bootstrap@SecretSeed
   - WHEN: argocd-agent is enabled
-    MUST: "install the Argo CD agent in autonomous mode, so this cluster's Argo CD keeps managing its own Applications and the principal at `argocdAgent.principalAddress` gets central visibility, authenticating with mutual TLS"
+    MUST: "install the Argo CD agent in autonomous mode, so this cluster's Argo CD keeps managing its own Applications and the principal at `components.argocd-agent.principalAddress` gets central visibility, authenticating with mutual TLS"
   - WHEN: argocd-agent-principal is enabled
     MUST: "install the Argo CD agent principal behind a LoadBalancer Service, with server certificates and the JWT key from the Secrets seeded by SecretSeed and no generated certificates"
   - WHEN: zot is enabled
-    MUST: "install zot as an on-demand pull-through cache for each registry in `pullThroughCacheRegistries`, stored under the registry's host name on a persistent volume, behind a LoadBalancer Service on `pullThroughCacheIp`"
+    MUST: "install zot as an on-demand pull-through cache for each registry in `pullThroughCacheRegistries`, stored under the registry's host name on a persistent volume, behind a LoadBalancer Service on `components.zot.ip`"
   - WHEN: zot is enabled
     MUST: "provide `scripts/talos-registry-patch`, which renders Talos RegistryMirrorConfig documents pointing each cached registry at zot, with fallback to the upstream registry left on"
   - MUST: "run metrics-server with `--kubelet-insecure-tls`, because Talos kubelets serve self-signed certificates by default"

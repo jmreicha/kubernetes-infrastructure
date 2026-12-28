@@ -1,25 +1,70 @@
 {{/* Fails the render on values that would drop running components: a clean render makes Argo CD prune them (ADR 83). */}}
 {{- define "apps.checkValues" -}}
-{{- if hasKey .Values "disable" -}}
-{{- fail "disable is gone: nothing optional is installed by default; remove it and list every entry to keep in enable" -}}
+{{- $v := .Values -}}
+{{- $gone := list -}}
+{{- range $key, $instead := $v.replacedKeys -}}
+{{- if hasKey $v $key }}{{ $gone = append $gone (printf "%s is gone: %s" $key $instead) }}{{ end -}}
 {{- end -}}
-{{- if eq .Values.provider "baremetal" -}}
+{{- with $gone }}{{ fail (join "; " .) }}{{ end -}}
+{{- $known := concat $v.clusterKeys $v.chartKeys (list "global") -}}
+{{- range $key, $_ := $v -}}
+{{- if not (has $key $known) }}{{ fail (printf "unknown key: %s; allowed: %s" $key (join ", " $v.clusterKeys)) }}{{ end -}}
+{{- end -}}
+{{- if not (kindIs "map" $v.components) -}}
+{{- fail "components must be a mapping from component names to their settings; write {} for none" -}}
+{{- end -}}
+{{- $entries := dict -}}
+{{- range $v.catalog }}{{ $_ := set $entries .name . }}{{ end -}}
+{{- range $name, $c := $v.components -}}
+{{- $e := get $entries $name -}}
+{{- if not $e -}}
+{{- fail (printf "components.%s is not in the catalog; docs/catalog.md lists every component" $name) -}}
+{{- end -}}
+{{- if not (kindIs "map" $c) -}}
+{{- fail (printf "components.%s must be a mapping; write {} when there is nothing to set" $name) -}}
+{{- end -}}
+{{- if and $e.follows (or (hasKey $c "version") (hasKey $c "monitor") (not (hasKey $c "values"))) -}}
+{{- fail (printf "components.%s takes only values; set version and monitor on components.%s" $name $e.follows) -}}
+{{- end -}}
+{{- if not (or $e.optIn (hasKey $c "version") (hasKey $c "monitor") (hasKey $c "values")) -}}
+{{- fail (printf "components.%s changes nothing, because it isn't opt-in; set its version, monitor, or values, or remove it" $name) -}}
+{{- end -}}
+{{- if hasKey $c "values" -}}
+{{- if $e.kustomize }}{{ fail (printf "components.%s takes no values, because it isn't a Helm chart" $name) }}{{ end -}}
+{{- if not (kindIs "map" $c.values) }}{{ fail (printf "components.%s.values must be a mapping of the chart's values" $name) }}{{ end -}}
+{{- end -}}
+{{- if hasKey $c "version" -}}
+{{- $exact := regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+$" (toString $c.version) -}}
+{{- $commit := and $e.path (regexMatch "^[0-9a-f]{40}$" (toString $c.version)) -}}
+{{- if not (or $exact $commit) -}}
+{{- fail (printf "components.%s.version: %v is not an exact version, such as %s" $name $c.version $e.version) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if eq $v.provider "baremetal" -}}
 {{- $storage := list -}}
-{{- range list "longhorn" "rook" "local-path-provisioner" }}{{ if has . ($.Values.enable | default list) }}{{ $storage = append $storage . }}{{ end }}{{ end -}}
-{{- with .Values.defaultStorageClass }}{{ $storage = append $storage . }}{{ end -}}
+{{- range list "longhorn" "rook" "local-path-provisioner" }}{{ if hasKey $v.components . }}{{ $storage = append $storage . }}{{ end }}{{ end -}}
+{{- with $v.defaultStorageClass }}{{ $storage = append $storage . }}{{ end -}}
 {{- if ne (len $storage) 1 -}}
-{{- fail (printf "bare metal needs exactly one default storage: longhorn, rook, or local-path-provisioner in enable, or defaultStorageClass; got %v" $storage) -}}
+{{- fail (printf "bare metal needs exactly one default storage: longhorn, rook, or local-path-provisioner in components, or defaultStorageClass; got %v" $storage) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
 
-{{/* Whether a catalog entry is installed: its provider, the enable list for optIn entries, and its `when` template. */}}
+{{/* Whether a catalog entry is installed: its provider, being listed when optIn, the entry it follows, and its `when` template. */}}
 {{- define "apps.enabled" -}}
 {{- $e := .entry -}}{{- $v := .root.Values -}}
 {{- $ok := has $v.provider $e.providers -}}
-{{- if $e.optIn -}}{{- $ok = and $ok (has $e.name ($v.enable | default list)) -}}{{- end -}}
+{{- if $e.optIn -}}{{- $ok = and $ok (hasKey $v.components $e.name) -}}{{- end -}}
+{{- if $e.follows -}}{{- $ok = and $ok (hasKey $v.components $e.follows) -}}{{- end -}}
 {{- if and $ok $e.when -}}{{- $ok = eq (tpl $e.when .root | trim) "true" -}}{{- end -}}
 {{- $ok -}}
+{{- end -}}
+
+{{/* The version an entry runs: the cluster's, set on it or the entry it follows, or the catalog's (ADR 87). */}}
+{{- define "apps.version" -}}
+{{- $c := get .root.Values.components (.entry.follows | default .entry.name) | default dict -}}
+{{- $c.version | default .entry.version -}}
 {{- end -}}
 
 {{/* Sync options, retry, and finalizer shared by every Application (GitOpsConventions). */}}
@@ -83,16 +128,16 @@ pod-security.kubernetes.io/audit: restricted
 
 {{/* The enabled metrics stack (ADR 65), or empty; policy keeps it to one. */}}
 {{- define "apps.metricsStack" -}}
-{{- $enable := .Values.enable | default list -}}
-{{- range list "kube-prometheus-stack" "victoria-metrics-k8s-stack" }}{{ if has . $enable }}{{ . }}{{ end }}{{ end -}}
+{{- range list "kube-prometheus-stack" "victoria-metrics-k8s-stack" }}{{ if hasKey $.Values.components . }}{{ . }}{{ end }}{{ end -}}
 {{- end -}}
 
-{{/* Whether an installed entry renders its monitor (ADR 68): a stack is on, and it is a default or added, and not removed. */}}
+{{/* Whether an installed entry renders its monitor (ADR 68): a stack is on, and the cluster's `monitor` or the catalog's default says so. */}}
 {{- define "apps.monitored" -}}
 {{- $e := .entry -}}{{- $v := .root.Values -}}
-{{- $m := $v.monitor | default dict -}}
-{{- $on := or $e.monitorByDefault (has $e.name ($m.add | default list)) -}}
-{{- if and $e.monitor (not $v.skipMonitors) (include "apps.metricsStack" .root) $on (not (has $e.name ($m.remove | default list))) -}}
+{{- $c := get $v.components ($e.follows | default $e.name) | default dict -}}
+{{- $on := $e.monitorByDefault -}}
+{{- if hasKey $c "monitor" }}{{ $on = $c.monitor }}{{ end -}}
+{{- if and $e.monitor (not $v.skipMonitors) (include "apps.metricsStack" .root) $on -}}
 true
 {{- else -}}
 false
@@ -101,8 +146,8 @@ false
 
 {{/* Whether the cluster collector runs (ADR 78): only when it has a backend to send to. */}}
 {{- define "apps.otelCollector" -}}
-{{- $e := .Values.enable | default list -}}
-{{- if or (include "apps.metricsStack" .) (has "victoria-logs" $e) (has "victoria-traces" $e) -}}
+{{- $c := .Values.components -}}
+{{- if or (include "apps.metricsStack" .) (hasKey $c "victoria-logs") (hasKey $c "victoria-traces") -}}
 true
 {{- end -}}
 {{- end -}}

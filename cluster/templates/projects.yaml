@@ -1,4 +1,5 @@
 {{- /* AppProjects scoped to each layer's repos and namespaces (docs/spec/security). */ -}}
+{{- include "apps.checkValues" . -}}
 {{- if has .Values.layer (list "bootstrap" "cluster") }}
 {{- $ns := include "apps.namespaces" . | fromYaml }}
 {{- $extra := include "apps.extraNamespaces" . | fromYaml }}

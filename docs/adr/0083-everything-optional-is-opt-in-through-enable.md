@@ -8,6 +8,8 @@ links:
     kind: supersedes
   - target: 53
     kind: supersedes
+  - target: 87
+    kind: amendedby
 tags:
   - system
 ---

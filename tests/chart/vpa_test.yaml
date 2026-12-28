@@ -10,7 +10,7 @@ tests:
       - notEqual: { path: metadata.name, value: vertical-pod-autoscaler }
   - it: enabling it lets pods start when its webhook is down
     values: [../../examples/eks-minimal.yaml]
-    set: { enable: [vertical-pod-autoscaler] }
+    set: { components.vertical-pod-autoscaler: {} }
     documentSelector: { path: metadata.name, value: vertical-pod-autoscaler }
     asserts:
       - equal: { path: spec.destination.namespace, value: vpa }

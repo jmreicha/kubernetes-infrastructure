@@ -14,43 +14,59 @@ provider: ""
 clusterName: ""
 domain: ""
 coreOnly: false
-# Catalog entries marked `optIn` are installed only when named here.
-enable: []
-pullThroughCacheIp: ""
-# Where this cluster's argocd-agent finds the hub's principal (when argocd-agent is enabled).
-argocdAgent:
-  principalAddress: ""
-  principalPort: 443
-# Extra baremetal CSI drivers (when enabled): NFS export, democratic-csi driver name.
-nfs:
-  server: ""
-  share: ""
-democraticCsi:
-  driver: ""
-# Identity add-ons (when enabled): external Postgres host (port defaults to 5432), OIDC issuer.
-authentik:
-  postgresHost: ""
-keycloak:
-  postgresHost: ""
-oauth2Proxy:
-  issuerUrl: ""
-# Monitors beyond the catalog defaults, or none at all (ADR 68); only while a metrics stack is on.
-monitor:
-  add: []
-  remove: []
+# Each component's version, monitoring, settings, and chart values, by catalog name (ADR 87). Listing one
+# marked `optIn` installs it.
+components: {}
 # Set by scripts/bootstrap-cluster and scripts/talos-cilium-patch: no ServiceMonitor CRD exists yet.
 skipMonitors: false
-# GitHub Actions runners (when arc is enabled): where they register, and the scale-out cap.
-arc:
-  githubConfigUrl: ""
-  maxRunners: 5
-# Backups (when velero is enabled): an S3-compatible bucket, and a cron schedule for backing up.
-velero:
-  bucket: ""
-  region: ""
-  # Endpoint of a store other than AWS S3.
-  s3Url: ""
-  schedule: ""
+# Keys a cluster's values may set (docs/spec/values), and those only this chart and its scripts set. Any other
+# fails the render: a misspelled `components` would otherwise uninstall everything opt-in.
+clusterKeys:
+  [
+    clusterName,
+    provider,
+    kubernetesVersion,
+    apiServerHost,
+    apiServerPort,
+    domain,
+    region,
+    vpcId,
+    lbIpPool,
+    coreOnly,
+    components,
+    defaultStorageClass,
+    secretRefs,
+    valuesRepo,
+    gitRevision,
+  ]
+chartKeys:
+  [
+    layer,
+    gitRepo,
+    clusterValuesFile,
+    skipMonitors,
+    clusterKeys,
+    chartKeys,
+    replacedKeys,
+    pullThroughCacheRegistries,
+    privilegedNamespaces,
+    platformClusterKinds,
+    catalog,
+  ]
+# Keys the components map replaced, and what to write instead. The chart and the values policy reject them.
+replacedKeys:
+  disable: nothing optional is installed by default; remove it, and list every component to keep under components
+  enable: "list each name under components, such as components: {grafana: {}}"
+  monitor: "set monitor: true or monitor: false on each entry under components"
+  pullThroughCacheIp: set components.zot.ip
+  argocdAgent: move its settings to components.argocd-agent
+  authentik: move its settings to components.authentik
+  keycloak: move its settings to components.keycloak
+  oauth2Proxy: move its settings to components.oauth2-proxy
+  arc: move its settings to components.arc
+  velero: move its settings to components.velero
+  nfs: move its settings to components.csi-driver-nfs
+  democraticCsi: move its settings to components.democratic-csi
 
 # Upstream registries the pull-through cache (zot) mirrors, by host.
 pullThroughCacheRegistries:
@@ -292,7 +308,7 @@ catalog:
       preUpgradeChecker:
         jobEnabled: false
 
-  # Rook Ceph, in place of Longhorn; enable: [rook] adds both entries.
+  # Rook Ceph, in place of Longhorn; listing rook adds both entries.
   - name: rook
     chart: rook-ceph
     repoURL: https://charts.rook.io/release
@@ -319,7 +335,7 @@ catalog:
         enabled: true
         createPrometheusRules: true
     monitorByDefault: true
-    when: '{{ has "rook" .Values.enable }}'
+    follows: rook
     values: |
       # Block only; the chart's ceph-block pool is the default StorageClass.
       cephFileSystems: []
@@ -341,8 +357,8 @@ catalog:
         create: true
         name: nfs-csi
         parameters:
-          server: {{ .Values.nfs.server | quote }}
-          share: {{ .Values.nfs.share | quote }}
+          server: {{ (index .Values.components "csi-driver-nfs").server | quote }}
+          share: {{ (index .Values.components "csi-driver-nfs").share | quote }}
         reclaimPolicy: Delete
         volumeBindingMode: Immediate
 
@@ -363,7 +379,7 @@ catalog:
       driver:
         existingConfigSecret: democratic-csi-driver-config
         config:
-          driver: {{ .Values.democraticCsi.driver | quote }}
+          driver: {{ (index .Values.components "democratic-csi").driver | quote }}
       storageClasses:
         - name: iscsi
           defaultClass: false
@@ -462,6 +478,7 @@ catalog:
     path: library/pod-security-policy
     repoURL: https://github.com/open-policy-agent/gatekeeper-library.git
     version: f8e3b4e9ab3b7d1a28092da75c2c5e71aedfd4b9
+    kustomize: true
     namespace: gatekeeper-system
     layer: core
     providers: [eks, baremetal, doks]
@@ -472,6 +489,7 @@ catalog:
     path: library/general
     repoURL: https://github.com/open-policy-agent/gatekeeper-library.git
     version: f8e3b4e9ab3b7d1a28092da75c2c5e71aedfd4b9
+    kustomize: true
     namespace: gatekeeper-system
     layer: core
     providers: [eks, baremetal, doks]
@@ -568,7 +586,7 @@ catalog:
     wave: 1
     category: networking
     values: |
-      {{- if has "envoy-ai-gateway" (.Values.enable | default list) }}
+      {{- if hasKey .Values.components "envoy-ai-gateway" }}
       config:
         envoyGateway:
           extensionApis:
@@ -603,7 +621,7 @@ catalog:
     providers: [eks, baremetal]
     wave: 1
     category: ai
-    when: '{{ has "envoy-ai-gateway" (.Values.enable | default list) }}'
+    follows: envoy-ai-gateway
 
   - name: envoy-ai-gateway
     chart: ai-gateway-helm
@@ -835,8 +853,8 @@ catalog:
           enabled: true
           searchNamespace: ALL
       {{- $stack := include "apps.metricsStack" . }}
-      {{- $logs := has "victoria-logs" .Values.enable }}
-      {{- $traces := has "victoria-traces" .Values.enable }}
+      {{- $logs := hasKey .Values.components "victoria-logs" }}
+      {{- $traces := hasKey .Values.components "victoria-traces" }}
       {{- if $logs }}
       plugins:
         # renovate: datasource=github-releases depName=VictoriaMetrics/victorialogs-datasource
@@ -917,7 +935,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
-    when: '{{ has "victoria-logs" .Values.enable }}'
+    when: '{{ hasKey .Values.components "victoria-logs" }}'
     monitor: |
       podMonitor:
         enabled: true
@@ -982,8 +1000,8 @@ catalog:
         enabled: true
     values: |
       agentMode: autonomous
-      server: {{ .Values.argocdAgent.principalAddress | quote }}
-      serverPort: {{ .Values.argocdAgent.principalPort | quote }}
+      server: {{ (index .Values.components "argocd-agent").principalAddress | quote }}
+      serverPort: {{ (index .Values.components "argocd-agent").principalPort | quote }}
       auth: mtls:any
       tlsSecretName: argocd-agent-client-tls
       tlsRootCASecretName: argocd-agent-ca
@@ -1034,7 +1052,7 @@ catalog:
       service:
         type: LoadBalancer
         annotations:
-          lbipam.cilium.io/ips: {{ .Values.pullThroughCacheIp | quote }}
+          lbipam.cilium.io/ips: {{ .Values.components.zot.ip | quote }}
       persistence: true
       pvc:
         storage: 100Gi
@@ -1114,7 +1132,7 @@ catalog:
     providers: [baremetal]
     wave: 4
     category: compute
-    when: '{{ has "kubevirt" .Values.enable }}'
+    when: '{{ hasKey .Values.components "kubevirt" }}'
 
   - name: keda
     chart: keda
@@ -1174,7 +1192,7 @@ catalog:
           volumeMounts:
             - { mountPath: /target, name: plugins }
       {{- /* Only AWS S3 from EKS can use Pod Identity; elsewhere the config folder supplies velero-credentials. */}}
-      {{- if or (ne .Values.provider "eks") (.Values.velero | default dict).s3Url }}
+      {{- if or (ne .Values.provider "eks") .Values.components.velero.s3Url }}
       credentials:
         useSecret: true
         existingSecret: velero-credentials
@@ -1193,17 +1211,17 @@ catalog:
           - name: default
             provider: aws
             default: true
-            bucket: {{ .Values.velero.bucket | quote }}
+            bucket: {{ .Values.components.velero.bucket | quote }}
             prefix: {{ .Values.clusterName | quote }}
             config:
-              region: {{ .Values.velero.region | quote }}
-              {{- with .Values.velero.s3Url }}
+              region: {{ .Values.components.velero.region | quote }}
+              {{- with .Values.components.velero.s3Url }}
               s3Url: {{ . | quote }}
               s3ForcePathStyle: "true"
               # Ceph, Backblaze B2, and others reject the AWS SDK's default checksums.
               checksumAlgorithm: ""
               {{- end }}
-      {{- with .Values.velero.schedule }}
+      {{- with .Values.components.velero.schedule }}
       schedules:
         all-namespaces:
           schedule: {{ . | quote }}
@@ -1213,8 +1231,8 @@ catalog:
       {{- end }}
       {{- $driver := get (dict "eks" "ebs.csi.aws.com" "doks" "dobs.csi.digitalocean.com") .Values.provider }}
       {{- if eq .Values.provider "baremetal" }}
-      {{- if has "rook" .Values.enable }}{{ $driver = "rook-ceph.rbd.csi.ceph.com" }}
-      {{- else if has "longhorn" .Values.enable }}{{ $driver = "driver.longhorn.io" }}{{ end }}
+      {{- if hasKey .Values.components "rook" }}{{ $driver = "rook-ceph.rbd.csi.ceph.com" }}
+      {{- else if hasKey .Values.components "longhorn" }}{{ $driver = "driver.longhorn.io" }}{{ end }}
       {{- end }}
       {{- with $driver }}
       extraObjects:
@@ -1513,13 +1531,13 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: system
-    when: '{{ has "arc" .Values.enable }}'
+    follows: arc
     values: |
-      githubConfigUrl: {{ .Values.arc.githubConfigUrl | quote }}
+      githubConfigUrl: {{ .Values.components.arc.githubConfigUrl | quote }}
       # From the config folder: the GitHub App id, installation id, and private key.
       githubConfigSecret: arc-github-app
       runnerScaleSetName: {{ .Values.clusterName }}
-      maxRunners: {{ .Values.arc.maxRunners }}
+      maxRunners: {{ dig "maxRunners" 5 .Values.components.arc }}
       # Helm lookup can't find the controller under Argo CD; tracks the arc release name.
       controllerServiceAccount:
         namespace: arc-systems
@@ -1659,9 +1677,9 @@ catalog:
       global:
         env:
           - name: AUTHENTIK_POSTGRESQL__HOST
-            value: {{ .Values.authentik.postgresHost | quote }}
+            value: {{ .Values.components.authentik.postgresHost | quote }}
           - name: AUTHENTIK_POSTGRESQL__PORT
-            value: {{ .Values.authentik.postgresPort | default 5432 | quote }}
+            value: {{ .Values.components.authentik.postgresPort | default 5432 | quote }}
           - name: AUTHENTIK_POSTGRESQL__NAME
             value: authentik
           - name: AUTHENTIK_POSTGRESQL__USER
@@ -1687,8 +1705,8 @@ catalog:
         enabled: true
       database:
         vendor: postgres
-        hostname: {{ .Values.keycloak.postgresHost | quote }}
-        port: {{ .Values.keycloak.postgresPort | default 5432 }}
+        hostname: {{ .Values.components.keycloak.postgresHost | quote }}
+        port: {{ .Values.components.keycloak.postgresPort | default 5432 }}
         database: keycloak
         username: keycloak
         existingSecret: keycloak
@@ -1722,7 +1740,7 @@ catalog:
         existingSecret: oauth2-proxy
       extraArgs:
         provider: oidc
-        oidc-issuer-url: {{ .Values.oauth2Proxy.issuerUrl | quote }}
+        oidc-issuer-url: {{ (index .Values.components "oauth2-proxy").issuerUrl | quote }}
 
   # -- ai --
   # agentgateway (ADR 84): reads the Gateway API CRDs that envoy-gateway installs.
@@ -1735,7 +1753,7 @@ catalog:
     providers: [eks, baremetal]
     wave: 3
     category: ai
-    when: '{{ has "agentgateway" (.Values.enable | default list) }}'
+    follows: agentgateway
 
   - name: agentgateway
     chart: agentgateway
@@ -1770,9 +1788,10 @@ catalog:
       namespace:
         create: false
       image:
-        # The chart has no default tag; this is the release it comes from.
+        # The chart has no default tag; this is the release it comes from, or the catalog's for a bare commit.
         {{- range .Values.catalog }}{{ if eq .name "agent-sandbox" }}
-        tag: {{ .version }}
+        {{- $version := include "apps.version" (dict "entry" . "root" $) }}
+        tag: {{ if hasPrefix "v" $version }}{{ $version }}{{ else }}{{ .version }}{{ end }}
         {{- end }}{{ end }}
       controller:
         # Templates, claims, and warm pools.

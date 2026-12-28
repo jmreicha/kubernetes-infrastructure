@@ -1,4 +1,5 @@
 {{- /* layer=cluster: the layer roots. layer=bootstrap: the cluster root, applied once by bootstrap.sh. */ -}}
+{{- include "apps.checkValues" . -}}
 {{- $roots := list -}}
 {{- if eq .Values.layer "cluster" -}}
 {{- $roots = list (dict "name" "root-core" "layer" "core" "wave" "1") -}}

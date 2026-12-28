@@ -5,5 +5,5 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 data=$(mktemp -d)
 trap 'rm -rf "$data"' EXIT
-yq '{"catalog": .catalog}' "$root/cluster/values.yaml" >"$data/catalog.yaml"
+yq '{"catalog": .catalog, "replacedKeys": .replacedKeys}' "$root/cluster/values.yaml" >"$data/catalog.yaml"
 conftest test --policy "$root/policies" --namespace values --data "$data/catalog.yaml" "$@"

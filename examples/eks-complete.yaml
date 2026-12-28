@@ -28,7 +28,7 @@ domain: eks.example.com
 # -- Where the config comes from --
 
 # Release of kubernetes-platform to run. Without it, the cluster tracks main.
-# gitRevision: v0.5.0
+# gitRevision: vX.Y.Z
 
 # Keep this file in a repo of its own; Argo CD also syncs every other manifest in its folder.
 # The path must end in /<clusterName>/values.yaml, and revision defaults to main.
@@ -49,100 +49,94 @@ secretRefs:
 
 # -- Components --
 
-# Nothing here is on by default; docs/catalog.md describes each. The Secrets named below come from
+# Listing an opt-in component installs it; docs/catalog.md describes each. The Secrets named below come from
 # ExternalSecrets like the ones in examples/config/, in this file's folder. Argo CD syncs that folder
 # only when valuesRepo is set, so without it, create the Secrets yourself.
-enable:
+#
+# Any component also takes:
+# - version: an exact chart version to run instead of the catalog's.
+# - monitor: true or false, if it can be monitored and a metrics stack is on.
+# - values: anything its chart accepts, merged over this project's values. A list replaces the whole list.
+# CI here checks only the catalog's versions and values, so check your own. See ADR 87.
+components:
+  # Always installed: list one only to change it.
+  # cert-manager:
+  #   version: v1.20.0
+  # external-secrets:
+  #   monitor: false
+  #   values:
+  #     replicaCount: 2
+
   # Metrics: pick at most one.
-  - kube-prometheus-stack # metrics, alerting, and node-exporter on Prometheus
-  # - victoria-metrics-k8s-stack # the same on VictoriaMetrics
+  kube-prometheus-stack: {} # metrics, alerting, and node-exporter on Prometheus
+  # victoria-metrics-k8s-stack: {} # the same on VictoriaMetrics
 
   # Dashboards, logs, and traces.
-  - grafana # needs the Secret grafana
-  - victoria-logs # container logs from every node
-  - victoria-traces # OpenTelemetry traces
+  grafana: {} # needs the Secret grafana
+  victoria-logs: {} # container logs from every node
+  victoria-traces: {} # OpenTelemetry traces
 
   # Runtime security.
-  - falco # alerts on suspicious system calls
-  - tetragon # eBPF process and network events
+  falco: {} # alerts on suspicious system calls
+  tetragon: {} # eBPF process and network events
 
   # Argo CD across clusters: a hub runs the principal, and each spoke runs the agent.
-  - argocd-agent-principal # needs the Secrets in examples/config/argocd-agent-principal.yaml
-  # - argocd-agent # needs argocdAgent and the Secrets argocd-agent-ca, argocd-agent-client-tls
+  argocd-agent-principal: {} # needs the Secrets in examples/config/argocd-agent-principal.yaml
+  # argocd-agent: # needs the Secrets argocd-agent-ca, argocd-agent-client-tls
+  #   # Where the hub's principal listens.
+  #   principalAddress: agent.hub.example.com
+  #   principalPort: 443
 
   # Data.
-  - strimzi # Kafka operator
-  - openeverest # PostgreSQL, MySQL, and MongoDB operators
-  - atlas-operator # database schema migrations
+  strimzi: {} # Kafka operator
+  openeverest: {} # PostgreSQL, MySQL, and MongoDB operators
+  atlas-operator: {} # database schema migrations
 
   # Compute.
-  - keda # event-driven autoscaling
-  - vertical-pod-autoscaler # resource recommendations
+  keda: {} # event-driven autoscaling
+  vertical-pod-autoscaler: {} # resource recommendations
 
   # Delivery.
-  - kargo # promotion between environments; needs the Secret kargo-admin
-  - argocd-image-updater # image updates through Argo CD
-  - kubechecks # Argo CD diffs on pull requests; needs domain and the Secret kubechecks-vcs-token
-  - arc # GitHub Actions runners; needs arc and the Secret arc-github-app
-  - crossplane # cloud resources as Kubernetes objects
-  - reloader # restarts annotated workloads when their config changes
+  kargo: # promotion between environments; needs the Secret kargo-admin
+    # Monitored only when asked; this needs a metrics stack.
+    monitor: true
+  argocd-image-updater: {} # image updates through Argo CD
+  kubechecks: {} # Argo CD diffs on pull requests; needs domain and the Secret kubechecks-vcs-token
+  arc: # GitHub Actions runners; needs the Secret arc-github-app
+    # The org, repository, or enterprise runners register at, and the most to run (default 5).
+    githubConfigUrl: https://github.com/example-org
+    maxRunners: 5
+  crossplane: {} # cloud resources as Kubernetes objects
+  reloader: {} # restarts annotated workloads when their config changes
 
   # Identity, secrets, and access.
-  - authentik # identity provider; needs authentik and the Secret authentik
-  - keycloak # identity provider; needs keycloak and the Secret keycloak
-  - oauth2-proxy # sign-in for apps without their own; needs oauth2Proxy and the Secret oauth2-proxy
-  - openbao # secrets manager; needs the Secret openbao-seal
-  - tailscale-operator # tailnet ingress; needs the Secret operator-oauth
+  authentik: # identity provider; needs the Secret authentik
+    # External Postgres; the database and user are both authentik. The port defaults to 5432.
+    postgresHost: authentik.cluster-abc.us-west-2.rds.amazonaws.com
+    postgresPort: 5432
+  keycloak: # identity provider; needs the Secret keycloak
+    # External Postgres; the database and user are both keycloak. The port defaults to 5432.
+    postgresHost: keycloak.cluster-abc.us-west-2.rds.amazonaws.com
+    postgresPort: 5432
+  oauth2-proxy: # sign-in for apps without their own; needs the Secret oauth2-proxy
+    # The OIDC issuer users sign in with.
+    issuerUrl: https://auth.eks.example.com/application/o/oauth2-proxy/
+  openbao: {} # secrets manager; needs the Secret openbao-seal
+  tailscale-operator: {} # tailnet ingress; needs the Secret operator-oauth
 
   # AI.
-  - agentgateway # gateway for LLM, MCP, and agent traffic, on its own GatewayClass
-  - envoy-ai-gateway # LLM and MCP routes on Envoy Gateway; needs the Secrets in examples/config/envoy-ai-gateway.yaml
-  - agent-sandbox # stateful pods for agents; isolated only as well as their RuntimeClass
+  agentgateway: {} # gateway for LLM, MCP, and agent traffic, on its own GatewayClass
+  envoy-ai-gateway: {} # LLM and MCP routes on Envoy Gateway; needs the Secrets in examples/config/envoy-ai-gateway.yaml
+  agent-sandbox: {} # stateful pods for agents; isolated only as well as their RuntimeClass
 
   # Backups and testing.
-  - velero # backups to S3; needs velero and the Secret velero-repo-credentials
-  - k6-operator # load tests
-  - chaos-mesh # chaos experiments, in namespaces annotated chaos-mesh.org/inject=enabled
-
-# -- Component settings --
-#
-# Settings named for a component are rejected while that component is off.
-
-# For the metrics stack: components to monitor beyond the defaults, and defaults to leave out (ADR 68).
-monitor:
-  add: [kargo]
-  remove: []
-
-# For argocd-agent: where the hub's principal listens.
-# argocdAgent:
-#   principalAddress: agent.hub.example.com
-#   principalPort: 443
-
-# For authentik: external Postgres; the database and user are both authentik. The port defaults to 5432.
-authentik:
-  postgresHost: authentik.cluster-abc.us-west-2.rds.amazonaws.com
-  postgresPort: 5432
-
-# For keycloak: external Postgres; the database and user are both keycloak. The port defaults to 5432.
-keycloak:
-  postgresHost: keycloak.cluster-abc.us-west-2.rds.amazonaws.com
-  postgresPort: 5432
-
-# For oauth2-proxy: the OIDC issuer users sign in with.
-oauth2Proxy:
-  issuerUrl: https://auth.eks.example.com/application/o/oauth2-proxy/
-
-# For arc: the org, repository, or enterprise runners register at, and the most to run (default 5).
-arc:
-  githubConfigUrl: https://github.com/example-org
-  maxRunners: 5
-
-# For velero: the backup bucket. Without schedule, nothing is backed up until you create a Backup. With AWS S3,
-# Velero signs in with a Pod Identity association for the ServiceAccount velero/velero-server.
-velero:
-  bucket: eks-example-backups
-  region: us-west-2
-  schedule: 0 3 * * *
-
-  # Endpoint of a store other than AWS S3; Velero then needs the Secret velero-credentials too.
-  # s3Url: https://s3.example.com
+  velero: # backups to S3; needs the Secret velero-repo-credentials
+    # Velero signs in to AWS S3 with a Pod Identity association for the ServiceAccount velero/velero-server.
+    bucket: eks-example-backups
+    region: us-west-2
+    # Without schedule, nothing is backed up until you create a Backup.
+    schedule: 0 3 * * *
+    # Endpoint of a store other than AWS S3; Velero then needs the Secret velero-credentials too.
+    # s3Url: https://s3.example.com
+  k6-operator: {} # load tests
+  chaos-mesh: {} # chaos experiments, in namespaces annotated chaos-mesh.org/inject=enabled

@@ -22,6 +22,13 @@ repos:
       - id: check-case-conflict
         name: check for case-conflicting file names (pre-commit-hooks)
         priority: 10
+      # Also rejects duplicate keys, which Helm hides: the last one silently wins.
+      - id: check-yaml
+        name: check yaml syntax (pre-commit-hooks)
+        args: [--allow-multiple-documents]
+        # Helm templates aren't YAML until rendered.
+        exclude: ^cluster/templates/
+        priority: 10
       - id: check-json
         name: check json syntax (pre-commit-hooks)
         priority: 10

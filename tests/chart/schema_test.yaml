@@ -3,7 +3,7 @@ suite: schema
 templates: [templates/applications.yaml]
 tests:
   - it: a well-formed entry renders
-    values: [../../examples/eks-complete.yaml]
+    values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -21,7 +21,7 @@ tests:
     asserts:
       - hasDocuments: { count: 1 }
   - it: a misspelled key is rejected
-    values: [../../examples/eks-complete.yaml]
+    values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -40,7 +40,7 @@ tests:
     asserts:
       - failedTemplate: { errorPattern: "optinal" }
   - it: the category is set as an Application label
-    values: [../../examples/eks-complete.yaml]
+    values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -58,7 +58,7 @@ tests:
     asserts:
       - equal: { path: metadata.labels.category, value: storage }
   - it: an unknown category is rejected
-    values: [../../examples/eks-complete.yaml]
+    values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -76,7 +76,7 @@ tests:
     asserts:
       - failedTemplate: { errorPattern: "category" }
   - it: a missing category is rejected
-    values: [../../examples/eks-complete.yaml]
+    values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -93,7 +93,7 @@ tests:
     asserts:
       - failedTemplate: { errorPattern: "category" }
   - it: a missing version is rejected
-    values: [../../examples/eks-complete.yaml]
+    values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -110,7 +110,7 @@ tests:
     asserts:
       - failedTemplate: { errorPattern: "version" }
   - it: an unknown layer is rejected
-    values: [../../examples/eks-complete.yaml]
+    values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -128,7 +128,7 @@ tests:
     asserts:
       - failedTemplate: { errorPattern: "layer" }
   - it: an unknown provider is rejected
-    values: [../../examples/eks-complete.yaml]
+    values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -146,7 +146,7 @@ tests:
     asserts:
       - failedTemplate: { errorPattern: "providers" }
   - it: chart and path together are rejected
-    values: [../../examples/eks-complete.yaml]
+    values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -165,7 +165,7 @@ tests:
     asserts:
       - failedTemplate: {}
   - it: optional, which optIn replaced, is rejected
-    values: [../../examples/eks-complete.yaml]
+    values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -184,7 +184,7 @@ tests:
     asserts:
       - failedTemplate: {}
   - it: an entry may carry monitor values and monitorByDefault
-    values: [../../examples/eks-complete.yaml]
+    values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
       catalog:
@@ -204,7 +204,7 @@ tests:
     asserts:
       - hasDocuments: { count: 1 }
   - it: monitorByDefault without monitor values is rejected
-    values: [../../examples/eks-complete.yaml]
+    values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
       catalog:

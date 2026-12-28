@@ -14,7 +14,8 @@ apiServerPort: 7445
 lbIpPool: [10.10.0.0/28]
 
 # Default storage, node-local and not replicated; longhorn and rook replicate.
-enable: [local-path-provisioner]
+components:
+  local-path-provisioner: {}
 
 # 1Password Connect credentials and token, which bootstrap reads.
 secretRefs:

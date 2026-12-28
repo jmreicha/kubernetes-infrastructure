@@ -59,8 +59,8 @@ tests:
     asserts:
       - hasDocuments: { count: 0 }
   - it: renders nothing when kubechecks is not enabled
-    values: [../../examples/baremetal-complete.yaml]
-    set: { enable: [longhorn] }
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { domain: lab.example.com }
     template: templates/kubechecks-token.yaml
     asserts:
       - hasDocuments: { count: 0 }

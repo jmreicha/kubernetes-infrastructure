@@ -25,9 +25,17 @@ export HELM_REPOSITORY_CONFIG="$cache/repositories.yaml" HELM_REPOSITORY_CACHE="
 k8s=$(yq '.kubernetesVersion' "$values")
 mkdir -p "$out/apps" "$out/charts" "$out/json"
 rel=${values#"$root/"}
-# MONITOR_ALL=1 (the render tier): monitor every entry with a snippet, so each one is checked (ADR 68).
+# MONITOR_ALL=1 (the render tier): monitor every installed entry with a snippet, so each one is checked (ADR 68).
 extra=()
-[ "${MONITOR_ALL:-}" = 1 ] && extra=(--set-json "monitor.add=$(yq -o json -I0 '[.catalog[] | select(.monitor) | .name]' "$root/cluster/values.yaml")")
+if [ "${MONITOR_ALL:-}" = 1 ]; then
+  # Listing an opt-in entry installs it, so only those already listed are included.
+  jq -n --argjson catalog "$(yq -o json -I0 .catalog "$root/cluster/values.yaml")" \
+    --argjson on "$(yq -o json -I0 '.components // {} | keys' "$values")" '
+    ($catalog | map({key: .name, value: .}) | from_entries) as $entries
+    | {components: [$catalog[] | select(.monitor) | $entries[.follows // .name]
+      | select((.optIn | not) or IN(.name; $on[])) | {key: .name, value: {monitor: true}}] | from_entries}' >"$out/monitor-all.json"
+  extra=(-f "$out/monitor-all.json")
+fi
 for layer in cluster core platform; do
   helm template cluster "$root/cluster" -f "$values" --set layer="$layer" --set clusterValuesFile="$rel" ${extra[@]+"${extra[@]}"} >"$out/apps/$layer.yaml"
 done

@@ -161,8 +161,8 @@ tests:
       - equal: { path: metadata.name, value: allow-gateway-ingress }
       - equal: { path: spec.ingress, value: [{ fromEntities: [world, cluster] }] }
   - it: argocd's policy comes from the cluster layer and admits kubechecks
-    values: [../../examples/eks-complete.yaml]
-    set: { layer: cluster, clusterValuesFile: clusters/eks.yaml, enable: [] }
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
     template: templates/network-policies.yaml
     documentSelector: { path: metadata.name, value: default-deny-ingress }
     asserts:
@@ -172,7 +172,7 @@ tests:
             { fromEndpoints: [{ matchLabels: { k8s:io.kubernetes.pod.namespace: kubechecks } }] }
   - it: openbao's policy admits external-secrets, which reads secrets from it
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [openbao] }
+    set: { layer: platform, components.openbao: {} }
     template: templates/network-policies.yaml
     documentSelector: { path: metadata.namespace, value: openbao }
     asserts:
@@ -185,7 +185,7 @@ tests:
             }
   - it: opentelemetry's policy admits OTLP from the cluster when a backend is on
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [victoria-logs] }
+    set: { layer: core, components.victoria-logs: {} }
     template: templates/network-policies.yaml
     documentSelector: { path: metadata.namespace, value: opentelemetry }
     asserts:
@@ -199,7 +199,7 @@ tests:
             }
   - it: monitoring's policy admits the collector, not every pod
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, enable: [victoria-traces] }
+    set: { layer: core, components.victoria-traces: {} }
     template: templates/network-policies.yaml
     documentSelector: { path: metadata.namespace, value: monitoring }
     asserts:
@@ -210,7 +210,7 @@ tests:
       - lengthEqual: { path: spec.ingress, count: 4 }
   - it: agentgateway's policy admits the cluster, but nothing outside it
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [agentgateway] }
+    set: { layer: platform, components.agentgateway: {} }
     template: templates/network-policies.yaml
     documentSelector: { path: metadata.namespace, value: agentgateway-system }
     asserts:
@@ -224,7 +224,7 @@ tests:
             - fromEntities: [cluster]
   - it: chaos-mesh's policy admits DNS from the cluster, for pods under DNSChaos
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, enable: [chaos-mesh] }
+    set: { layer: platform, components.chaos-mesh: {} }
     template: templates/network-policies.yaml
     documentSelector: { path: metadata.namespace, value: chaos-mesh }
     asserts:

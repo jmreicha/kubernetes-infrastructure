@@ -14,7 +14,8 @@ apiServerPort: 7445
 lbIpPool: [10.10.0.0/28]
 
 # Default storage, replicated by Rook Ceph; needs three nodes with an unused disk.
-enable: [rook]
+components:
+  rook: {}
 
 # 1Password Connect credentials and token, which bootstrap reads.
 secretRefs:

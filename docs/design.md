@@ -46,13 +46,18 @@ How the boundary is enforced:
 ## Optional components
 
 Optionality works the same way in every layer. A catalog entry is either required, and always
-installed, or opt-in, and installed only when `clusters/<name>.yaml` lists it: `enable: [name]`.
-Nothing opt-in is on by default, so that list plus the required entries is what the cluster runs. See
+installed, or opt-in, and installed only when `clusters/<name>.yaml` lists it under `components`.
+Nothing opt-in is on by default, so that map plus the required entries is what the cluster runs. See
 ADR 83.
+
+An entry in `components` can also set the component's chart `version`, its `monitor`, its own settings, and any
+chart `values`. Required components can be listed too, to change them. The cluster's `values` are merged last, so
+they can undo a default this project relies on, such as a security setting. Charts published in one release share the
+version set on the main one, and take their own `values`. See ADR 87.
 
 [The component catalog](catalog.md) lists every entry and what installs it.
 
-Naming a required or unknown entry is rejected. A name the provider doesn't offer, such as
+An unknown name is rejected, and so is a required one with nothing to change. A name the provider doesn't offer, such as
 `kubevirt` on EKS, is accepted and does nothing.
 
 - **Storage.** Bare metal needs exactly one default storage, and anything else is rejected.
@@ -60,73 +65,73 @@ Naming a required or unknown entry is rejected. A name the provider doesn't offe
   Rook Ceph (block pool only, three-way replicated, over every unused node device). To bring your own,
   enable none of them and set `defaultStorageClass`; bootstrap checks that it exists and is the only
   default. Either way, core guarantees exactly one default StorageClass to the platform layer.
-- **Extra storage (bare metal).** `enable: [csi-driver-nfs]` with `nfs.server` and `nfs.share`
-  adds a non-default `nfs-csi` StorageClass. `enable: [democratic-csi]` adds a non-default
-  `iscsi` StorageClass against TrueNAS, a ZFS host, or Synology; `democraticCsi.driver` names the
+- **Extra storage (bare metal).** `csi-driver-nfs` with `server` and `share`
+  adds a non-default `nfs-csi` StorageClass. `democratic-csi` adds a non-default
+  `iscsi` StorageClass against TrueNAS, a ZFS host, or Synology; its `driver` names the
   driver and its whole config is one `op://` reference. Nodes need the Talos `iscsi-tools` extension.
 - **Volume snapshots.** EKS and bare metal always run the CSI snapshot controller, which owns the
   snapshot CRDs. Only `velero` installs a VolumeSnapshotClass; otherwise add one for the driver in use.
   local-path-provisioner volumes can't be snapshotted. See ADR 72.
-- **Backups.** `enable: [velero]` with `velero.bucket` and `velero.region` backs up cluster objects
-  and volume data to an S3-compatible bucket; `velero.s3Url` points it at a store other than AWS S3.
-  Nothing is backed up until you set `velero.schedule` or create a Backup. Secrets in the bucket
+- **Backups.** `velero` with `bucket` and `region` backs up cluster objects
+  and volume data to an S3-compatible bucket; `s3Url` points it at a store other than AWS S3.
+  Nothing is backed up until you set `schedule` or create a Backup. Secrets in the bucket
   aren't encrypted by Velero, so restrict and encrypt the bucket. See ADR 74.
 - **Identity.** `authentik`, `keycloak`, and `oauth2-proxy` are opt-in platform add-ons.
-  Authentik and Keycloak use an external Postgres (`<name>.postgresHost`); oauth2-proxy signs
-  in through `oauth2Proxy.issuerUrl`. Secrets come from 1Password. None is exposed or configured
+  Authentik and Keycloak use an external Postgres (`postgresHost`); oauth2-proxy signs
+  in through `issuerUrl`. Secrets come from 1Password. None is exposed or configured
   beyond install; add routes, realms, and clients per cluster.
-- **Metrics.** `enable: [kube-prometheus-stack]` or `enable: [victoria-metrics-k8s-stack]`
+- **Metrics.** `kube-prometheus-stack` or `victoria-metrics-k8s-stack`
   (never both) installs a full metrics stack in `monitoring`, with the prometheus-operator CRDs
-  and a ServiceMonitor for core's kube-state-metrics. `enable: [grafana]` adds Grafana with a
+  and a ServiceMonitor for core's kube-state-metrics. `grafana` adds Grafana with a
   datasource for whichever stack is on; its admin password comes from 1Password. See ADRs 65-66.
   With a stack on, core infrastructure (Cilium, Argo CD, cert-manager, external-secrets, storage,
   DNS, Karpenter, runtime inspection, kube-state-metrics) gets ServiceMonitors by default;
-  `monitor.add` and `monitor.remove` adjust that per cluster. See ADR 68.
-- **Logs and traces.** `enable: [victoria-logs]` collects every container's logs, and
-  `enable: [victoria-traces]` stores OpenTelemetry traces. Each works with either
+  `monitor: true` or `monitor: false` in a component's entry changes that per cluster. See ADR 68.
+- **Logs and traces.** `victoria-logs` collects every container's logs, and
+  `victoria-traces` stores OpenTelemetry traces. Each works with either
   metrics stack or none. Grafana gets a datasource for each, and links them when both are on. See
   ADR 75.
 - **Telemetry from applications.** With any metrics, logs, or traces backend on, the OpenTelemetry
   operator runs a cluster collector and a shared Instrumentation. Applications plug in with one
   annotation or one address, whatever the backend. See [Send telemetry from your
   application](send-telemetry.md) and ADR 78.
-- **Resource recommendations.** `enable: [vertical-pod-autoscaler]` changes nothing until a workload
+- **Resource recommendations.** `vertical-pod-autoscaler` changes nothing until a workload
   has a VerticalPodAutoscaler. Start with `updateMode: "Off"`, and don't combine it with KEDA on CPU
   or memory. See ADR 76.
-- **CI runners.** `enable: [arc]` with `arc.githubConfigUrl` installs Actions Runner Controller
+- **CI runners.** `arc` with `githubConfigUrl` installs Actions Runner Controller
   and one runner scale set named after the cluster (`runs-on: <clusterName>`), registered with a
-  GitHub App from 1Password, in Kubernetes container mode, up to `arc.maxRunners` (default 5).
+  GitHub App from 1Password, in Kubernetes container mode, up to `maxRunners` (default 5).
   Workflows that need a Docker daemon don't work there. See ADR 67.
-- **Secrets manager.** `enable: [openbao]` with the `openbao-seal` Secret runs OpenBao as a
+- **Secrets manager.** `openbao` with the `openbao-seal` Secret runs OpenBao as a
   three-replica Raft cluster that unseals itself with a static key from 1Password and
   self-initializes with only Kubernetes auth: get in with a token for the `openbao-admin`
   ServiceAccount and role `admin`. Apps read it through external-secrets. See ADR 69.
-- **Tailnet access.** `enable: [tailscale-operator]` with the `operator-oauth` Secret
+- **Tailnet access.** `tailscale-operator` with the `operator-oauth` Secret
   installs the Tailscale operator as `<clusterName>-tailscale-operator`; expose a workload with an
   Ingress of class `tailscale`. No API server proxy or Connector by default. See ADR 70.
-- **Chaos experiments.** `enable: [chaos-mesh]` installs Chaos Mesh with its dashboard (token
+- **Chaos experiments.** `chaos-mesh` installs Chaos Mesh with its dashboard (token
   auth, no route) and DNS chaos server. Experiments only affect namespaces annotated
   `chaos-mesh.org/inject=enabled`, so core is out of reach unless annotated on purpose. See ADR 71.
 - **AI gateways.** Both install a controller only; gateways, routes, and provider keys go in the config folder.
-  - `enable: [agentgateway]` runs its own proxies for LLM, MCP, and agent traffic, on GatewayClass
+  - `agentgateway` runs its own proxies for LLM, MCP, and agent traffic, on GatewayClass
     `agentgateway`. Each Gateway gets a LoadBalancer Service by default, and the network policies only
     report traffic, so it can be reached from outside the cluster. To keep one internal, give it
     an `AgentgatewayParameters` with Service type `ClusterIP`. Turning agentgateway off deletes its
     backends and policies. See ADR 84.
-  - `enable: [envoy-ai-gateway]` adds LLM and MCP routes to Envoy Gateway. Create its two Secrets before
+  - `envoy-ai-gateway` adds LLM and MCP routes to Envoy Gateway. Create its two Secrets before
     you enable it: no Envoy Gateway route on the cluster can change until its controller runs. Quotas
     (`QuotaPolicy`) and `InferencePool` backends need more setup, which this project doesn't do. See ADR 85.
   - **Turning envoy-ai-gateway off:** first delete every resource in the `aigateway.envoyproxy.io` group and
-    wait for them to go. Then remove it from `enable`. The controller also puts the finalizer
+    wait for them to go. Then remove it from `components`. The controller also puts the finalizer
     `aigateway.envoyproxy.io/finalizer` on every ReferenceGrant; once it has stopped, remove that finalizer
     by hand, or those grants can never be deleted.
-- **Agent sandboxes.** `enable: [agent-sandbox]` gives each agent session a stateful pod with a stable
+- **Agent sandboxes.** `agent-sandbox` gives each agent session a stateful pod with a stable
   name. For more isolation than a container, install gVisor or Kata Containers on the nodes, add a
   RuntimeClass, and name it in the sandbox. On Talos they are system extensions. Turning it off deletes
   every sandbox. See ADR 86.
 - **Runtime inspection.** Falco and Tetragon are opt-in on every provider; neither is
-  installed unless named in `enable`.
-- **Pull-through cache.** `enable: [zot]` with `pullThroughCacheIp` (an address in
+  installed unless listed in `components`.
+- **Pull-through cache.** `zot` with `ip` (an address in
   `lbIpPool`) runs zot as an on-demand mirror of Docker Hub, ghcr.io, quay.io,
   registry.k8s.io, public.ecr.aws, and gcr.io. `scripts/talos-registry-patch` renders the
   Talos mirror config that points nodes at it; Talos falls back to upstream if zot is down.
@@ -138,7 +143,7 @@ Naming a required or unknown entry is rejected. A name the provider doesn't offe
 - **Knock-on effects.** `kargo` needs its `kargo-admin` Secret from the config folder. `cdi` needs
   `kubevirt` enabled too, and `kubevirt` can run without `cdi`.
 - **Provider scope is not optionality.** Projects that exist only for one provider (Karpenter
-  on EKS, Longhorn on bare metal) are set by the catalog's providers, not by `enable`.
+  on EKS, Longhorn on bare metal) are set by the catalog's providers, not by `components`.
 
 Changes are verified by render tests (helm template, kubeconform, conftest Rego), API
 tests (server-side dry-run against kwok), and a risk check that compares the rendered base

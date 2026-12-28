@@ -122,7 +122,7 @@ RETURN:
     MUST: "yield, in the namespace the Catalog gives it, the Secret `operator-oauth` holding `client_id` and `client_secret` with no trailing newline, because the operator doesn't trim them"
   - WHEN: velero is enabled
     MUST: "yield, in namespace `velero`, the Secret `velero-repo-credentials` holding the password that encrypts volume data as `repository-password`, with no trailing newline because Velero uses every byte"
-  - WHEN: velero is enabled on a provider without Pod Identity, or with `velero.s3Url`
+  - WHEN: velero is enabled on a provider without Pod Identity, or with `components.velero.s3Url`
     MUST: "yield, in namespace `velero`, the Secret `velero-credentials` holding an AWS-style credentials file as `cloud`"
   - WHEN: openbao is enabled
     MUST: "yield, in namespace `openbao`, the Secret `openbao-seal` holding a 32-byte hex key as `key`, with no trailing newline because OpenBao doesn't trim it"

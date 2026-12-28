@@ -7,19 +7,16 @@ apiServerHost: verify-e2e-control-plane
 apiServerPort: 6443
 lbIpPool: [172.31.255.0/28]
 defaultStorageClass: csi-hostpath-sc
-enable:
-  [
-    victoria-metrics-k8s-stack,
-    victoria-logs,
-    victoria-traces,
-    grafana,
-    velero,
-    vertical-pod-autoscaler,
-  ]
-velero:
-  bucket: backups
-  region: us-east-1
-  s3Url: http://s3.s3:7070
+components:
+  victoria-metrics-k8s-stack: {}
+  victoria-logs: {}
+  victoria-traces: {}
+  grafana: {}
+  vertical-pod-autoscaler: {}
+  velero:
+    bucket: backups
+    region: us-east-1
+    s3Url: http://s3.s3:7070
 secretRefs:
   onepasswordCredentials: op://unused/unused/unused
   onepasswordToken: op://unused/unused/unused
