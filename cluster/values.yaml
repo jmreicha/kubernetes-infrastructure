@@ -119,7 +119,7 @@ catalog:
   - name: cilium
     chart: cilium
     repoURL: https://helm.cilium.io
-    version: 1.20.2
+    version: 1.20.6
     namespace: kube-system
     # The chart puts Envoy and ingress TLS secrets here.
     extraNamespaces: [cilium-secrets]
