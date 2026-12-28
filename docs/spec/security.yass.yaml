@@ -34,7 +34,6 @@ RETURN:
     MUST-NOT: install CiliumNetworkPolicies, because their CRDs come with Cilium
   - WHEN: this project installs Cilium
     MUST: "install, in every managed namespace except `kube-system` and `envoy-gateway-system`, a CiliumNetworkPolicy that denies ingress except from the same namespace, from `envoy-gateway-system`, and from the kube-apiserver, host, remote-node, and health entities"
-  - MUST: "allow ingress to `argocd` from `kubechecks`, which calls the Argo CD API"
   - MUST: "allow ingress to `openbao` from `external-secrets`, which reads secrets from it"
   - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
     MUST: "allow ingress to `opentelemetry` on ports 4317 and 4318 from the cluster, because applications send telemetry there"

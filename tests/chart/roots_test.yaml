@@ -12,13 +12,16 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: root-core, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: root-platform, any: true }
-  - it: coreOnly omits the platform root
-    values: [../../examples/eks-complete.yaml]
-    set: { layer: cluster, coreOnly: true, clusterValuesFile: clusters/eks.yaml }
+  - it: the platform root may become empty, so Argo CD can uninstall the last platform component
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
     template: templates/roots.yaml
     asserts:
-      - hasDocuments: { count: 1 }
-      - containsDocument: { kind: Application, apiVersion: argoproj.io/v1alpha1, name: root-core }
+      - equal: { path: spec.syncPolicy.automated.allowEmpty, value: true }
+        documentSelector: { path: metadata.name, value: root-platform }
+      # Core is never empty, so an empty render there is a mistake.
+      - notExists: { path: spec.syncPolicy.automated.allowEmpty }
+        documentSelector: { path: metadata.name, value: root-core }
   - it: bootstrap layer renders only the cluster root, pointed at the cluster's values
     values: [../../examples/eks-complete.yaml]
     set: { layer: bootstrap, clusterValuesFile: clusters/eks.yaml }
@@ -43,7 +46,7 @@ tests:
     template: templates/roots.yaml
     asserts:
       - failedTemplate: { errorMessage: clusterValuesFile is required }
-  - it: baremetal renders the LB-IPAM pool from lbIpPool
+  - it: baremetal renders the LB-IPAM pool from components.cilium.lbIpPool
     values: [../../examples/baremetal-complete.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/baremetal.yaml }
     template: templates/cilium-lb.yaml
@@ -63,6 +66,15 @@ tests:
     template: templates/cilium-lb.yaml
     asserts:
       - hasDocuments: { count: 0 }
+  - it: the platform AppProject keeps a removed component's namespace, so Argo CD can uninstall it
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: bootstrap, clusterValuesFile: clusters/eks-minimal.yaml }
+    template: templates/projects.yaml
+    documentSelector: { path: metadata.name, value: platform }
+    asserts:
+      - contains:
+          path: spec.destinations
+          content: { server: https://kubernetes.default.svc, namespace: kubechecks }
   - it: an empty platform layer still renders a valid AppProject
     values: [../../examples/eks-minimal.yaml]
     set: { layer: bootstrap, clusterValuesFile: clusters/eks-minimal.yaml }

@@ -30,9 +30,9 @@ values_rows() {
 settings_for() { # provider
   local skip
   case $1 in
-    eks) skip='lbIpPool|defaultStorageClass' ;;
-    baremetal) skip='region|vpcId' ;;
-    doks) skip='externalCni|apiServerHost|apiServerPort|region|vpcId|lbIpPool|defaultStorageClass' ;;
+    eks) skip='defaultStorageClass' ;;
+    baremetal) skip='' ;;
+    doks) skip='externalCni|defaultStorageClass' ;;
   esac
   yq '.clusterKeys[]' cluster/values.yaml | grep -vxE "$skip" | sort
 }
@@ -123,12 +123,12 @@ opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | gre
 
 @test "a complete example shows every setting of its components that the policy accepts" {
   # Give every entry a bogus key: the policy's message then lists the keys it accepts there.
-  yq -o json '{"clusterName": "all", "components": (.catalog | map({"key": .name, "value": {"bogus": 1}}) | from_entries)}' cluster/values.yaml >"$BATS_TEST_TMPDIR/all.json"
-  run scripts/check-values "$BATS_TEST_TMPDIR/all.json"
-  accepted=$(sed -nE 's/.*components\.([a-z0-9-]+): unknown key bogus; allowed: \[(.*)\].*/\1 \2/p' <<<"$output" | tr -d '",' \
-    | while read -r name keys; do for key in $keys; do echo "$name $key"; done; done | grep -vE ' (version|monitor|values)$')
-  [ "$(wc -l <<<"$accepted")" -gt 10 ]
   for p in eks baremetal doks; do
+    p=$p yq -o json '{"provider": strenv(p), "components": (.catalog | map({"key": .name, "value": {"bogus": 1}}) | from_entries)}' cluster/values.yaml >"$BATS_TEST_TMPDIR/all.json"
+    run scripts/check-values "$BATS_TEST_TMPDIR/all.json"
+    accepted=$(sed -nE 's/.*components\.([a-z0-9-]+): unknown key bogus; allowed: \[(.*)\].*/\1 \2/p' <<<"$output" | tr -d '",' \
+      | while read -r name keys; do for key in $keys; do echo "$name $key"; done; done | grep -vE ' (version|monitor|values)$')
+    [ "$(wc -l <<<"$accepted")" -gt 10 ]
     offered=$(p=$p yq '.catalog[] | select(.providers | contains([strenv(p)])) | .name' cluster/values.yaml)
     missing=$(comm -23 <(grep -E "^($(tr '\n' '|' <<<"$offered" | sed 's/|$//')) " <<<"$accepted" | sort) \
       <(uncommented $p | yq -o json .components | jq -r 'to_entries[] | .key as $c | .value | keys[] | "\($c) \(.)"' | sort))
@@ -137,6 +137,11 @@ opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | gre
       return 1
     }
   done
+}
+
+@test "the e2e cluster's values are valid, since CI doesn't run that tier" {
+  run scripts/check-values tests/e2e/cluster.yaml
+  [ "$status" -eq 0 ]
 }
 
 @test "a complete example shows version, monitor, and values" {

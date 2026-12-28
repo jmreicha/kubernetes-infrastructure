@@ -36,9 +36,6 @@ spec:
     - fromEndpoints: [{}]
     - fromEndpoints: [{ matchLabels: { k8s:io.kubernetes.pod.namespace: envoy-gateway-system } }]
     - fromEntities: [kube-apiserver, host, remote-node, health]
-    {{- if eq $n "argocd" }}
-    - fromEndpoints: [{ matchLabels: { k8s:io.kubernetes.pod.namespace: kubechecks } }]
-    {{- end }}
     {{- if eq $n "openbao" }}
     - fromEndpoints: [{ matchLabels: { k8s:io.kubernetes.pod.namespace: external-secrets } }]
     {{- end }}

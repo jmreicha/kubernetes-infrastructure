@@ -36,12 +36,12 @@ SIDE-EFFECT:
   - WHEN: provider is baremetal
     SHOULD: "remove that inline manifest from the machine config once Argo CD has adopted Cilium, because `talosctl upgrade-k8s` re-applies inline manifests and would revert later Cilium upgrades"
   - WHEN: cilium is enabled
-    MUST: "install Cilium with `helm install`, at the catalog version, with kubeProxyReplacement enabled, Hubble enabled, Gateway API support disabled, and k8sServiceHost/k8sServicePort from apiServerHost/apiServerPort"
+    MUST: "install Cilium with `helm install`, at the catalog version, with kubeProxyReplacement enabled, Hubble enabled, Gateway API support disabled, and the API server address from ClusterValues"
   - WHEN: provider is eks and this project installs Cilium
     MUST: install Cilium in ENI IPAM mode and remove the AWS VPC CNI (the aws-node DaemonSet)
   - WHEN: provider is baremetal and this project installs Cilium
-    MUST: install Cilium with LB-IPAM enabled over lbIpPool, L2 announcements enabled, and the Talos cgroup and capability settings
-  - MUST: "install Argo CD with `helm install` after every node reports Ready, with the Application health customization from GitOpsConventions and a local `kubechecks` account with the apiKey capability and read-only RBAC"
+    MUST: install Cilium with LB-IPAM enabled over its lbIpPool, L2 announcements enabled, and the Talos cgroup and capability settings
+  - MUST: "install Argo CD with `helm install` after every node reports Ready, with the Application health customization from GitOpsConventions"
     USES: ../../root@GitOpsConventions
   - MUST: "install Cilium and Argo CD without their `monitor` values, because no ServiceMonitor CRD exists yet"
   - MUST: "leave the `monitor` values of Cilium and Argo CD for Argo CD to apply when it adopts both releases"
@@ -99,13 +99,11 @@ INPUT:
   - MUST: "be ExternalSecrets, or any other manifests, in the cluster's config folder (the folder holding `valuesRepo.path`), synced by the `config` Application"
     SEE: Bootstrap
 RETURN:
-  - WHEN: the cluster values carry a domain and kubechecks is enabled
-    MUST: "yield, in namespace `kubechecks`, the Secret `kubechecks-vcs-token` holding a GitHub token as `KUBECHECKS_VCS_TOKEN`"
   - WHEN: kargo is enabled
     MUST: "yield, in namespace `kargo`, the Secret `kargo-admin` holding `ADMIN_ACCOUNT_PASSWORD_HASH` and `ADMIN_ACCOUNT_TOKEN_SIGNING_KEY`"
-  - WHEN: the cluster values carry a domain, on a provider that uses Cloudflare DNS
+  - WHEN: external-dns is enabled, on a provider that uses Cloudflare DNS
     MUST: "yield, in namespace `external-dns`, the Secret `cloudflare-api-token` holding the Cloudflare API token as `token`"
-  - WHEN: the cluster values carry a domain and provider is doks
+  - WHEN: external-dns is enabled and provider is doks
     MUST: "yield, in namespace `external-dns`, the Secret `digitalocean-api-token` holding a DigitalOcean API token with DNS write access as `token`"
   - WHEN: argocd-agent is enabled
     USES: ../../root@Catalog

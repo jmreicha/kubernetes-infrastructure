@@ -90,6 +90,208 @@ tests:
     set: { layer: core, externalCni: true }
     asserts:
       - failedTemplate: { errorPattern: "externalCni is not allowed on doks" }
+  - it: coreOnly fails to render, saying what to do instead
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, coreOnly: true }
+    asserts:
+      - failedTemplate: { errorPattern: "coreOnly is gone: remove it" }
+  - it: kubernetesVersion fails to render, saying what to do instead
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, kubernetesVersion: "1.34" }
+    asserts:
+      - failedTemplate: { errorPattern: "kubernetesVersion is gone: remove it" }
+  - it: domain fails to render, saying what to do instead
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, domain: example.com }
+    asserts:
+      - failedTemplate: { errorPattern: "domain is gone: list external-dns" }
+  - it: region fails to render, saying what to do instead
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, region: us-west-2 }
+    asserts:
+      - failedTemplate:
+          {
+            errorPattern: "region is gone: set components.aws-load-balancer-controller.values.region",
+          }
+  - it: vpcId fails to render, saying what to do instead
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, vpcId: vpc-1 }
+    asserts:
+      - failedTemplate:
+          {
+            errorPattern: "vpcId is gone: set components.aws-load-balancer-controller.values.vpcId",
+          }
+  - it: apiServerHost fails to render, saying what to do instead
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, apiServerHost: localhost }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "apiServerHost is gone: set components.cilium.values.k8sServiceHost" }
+  - it: apiServerPort fails to render, saying what to do instead
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, apiServerPort: 7445 }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "apiServerPort is gone: set components.cilium.values.k8sServicePort" }
+  - it: lbIpPool fails to render, saying what to do instead
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, lbIpPool: [10.0.0.0/28] }
+    asserts:
+      - failedTemplate: { errorPattern: "lbIpPool is gone: set components.cilium.lbIpPool" }
+  - it: Cilium on eks fails to render without the API server's address, in every layer
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core, components.cilium.values.k8sServiceHost: null }
+    asserts:
+      - failedTemplate: { errorPattern: "components.cilium.values needs k8sServiceHost on eks" }
+  - it: Cilium on eks uses the port every EKS API server has
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: cluster }
+    documentSelector: { path: metadata.name, value: cilium }
+    asserts:
+      - equal: { path: spec.source.helm.valuesObject.k8sServicePort, value: 443 }
+  - it: Cilium on bare metal uses KubePrism, which every Talos node has
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: cluster }
+    documentSelector: { path: metadata.name, value: cilium }
+    asserts:
+      - equal: { path: spec.source.helm.valuesObject.k8sServiceHost, value: localhost }
+      - equal: { path: spec.source.helm.valuesObject.k8sServicePort, value: 7445 }
+  - it: Cilium on bare metal fails to render without addresses to hand out
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.cilium.lbIpPool: [] }
+    asserts:
+      - failedTemplate: { errorPattern: "components.cilium needs lbIpPool" }
+  - it: eks fails to render without the load balancer controller's VPC
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core, components.aws-load-balancer-controller.values.vpcId: "" }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.aws-load-balancer-controller.values needs vpcId on eks" }
+  - it: external-dns fails to render without zones, since it would manage every zone its token reaches
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, components.external-dns: {} }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.external-dns.values needs domainFilters on doks" }
+  - it: external-dns is off by default
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core }
+    asserts:
+      - notEqual: { path: metadata.name, value: external-dns }
+  - it: a misspelled provider fails the cluster layer, which would otherwise render without its components
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: cluster, provider: eksx }
+    asserts:
+      - failedTemplate: { errorPattern: "provider must be one of" }
+  - it: a missing provider fails the cluster layer, which would otherwise render without its components
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: cluster, provider: "" }
+    asserts:
+      - failedTemplate: { errorPattern: "provider must be one of" }
+  - it: a misspelled provider fails the core layer, which would otherwise render without its components
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core, provider: eksx }
+    asserts:
+      - failedTemplate: { errorPattern: "provider must be one of" }
+  - it: a missing provider fails the core layer, which would otherwise render without its components
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: core, provider: "" }
+    asserts:
+      - failedTemplate: { errorPattern: "provider must be one of" }
+  - it: a misspelled provider fails the platform layer, which would otherwise render without its components
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: platform, provider: eksx }
+    asserts:
+      - failedTemplate: { errorPattern: "provider must be one of" }
+  - it: a missing provider fails the platform layer, which would otherwise render without its components
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: platform, provider: "" }
+    asserts:
+      - failedTemplate: { errorPattern: "provider must be one of" }
+  - it: Cilium's address pool can't be a string
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.cilium.lbIpPool: 10.0.0.0/28 }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.cilium needs lbIpPool, a list of one or more CIDRs" }
+  - it: Cilium's address pool can't be nope
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.cilium.lbIpPool: [nope] }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.cilium needs lbIpPool, a list of one or more CIDRs" }
+  - it: Cilium's address pool can't be null
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.cilium.lbIpPool: [null] }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.cilium needs lbIpPool, a list of one or more CIDRs" }
+  - it: bare metal can't blank out the API server address that has a default
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: cluster, components.cilium.values: { k8sServiceHost: "" } }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.cilium.values needs k8sServiceHost on baremetal" }
+  - it: external-dns fails to render with a blank zone, which filters nothing
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, components.external-dns.values: { domainFilters: [""] } }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.external-dns.values needs domainFilters on doks" }
+  - it: Cilium's default API server port can't be blanked out on eks
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: cluster, components.cilium.values.k8sServicePort: "" }
+    asserts:
+      - failedTemplate: { errorPattern: "components.cilium.values needs k8sServicePort on eks" }
+  - it: Cilium's default API server port can't be blanked out on baremetal
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: cluster, components.cilium.values.k8sServicePort: "" }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.cilium.values needs k8sServicePort on baremetal" }
+  - it: external-dns fails to render with a zone that is only a space, which it drops
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, components.external-dns.values: { domainFilters: [" "] } }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.external-dns.values needs domainFilters on doks" }
+  - it: external-dns fails to render with a zone that is only a dot, which it drops
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: core, components.external-dns.values: { domainFilters: ["."] } }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.external-dns.values needs domainFilters on doks" }
+  - it: Cilium's address pool can't be 10.0.0.0/99
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.cilium.lbIpPool: ["10.0.0.0/99"] }
+    asserts:
+      - failedTemplate: { errorPattern: "components.cilium needs lbIpPool" }
+  - it: Cilium's address pool can't be 999.1.1.1/8
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.cilium.lbIpPool: ["999.1.1.1/8"] }
+    asserts:
+      - failedTemplate: { errorPattern: "components.cilium needs lbIpPool" }
+  - it: Cilium's address pool can't be 1/2
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.cilium.lbIpPool: ["1/2"] }
+    asserts:
+      - failedTemplate: { errorPattern: "components.cilium needs lbIpPool" }
+  - it: Cilium's address pool can't be ::ffff/200
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: core, components.cilium.lbIpPool: ["::ffff/200"] }
+    asserts:
+      - failedTemplate: { errorPattern: "components.cilium needs lbIpPool" }
+  - it: Cilium's address pool takes IPv4 and IPv6
+    values: [../../examples/baremetal-minimal.yaml]
+    set: { layer: cluster, components.cilium.lbIpPool: ["192.168.1.240/28", "fd00:10::/112"] }
+    documentSelector: { path: metadata.name, value: cilium }
+    asserts:
+      - equal: { path: spec.source.helm.valuesObject.k8sServiceHost, value: localhost }
+  - it: kubechecks is no longer in the catalog
+    values: [../../examples/doks-minimal.yaml]
+    set: { layer: platform, components.kubechecks: {} }
+    asserts:
+      - failedTemplate: { errorPattern: "components.kubechecks is not in the catalog" }
   - it: bare metal with two storage choices fails to render
     values: [../../examples/baremetal-minimal.yaml]
     set: { layer: core, components.rook: {} }
@@ -97,7 +299,11 @@ tests:
       - failedTemplate: { errorPattern: "exactly one default storage" }
   - it: bare metal with its own StorageClass installs none of ours
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, provider: baremetal, defaultStorageClass: nfs }
+    set:
+      layer: core
+      provider: baremetal
+      defaultStorageClass: nfs
+      components.cilium.lbIpPool: [10.0.0.0/28]
     asserts:
       - notEqual: { path: metadata.name, value: longhorn }
       - notEqual: { path: metadata.name, value: local-path-provisioner }

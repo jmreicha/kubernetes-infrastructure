@@ -17,8 +17,6 @@ RETURN:
   - MUST: guarantee on completion that the CRDs and admission webhooks of every wave 1 Application are established
 SIDE-EFFECT:
   - MUST: "render one Application for every catalog entry whose layer is `core` and whose providers include the cluster's provider, in AppProject `core`"
-  - WHEN: the cluster values carry no domain
-    MUST: render no external-dns Application
   - MUST: render no Application for any other catalog entry
   - MUST: "install cert-manager with its CRDs (`crds.enabled=true`)"
   - WHEN: gatekeeper is enabled
@@ -122,12 +120,12 @@ SIDE-EFFECT:
   - CONFORMS: Core::SIDE-EFFECT
   - WHEN: karpenter is enabled
     MUST: install Karpenter with settings.clusterName from clusterName
-  - MUST: install the AWS Load Balancer Controller with clusterName, region, and vpcId
+  - MUST: install the AWS Load Balancer Controller with clusterName, and the region and vpcId from its `components` entry
   - MUST: "install the EBS CSI driver with a gp3 StorageClass marked default, created through the chart's storageClasses value"
   - WHEN: snapshot-controller is installed
     MUST: "run the EBS CSI driver's snapshotter sidecar whether or not the snapshot CRDs exist when the chart renders"
-  - WHEN: the cluster values carry a domain
-    MUST: "configure external-dns with the aws provider (Route53), domainFilters set to domain, with the HTTPRoute, GRPCRoute, and TLSRoute sources next to Service and Ingress when envoy-gateway is enabled so Envoy Gateway's routes get records, and policy sync so records never go stale"
+  - WHEN: external-dns is enabled
+    MUST: "configure external-dns with the aws provider (Route53), domainFilters from its `components` entry, with the HTTPRoute, GRPCRoute, and TLSRoute sources next to Service and Ingress when envoy-gateway is enabled so Envoy Gateway's routes get records, and policy sync so records never go stale"
   - MUST-NOT: set an IRSA role annotation on any ServiceAccount
 ERROR:
   - WHEN: a Pod Identity association is missing and the controller cannot reach AWS
@@ -171,8 +169,8 @@ SIDE-EFFECT:
     MUST: install local-path-provisioner with its StorageClass marked default
   - WHEN: "the cluster values carry `defaultStorageClass`"
     MUST: install no StorageClass, and mark no StorageClass default
-  - WHEN: the cluster values carry a domain
-    MUST: "configure external-dns with the cloudflare provider, domainFilters set to domain, with the HTTPRoute, GRPCRoute, and TLSRoute sources next to Service and Ingress when envoy-gateway is enabled so Envoy Gateway's routes get records, and policy sync, reading the API token from the Secret seeded by SecretSeed"
+  - WHEN: external-dns is enabled
+    MUST: "configure external-dns with the cloudflare provider, domainFilters from its `components` entry, with the HTTPRoute, GRPCRoute, and TLSRoute sources next to Service and Ingress when envoy-gateway is enabled so Envoy Gateway's routes get records, and policy sync, reading the API token from the Secret seeded by SecretSeed"
     SEE: ./bootstrap@SecretSeed
   - WHEN: argocd-agent is enabled
     MUST: "install the Argo CD agent in autonomous mode, so this cluster's Argo CD keeps managing its own Applications and the principal at `components.argocd-agent.principalAddress` gets central visibility, authenticating with mutual TLS"
@@ -202,8 +200,8 @@ SIDE-EFFECT:
   - CONFORMS: Core::SIDE-EFFECT
   - MUST-NOT: install Cilium, a CSI driver, a StorageClass, a load balancer controller, Karpenter, Longhorn, or Envoy Gateway, because DigitalOcean provides each
   - MUST: install metrics-server, which DigitalOcean offers only as an optional add-on
-  - WHEN: the cluster values carry a domain
-    MUST: "configure external-dns with the digitalocean provider, domainFilters set to domain, no Gateway API sources, because DigitalOcean installs those CRDs on only some clusters and external-dns exits without them, and policy sync, reading the API token from the Secret seeded by SecretSeed"
+  - WHEN: external-dns is enabled
+    MUST: "configure external-dns with the digitalocean provider, domainFilters from its `components` entry, no Gateway API sources, because DigitalOcean installs those CRDs on only some clusters and external-dns exits without them, and policy sync, reading the API token from the Secret seeded by SecretSeed"
     SEE: ./bootstrap@SecretSeed
   - WHEN: falco is enabled
     MUST: "label the falco namespace `pod-security.kubernetes.io/enforce=privileged`"

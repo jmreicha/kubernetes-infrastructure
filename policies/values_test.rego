@@ -3,18 +3,26 @@ package values_test
 import data.values
 
 base_eks := {
-	"clusterName": "a", "provider": "eks", "kubernetesVersion": "1.34",
-	"apiServerHost": "x.eks.amazonaws.com", "apiServerPort": 443,
-	"region": "us-west-2", "vpcId": "vpc-1",
+	"clusterName": "a", "provider": "eks",
 	"secretRefs": {
 		"onepasswordCredentials": "op://v/i/creds", "onepasswordToken": "op://v/i/token",
 	},
-	"components": {"cilium": {}},
+	"components": required_components.eks,
 }
 
-base_bm := object.union(object.remove(base_eks, ["region", "vpcId"]), {
-	"provider": "baremetal", "apiServerHost": "localhost", "apiServerPort": 7445,
-	"lbIpPool": ["10.0.0.0/28"], "components": {"cilium": {}, "longhorn": {}},
+# What each provider's clusters have to list.
+required_components := {
+	"eks": {
+		"cilium": {"values": {"k8sServiceHost": "x.eks.amazonaws.com"}},
+		"aws-load-balancer-controller": {"values": {"region": "us-west-2", "vpcId": "vpc-1"}},
+	},
+	"baremetal": {"cilium": {"lbIpPool": ["10.0.0.0/28"]}},
+	"doks": {},
+}
+
+base_bm := object.union(object.remove(base_eks, ["components"]), {
+	"provider": "baremetal",
+	"components": object.union(required_components.baremetal, {"longhorn": {}}),
 })
 
 test_valid_eks_passes if count(values.deny) == 0 with data.catalog as catalog with input as base_eks
@@ -30,12 +38,55 @@ test_unknown_provider_denied if {
 	contains(m, "provider")
 }
 
-test_eks_requires_region if {
-	values.deny["missing required key: region"] with data.catalog as catalog with input as object.remove(base_eks, ["region"])
+test_eks_requires_its_chart_values if {
+	every m, path in {
+		"components.cilium.values needs k8sServiceHost on eks": "components/cilium/values/k8sServiceHost",
+		"components.aws-load-balancer-controller.values needs region on eks": "components/aws-load-balancer-controller/values/region",
+		"components.aws-load-balancer-controller.values needs vpcId on eks": "components/aws-load-balancer-controller/values/vpcId",
+	} {
+		values.deny[m] with data.catalog as catalog with input as json.remove(base_eks, [path])
+		values.deny[m] with data.catalog as catalog with input as json.patch(base_eks, [{"op": "replace", "path": path, "value": ""}])
+	}
+}
+
+test_a_defaulted_value_cannot_be_blank if {
+	every blank in [null, "", false, {}] {
+		values.deny["components.cilium.values needs k8sServiceHost on baremetal"] with data.catalog as catalog
+			with input as object.union(base_bm, {"components": {"cilium": {"values": {"k8sServiceHost": blank}}}})
+		values.deny["components.cilium.values needs k8sServicePort on eks"] with data.catalog as catalog
+			with input as object.union(base_eks, {"components": {"cilium": {"values": {"k8sServicePort": blank}}}})
+	}
+}
+
+test_an_unlisted_required_component_denied if {
+	values.deny["components.aws-load-balancer-controller.values needs vpcId on eks"] with data.catalog as catalog
+		with input as json.remove(base_eks, ["components/aws-load-balancer-controller"])
 }
 
 test_baremetal_requires_lb_pool if {
-	values.deny["missing required key: lbIpPool"] with data.catalog as catalog with input as object.remove(base_bm, ["lbIpPool"])
+	values.deny["components.cilium needs lbIpPool, a list of one or more CIDRs"] with data.catalog as catalog
+		with input as json.remove(base_bm, ["components/cilium/lbIpPool"])
+	every bad in ["10.0.0.0/28", [], [5]] {
+		values.deny["components.cilium.lbIpPool must be a list of one or more CIDRs"] with data.catalog as catalog
+			with input as json.patch(base_bm, [{"op": "replace", "path": "components/cilium/lbIpPool", "value": bad}])
+	}
+}
+
+test_lb_pool_is_only_for_baremetal if {
+	some m in values.deny with data.catalog as catalog
+		with input as with_components(base_eks, {"cilium": {"lbIpPool": ["10.0.0.0/28"]}})
+	startswith(m, "components.cilium: unknown key lbIpPool")
+}
+
+test_external_dns_requires_zones if {
+	every base in [base_eks, base_bm, base_doks] {
+		every c in [{}, {"values": {}}, {"values": {"domainFilters": []}}, {"values": {"domainFilters": [""]}}, {"values": {"domainFilters": [null]}}, {"values": {"domainFilters": [" "]}}, {"values": {"domainFilters": ["."]}}] {
+			values.deny[sprintf("components.external-dns.values needs domainFilters on %s", [base.provider])] with data.catalog as catalog
+				with input as object.union(base, {"components": {"external-dns": c}})
+		}
+		count(values.deny) == 0 with data.catalog as catalog
+			with input as object.union(base, {"components": {"external-dns": {"values": {"domainFilters": ["example.com"]}}}})
+	}
 }
 
 test_unknown_key_denied if {
@@ -55,19 +106,15 @@ test_add_on_secret_refs_denied if {
 	}
 }
 
-test_domain_on_baremetal_needs_no_secret_ref if {
-	count(values.deny) == 0 with data.catalog as catalog with input as object.union(base_bm, {"domain": "example.com"})
-}
-
 any_starts_with(messages, prefix) if {
 	some m in messages
 	startswith(m, prefix)
 }
 
-# Every one of these clusters runs Cilium, so tests name only what they're about.
-with_components(base, c) := object.union(object.remove(base, ["components"]), {"components": object.union({"cilium": {}}, c)})
+# The base cluster with these components beside the ones its provider requires.
+with_components(base, c) := object.union(object.remove(base, ["components"]), {"components": object.union(required_components[base.provider], c)})
 
-external_cni(base) := object.union(object.remove(base, ["components", "lbIpPool", "apiServerHost", "apiServerPort"]), {
+external_cni(base) := object.union(object.remove(base, ["components"]), {
 	"components": object.remove(base.components, ["cilium"]),
 	"externalCni": true,
 })
@@ -98,24 +145,11 @@ test_external_cni_must_be_boolean if {
 		with input as object.union(external_cni(base_bm), {"externalCni": "calico"})
 }
 
-test_lb_pool_without_cilium_denied if {
-	some m in values.deny with data.catalog as catalog with input as object.union(external_cni(base_bm), {"lbIpPool": ["10.0.0.0/28"]})
-	contains(m, "lbIpPool")
-}
-
 test_zot_without_cilium_denied if {
 	external := external_cni(base_bm)
 	some m in values.deny with data.catalog as catalog
 		with input as object.union(external, {"components": object.union(external.components, {"zot": {"ip": "10.0.0.5"}})})
 	contains(m, "zot")
-}
-
-test_domain_with_kubechecks_needs_no_secret_ref if {
-	count(values.deny) == 0 with data.catalog as catalog with input as object.union(with_components(base_eks, {"kubechecks": {}}), {"domain": "example.com"})
-}
-
-test_kubechecks_requires_domain if {
-	values.deny["missing required key: domain"] with data.catalog as catalog with input as with_components(base_eks, {"kubechecks": {}})
 }
 
 test_replaced_keys_denied_with_guidance if {
@@ -256,8 +290,8 @@ test_cdi_on_eks_has_no_effect if {
 }
 
 test_wrong_type_denied if {
-	some m in values.deny with data.catalog as catalog with input as object.union(base_eks, {"apiServerPort": "443"})
-	contains(m, "apiServerPort")
+	some m in values.deny with data.catalog as catalog with input as object.union(base_eks, {"gitRevision": 5})
+	contains(m, "gitRevision")
 }
 
 opt_in(name) := {"name": name, "version": "1.0.0", "optIn": true}
@@ -266,7 +300,7 @@ on_baremetal(name) := object.union(opt_in(name), {"providers": ["baremetal"]})
 
 catalog := array.concat(
 	[opt_in(n) | some n in [
-		"kargo", "kubechecks", "longhorn", "authentik", "keycloak", "oauth2-proxy", "arc", "velero",
+		"kargo", "longhorn", "authentik", "keycloak", "oauth2-proxy", "arc", "velero",
 		"argocd-agent", "kube-prometheus-stack", "victoria-metrics-k8s-stack",
 	]],
 	[
@@ -274,24 +308,22 @@ catalog := array.concat(
 		on_baremetal("democratic-csi"), on_baremetal("rook"),
 		object.union(on_baremetal("local-path-provisioner"), {"path": "deploy/chart"}),
 		object.union(opt_in("keda"), {"monitor": "x: 1"}),
-		object.union(opt_in("cilium"), {"providers": ["eks", "baremetal"]}),
+		object.union(opt_in("cilium"), {"providers": ["eks", "baremetal"], "requiredValues": {"eks": ["k8sServiceHost"]}, "neverBlank": ["k8sServiceHost", "k8sServicePort"]}),
+		object.union(opt_in("external-dns"), {"requiredValues": {p: ["domainFilters"] | some p in ["eks", "baremetal", "doks"]}}),
+		{"name": "aws-load-balancer-controller", "version": "1.0.0", "providers": ["eks"], "requiredValues": {"eks": ["region", "vpcId"]}},
 		{"name": "templates", "version": "v1.0.0", "path": "library", "kustomize": true},
 		{"name": "cert-manager", "version": "v1.0.0", "monitor": "x: 1"},
 		{"name": "rook-ceph-cluster", "version": "1.0.0", "providers": ["baremetal"], "follows": "rook", "monitor": "x: 1"},
 	],
 )
 
-base_doks := object.union(object.remove(base_eks, ["region", "vpcId", "apiServerHost", "apiServerPort"]), {"provider": "doks"})
+base_doks := object.union(object.remove(base_eks, ["components"]), {"provider": "doks", "components": {}})
 
 test_valid_doks_passes if count(values.deny) == 0 with data.catalog as catalog with input as base_doks
 
 test_external_cni_on_doks_denied if {
 	values.deny["externalCni is not allowed on doks; DigitalOcean manages the CNI there"] with data.catalog as catalog
 		with input as object.union(base_doks, {"externalCni": true})
-}
-
-test_eks_still_requires_api_server if {
-	values.deny["missing required key: apiServerHost"] with data.catalog as catalog with input as object.remove(base_eks, ["apiServerHost"])
 }
 
 # A valid entry for every component that takes settings.

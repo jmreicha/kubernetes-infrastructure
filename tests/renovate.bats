@@ -35,7 +35,7 @@ pin() { yq ".catalog[] | select(.name == \"$1\") | .version" cluster/values.yaml
 
 @test "image tags pinned in chart values resolve to their image" {
   out=$(matches cluster/values.yaml)
-  for image in yonahdissen/kor ghcr.io/zapier/kubechecks ghcr.io/actions/actions-runner; do
+  for image in yonahdissen/kor ghcr.io/actions/actions-runner; do
     grep -qxE "$image $image v?[0-9]+\.[0-9]+\.[0-9]+ docker" <<<"$out"
   done
 }
@@ -146,7 +146,6 @@ authentik 2026.8.3 minor
 gateway-helm 1.10.1 minor
 velero 12.2.6 patch
 velero/velero-plugin-for-aws v1.14.0 patch image
-ghcr.io/zapier/kubechecks v3.5.0 patch image
 gatekeeper-templates-psp f8e3b4e9ab3b7d1a28092da75c2c5e71aedfd4b9 digest commit
 UPDATES
 }
@@ -185,10 +184,7 @@ UPDATES
     const cfg = eval("(" + require("fs").readFileSync(".github/renovate.json5", "utf8") + ")");
     const off = n => cfg.packageRules.find(r => r.enabled === false && (r.matchDepNames || []).includes(n));
     if (!off("helm") || !off("kustomize") || off("helm").matchUpdateTypes) process.exit(1);
-    if (["major", "minor"].some(t => !off("kubectl")?.matchUpdateTypes?.includes(t))) process.exit(1);
-    // The kubechecks token Job runs the kubectl image, which follows the same rule.
-    const img = cfg.packageRules.find(r => r.enabled === false && (r.matchDepNames || []).includes("registry.k8s.io/kubectl"));
-    if (["major", "minor"].some(t => !img?.matchUpdateTypes?.includes(t))) process.exit(1);'
+    if (["major", "minor"].some(t => !off("kubectl")?.matchUpdateTypes?.includes(t))) process.exit(1);'
 }
 
 @test "charts that only work at matching versions update in one PR" {

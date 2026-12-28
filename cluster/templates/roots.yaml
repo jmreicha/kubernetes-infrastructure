@@ -2,8 +2,7 @@
 {{- include "apps.checkValues" . -}}
 {{- $roots := list -}}
 {{- if eq .Values.layer "cluster" -}}
-{{- $roots = list (dict "name" "root-core" "layer" "core" "wave" "1") -}}
-{{- if not .Values.coreOnly -}}{{- $roots = append $roots (dict "name" "root-platform" "layer" "platform" "wave" "2") -}}{{- end -}}
+{{- $roots = list (dict "name" "root-core" "layer" "core" "wave" "1") (dict "name" "root-platform" "layer" "platform" "wave" "2") -}}
 {{- else if eq .Values.layer "bootstrap" -}}
 {{- $roots = list (dict "name" "cluster" "layer" "cluster" "wave" "0") -}}
 {{- end -}}
@@ -61,6 +60,8 @@ spec:
   {{- /* Their policies wait on namespaces the child Applications create, so keep retrying. */}}
   {{- $sp := include "apps.syncPolicy" . | fromYaml }}
   {{- $_ := set $sp.syncPolicy.retry "limit" -1 }}
+  {{- /* Without this, Argo CD refuses to remove the last platform component. */}}
+  {{- if eq .layer "platform" }}{{ $_ := set $sp.syncPolicy.automated "allowEmpty" true }}{{ end }}
   {{- toYaml $sp | nindent 2 }}
 {{- end }}
 {{- /* The cluster's config folder (ConfigSecrets and anything else): the folder holding the values file. */}}

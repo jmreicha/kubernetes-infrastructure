@@ -8,6 +8,8 @@ tags:
 links:
   - target: 32
     kind: amends
+  - target: 95
+    kind: supersededby
 ---
 
 # kubechecks' Argo CD token comes from a Job

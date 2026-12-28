@@ -45,8 +45,8 @@ How the boundary is enforced:
   configurations, Namespaces, IngressClasses, and the few other kinds in `platformClusterKinds`. Each project
   also lists the namespaces of components the cluster doesn't install, because Argo CD can't clean up in a namespace
   its project doesn't list.
-- **Core-only clusters.** `coreOnly: true` stops after core, for clusters that serve no
-  apps.
+- **No platform components.** The platform layer installs only what `components` lists, so it can be empty. Its
+  root Application stays, which is how Argo CD uninstalls the last component. See ADR 94.
 
 ## Optional components
 
@@ -136,14 +136,16 @@ An unknown name is rejected, and so is a required one with nothing to change. A 
 - **Runtime inspection.** Falco and Tetragon are opt-in on every provider; neither is
   installed unless listed in `components`.
 - **Pull-through cache.** `zot` with `ip` (an address in
-  `lbIpPool`) runs zot as an on-demand mirror of Docker Hub, ghcr.io, quay.io,
+  cilium's `lbIpPool`) runs zot as an on-demand mirror of Docker Hub, ghcr.io, quay.io,
   registry.k8s.io, public.ecr.aws, and gcr.io. `scripts/talos-registry-patch` renders the
   Talos mirror config that points nodes at it; Talos falls back to upstream if zot is down.
   On EKS, use an ECR pull-through cache configured outside the cluster instead.
-- **Domain-gated.** external-dns (core) is installed only when `clusters/<name>.yaml` sets
-  `domain`, since not every cluster owns a DNS zone. It makes records for Services and Ingresses. With
+- **DNS records.** `external-dns` manages the zones in its `values.domainFilters`, which it requires: without them it
+  would manage every zone its token reaches. It makes records for Services and Ingresses. With
   `envoy-gateway` enabled it also covers the hostnames of HTTPRoutes, GRPCRoutes, and TLSRoutes. On DigitalOcean
-  routes get no records, because only some clusters there have the Gateway API CRDs. `kubechecks` is rejected without it.
+  routes get no records, because only some clusters there have the Gateway API CRDs.
+- **Where a setting goes.** Top-level keys describe the cluster or how it's set up. A setting only one component uses
+  goes in that component's entry. The catalog's `requiredValues` names the ones a cluster can't leave out. See ADR 96.
 - **Knock-on effects.** `kargo` needs its `kargo-admin` Secret from the config folder. `cdi` needs
   `kubevirt` enabled too, and `kubevirt` can run without `cdi`.
 - **Provider scope is not optionality.** Projects that exist only for one provider (Karpenter

@@ -6,7 +6,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 # shellcheck source=tests/tool-versions.env
 source "$root/tests/tool-versions.env"
-dir=$root/tests/e2e k8s=$(yq .kubernetesVersion "$root/tests/e2e/cluster.yaml") out=$root/.cache/e2e cluster=verify-e2e
+dir=$root/tests/e2e k8s=$KUBERNETES_VERSION out=$root/.cache/e2e cluster=verify-e2e
 mkdir -p "$out"
 # Every call names the kind context, so no other cluster is touched. Exported so that the storage
 # driver's own install script, which calls plain kubectl, uses it too.

@@ -1,13 +1,14 @@
 # Cluster values for scripts/verify-e2e: the observability, backup, and VPA opt-ins on kind.
 clusterName: e2e
 provider: baremetal
-kubernetesVersion: "1.34"
-# kind's control plane node, since Cilium replaces kube-proxy.
-apiServerHost: verify-e2e-control-plane
-apiServerPort: 6443
-lbIpPool: [172.31.255.0/28]
 defaultStorageClass: csi-hostpath-sc
 components:
+  cilium:
+    lbIpPool: [172.31.255.0/28]
+    values:
+      # kind's control plane node, since Cilium replaces kube-proxy.
+      k8sServiceHost: verify-e2e-control-plane
+      k8sServicePort: 6443
   victoria-metrics-k8s-stack: {}
   victoria-logs: {}
   victoria-traces: {}

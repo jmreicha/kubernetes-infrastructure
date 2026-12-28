@@ -92,7 +92,7 @@ tests:
       - hasDocuments: { count: 0 }
   - it: external-dns watches no Gateway API routes without envoy-gateway, whose CRDs they need
     template: templates/applications.yaml
-    set: { layer: core, domain: example.com }
+    set: { layer: core, components.external-dns.values: { domainFilters: [example.com] } }
     documentSelector: { path: metadata.name, value: external-dns }
     asserts:
       - notExists: { path: spec.source.helm.valuesObject.sources }

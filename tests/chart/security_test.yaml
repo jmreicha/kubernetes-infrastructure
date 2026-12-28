@@ -198,7 +198,7 @@ tests:
     asserts:
       - equal: { path: metadata.name, value: allow-gateway-ingress }
       - equal: { path: spec.ingress, value: [{ fromEntities: [world, cluster] }] }
-  - it: argocd's policy comes from the cluster layer and admits kubechecks
+  - it: argocd's policy comes from the cluster layer and admits envoy-gateway
     values: [../../examples/eks-minimal.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
     template: templates/network-policies.yaml
@@ -207,7 +207,10 @@ tests:
       - contains:
           path: spec.ingress
           content:
-            { fromEndpoints: [{ matchLabels: { k8s:io.kubernetes.pod.namespace: kubechecks } }] }
+            {
+              fromEndpoints:
+                [{ matchLabels: { k8s:io.kubernetes.pod.namespace: envoy-gateway-system } }],
+            }
   - it: openbao's policy admits external-secrets, which reads secrets from it
     values: [../../examples/eks-minimal.yaml]
     set: { layer: platform, components.openbao: {} }

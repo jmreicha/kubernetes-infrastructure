@@ -8,22 +8,6 @@
 clusterName: baremetal-complete
 provider: baremetal
 
-# Kubernetes minor version; API checks run against it.
-kubernetesVersion: "1.34"
-
-# API server endpoint Cilium uses in place of kube-proxy; on Talos, KubePrism serves it on every node.
-apiServerHost: localhost
-apiServerPort: 7445
-
-# CIDRs Cilium hands out to LoadBalancer Services, announced over L2.
-lbIpPool: [10.10.0.0/28]
-
-# DNS zone this cluster owns. Setting it installs external-dns (Cloudflare, with the Secret cloudflare-api-token).
-domain: lab.example.com
-
-# Stop after the core layer, so no platform component is installed.
-# coreOnly: true
-
 ### Where the config comes from
 
 # Release of kubernetes-platform to run. Without it, the cluster tracks main.
@@ -74,7 +58,19 @@ components:
   #     replicaCount: 2
 
   # The CNI: list cilium, or set externalCni instead.
-  cilium: {} # pod network, network policy, and encryption between nodes
+  cilium: # pod network, network policy, and encryption between nodes
+    # CIDRs Cilium hands out to LoadBalancer Services, announced over L2.
+    lbIpPool: [10.10.0.0/28]
+    # The API server endpoint Cilium uses in place of kube-proxy. This is the default: KubePrism, on every Talos node.
+    # values:
+    #   k8sServiceHost: localhost
+    #   k8sServicePort: 7445
+
+  # DNS.
+  external-dns: # DNS records in Cloudflare; needs the Secret cloudflare-api-token
+    values:
+      # The zones it manages. It creates, changes, and deletes records there.
+      domainFilters: [lab.example.com]
 
   # Ingress and policy.
   envoy-gateway: {} # Gateway API ingress; without it, nothing serves the Gateways and routes on the cluster
@@ -95,7 +91,7 @@ components:
 
   # Pull-through registry cache.
   zot:
-    # An address in lbIpPool that nodes use as their registry mirror (scripts/talos-registry-patch).
+    # An address in cilium's lbIpPool that nodes use as their registry mirror (scripts/talos-registry-patch).
     ip: 10.10.0.5
 
   # Metrics: pick at most one.
@@ -139,7 +135,6 @@ components:
     # Monitored only when asked; this needs a metrics stack.
     monitor: true
   argocd-image-updater: {} # image updates through Argo CD
-  kubechecks: {} # Argo CD diffs on pull requests; needs domain and the Secret kubechecks-vcs-token
   arc: # GitHub Actions runners; needs the Secret arc-github-app
     # The org, repository, or enterprise runners register at, and the most to run (default 5).
     githubConfigUrl: https://github.com/example-org

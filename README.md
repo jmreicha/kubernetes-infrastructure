@@ -44,7 +44,7 @@ A cluster comes up in three layers, each waiting for the one before it to be Syn
   pinned version, namespace, layer, providers, and sync wave. The chart turns the catalog plus a
   cluster's values into Argo CD Applications.
 - **`clusters/<name>.yaml`** holds the only per-cluster settings: provider (`eks`,
-  `baremetal`, or `doks`), API endpoint, domain, `components`, and `op://` references for secrets.
+  `baremetal`, or `doks`), `components` with their settings, and `op://` references for secrets.
   It's a Helm values file layered over `cluster/values.yaml` (`helm template cluster/ -f clusters/<name>.yaml`).
   Argo CD renders it from git, so merging a change to it updates the cluster. See `examples/`.
 - **`scripts/bootstrap-cluster`** installs Cilium (unless the cluster brings its own CNI) and Argo CD, seeds the 1Password Connect secrets, and applies a single
@@ -181,7 +181,38 @@ Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back 
 - **Storage (bare metal):** list exactly one of `longhorn`, `rook`, or `local-path-provisioner`, or
   set `defaultStorageClass` to your own. `csi-driver-nfs` and `democratic-csi` add NFS and
   iSCSI StorageClasses next to the default one.
-- **Upgrading from v0.9:** fewer components are always installed, and Argo CD uninstalls any you don't list.
+- **Upgrading from v0.10:** settings that only one component uses moved into its `components` entry. The new chart
+  rejects the old keys, and names what to write for each:
+
+  | Old key                          | Now                                                                                            |
+  | -------------------------------- | ---------------------------------------------------------------------------------------------- |
+  | `apiServerHost`, `apiServerPort` | `components.cilium.values`, as `k8sServiceHost` and `k8sServicePort`. Talos can leave both out |
+  | `lbIpPool`                       | `components.cilium.lbIpPool`                                                                   |
+  | `region`, `vpcId`                | `components.aws-load-balancer-controller.values`                                               |
+  | `domain`                         | List `external-dns`, with the zone in `values.domainFilters`                                   |
+  | `kubernetesVersion`              | Remove it. Nothing on the cluster read it                                                      |
+  | `coreOnly`                       | Remove it. It hid any platform component you listed, so first take out the ones you don't want |
+
+  `kubechecks` is gone too. Take it out of `components`, and its ExternalSecret out of the config folder. Argo CD
+  uninstalls it.
+
+  For a cluster pinned to a release with its values in another repo (`valuesRepo`), go in this order. The old chart
+  reads the file too, and without the old keys it would take away Cilium's API server address and your LoadBalancer
+  addresses:
+  1. Change your copy of the file, with a higher `gitRevision`, and rerun bootstrap with `--no-wait` before you push.
+     That moves the `cluster` root, which reports an error and changes nothing until the next step.
+  2. Commit and push. external-dns may be reinstalled along the way, and its records stay.
+
+  The other two setups differ:
+  - **`valuesRepo` without `gitRevision`:** the cluster tracks `main`. Change the file after `main` moves. Until then
+    the cluster reports an error and changes nothing.
+  - **Values file in this repo:** change it in the commit that brings the new release.
+
+- **Going back to v0.10:** the old chart ignores the settings that moved, so Cilium would lose its API server address.
+  Restore the file from before the upgrade, lower `gitRevision` in the same commit, and push it. Only then rerun
+  bootstrap with `--no-wait`.
+- **Upgrading from v0.9:** fewer components are always installed, and Argo CD uninstalls any you don't list. Go to v0.10.1
+  first, and then follow the steps from v0.10.
   1. Add the ones you use to `components`. Give these an empty `values`, which v0.9 accepts too. With only `{}`, v0.9
      fails to render, and so does going back to it:
 
@@ -201,15 +232,15 @@ Remove the inline manifest afterwards so `talosctl upgrade-k8s` can't roll back 
   3. Raise `gitRevision` in the same commit, push it, and rerun bootstrap with `--no-wait`, which moves the `cluster`
      root. A cluster that tracks `main` has no `gitRevision`: do steps 1 and 2 before `main` moves.
 
-  Go straight to v0.10.1 or later. Earlier versions leave a removed component running when nothing
-  else installed uses its namespace.
+  v0.9 and v0.10.0 leave a removed component running when nothing else installed uses its namespace.
   Every version leaves `agentgateway`, `envoy-ai-gateway`, and `agent-sandbox` running. If that happened, check what is
   in the component's namespace, then delete the namespace. Move your data off a storage component first.
 
   Argo CD keeps the CRDs of a component it uninstalls, and what you created with them, but nothing acts on those
   any more. Without `envoy-gateway`, external-dns also deletes the DNS records of your routes.
 
-- **Upgrading from a release that had `enable` or `disable`:** every cluster has to do this.
+- **Upgrading from a release that had `enable` or `disable`:** every cluster has to do this. Go to v0.10.1 here
+  too, before any later release.
   `components` replaces both, along with `monitor`, `pullThroughCacheIp`, and the settings blocks such as
   `velero`. The new chart names each old key and what to write instead.
 
