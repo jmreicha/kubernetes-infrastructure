@@ -548,7 +548,7 @@ catalog:
   - name: falco
     chart: falco
     repoURL: https://falcosecurity.github.io/charts
-    version: 9.2.0
+    version: 9.2.2
     namespace: falco
     layer: core
     optIn: true
