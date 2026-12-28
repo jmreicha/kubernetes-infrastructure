@@ -35,9 +35,9 @@ pin() { yq ".catalog[] | select(.name == \"$1\") | .version" cluster/values.yaml
 
 @test "image tags pinned in chart values resolve to their image" {
   out=$(matches cluster/values.yaml)
-  grep -qx 'yonahdissen/kor yonahdissen/kor v0.6.9 docker' <<<"$out"
-  grep -qx 'ghcr.io/zapier/kubechecks ghcr.io/zapier/kubechecks v3.5.0 docker' <<<"$out"
-  grep -qx 'ghcr.io/actions/actions-runner ghcr.io/actions/actions-runner 2.338.2 docker' <<<"$out"
+  for image in yonahdissen/kor ghcr.io/zapier/kubechecks ghcr.io/actions/actions-runner; do
+    grep -qxE "$image $image v?[0-9]+\.[0-9]+\.[0-9]+ docker" <<<"$out"
+  done
 }
 
 @test "the Grafana plugin pin resolves to its GitHub releases" {
@@ -99,16 +99,87 @@ pin() { yq ".catalog[] | select(.name == \"$1\") | .version" cluster/values.yaml
     if (!rule || rule.matchUpdateTypes || cfg.minimumReleaseAge !== "7 days") process.exit(1);'
 }
 
-@test "catalog bumps never merge themselves, since Argo CD deploys them" {
+# What Renovate would do with an update to a catalog pin: "<merge|wait> <commit type>". Later rules win, as in Renovate.
+decide() { # depName currentVersion updateType [depType]
   node -e '
     const cfg = eval("(" + require("fs").readFileSync(".github/renovate.json5", "utf8") + ")");
-    if (cfg.automerge) process.exit(1);
-    for (const r of cfg.packageRules.filter(r => r.automerge)) {
-      if (![r.matchManagers, r.matchFileNames, r.matchPackageNames].some(m => m?.length)) process.exit(1);
-      if ((r.matchManagers || []).some(m => m.includes("regex")) || (r.matchFileNames || []).some(f => f.includes("cluster"))) process.exit(1);
+    const [name, version, update, type] = process.argv.slice(1);
+    const known = ["description", "matchManagers", "matchFileNames", "matchDepNames", "matchPackageNames", "matchDepTypes", "matchUpdateTypes", "matchCurrentVersion"];
+    const re = (p, v) => p[0] === "!" ? !new RegExp(p.slice(2, -1)).test(v) : new RegExp(p.slice(1, -1)).test(v);
+    let out = { automerge: cfg.automerge || false, semanticCommitType: "chore" };
+    for (const r of cfg.packageRules) {
+      const odd = Object.keys(r).filter(k => k.startsWith("match") && !known.includes(k));
+      if (odd.length) throw new Error("teach decide about " + odd);
+      const is = (k, v) => !r[k] || r[k].includes(v);
+      if (is("matchManagers", "custom.regex") && is("matchFileNames", "cluster/values.yaml") && is("matchDepNames", name) && is("matchPackageNames", name)
+        && is("matchDepTypes", type) && is("matchUpdateTypes", update) && (!r.matchCurrentVersion || re(r.matchCurrentVersion, version))) out = { ...out, ...r };
+    }
+    console.log(out.automerge ? "merge" : "wait", out.semanticCommitType);' "$1" "$2" "$3" "${4-chart}"
+}
+
+@test "chart minor and patch updates merge themselves, without publishing a release" {
+  [ "$(decide falco 9.2.0 patch)" = "merge chore" ]
+  [ "$(decide falco 9.2.0 minor)" = "merge chore" ]
+  [ "$(decide cert-manager v1.21.2 minor)" = "merge chore" ]
+  [ "$(decide victoria-logs-single 0.13.15 patch)" = "merge chore" ]
+  [ "$(decide cilium 1.20.2 patch)" = "merge chore" ]
+}
+
+@test "catalog updates that may change behavior wait for a person, and publish a release" {
+  while read -r args; do
+    # shellcheck disable=SC2086 # one word per argument
+    [ "$(decide $args)" = "wait fix" ] || {
+      echo "$args: $(decide $args)"
+      return 1
+    }
+  done <<'UPDATES'
+falco 9.2.0 major
+victoria-logs-single 0.13.15 minor
+opentelemetry-operator 0.124.1 major
+local-path-provisioner v0.0.39 patch
+cilium 1.20.2 minor
+argo-cd 10.10.2 minor
+longhorn 1.13.0 minor
+rook-ceph v1.21.0 minor
+rook-ceph-cluster v1.21.0 minor
+authentik 2026.8.3 minor
+gateway-helm 1.10.1 patch
+ai-gateway-helm v1.3.0 patch
+ai-gateway-crds-helm v1.3.0 patch
+velero 12.2.6 patch
+velero/velero-plugin-for-aws v1.14.0 patch image
+ghcr.io/zapier/kubechecks v3.5.0 patch image
+gatekeeper-templates-psp f8e3b4e9ab3b7d1a28092da75c2c5e71aedfd4b9 digest commit
+UPDATES
+}
+
+@test "the charts held back by name are in the catalog, so a renamed one can't slip through" {
+  names=$(node -e '
+    const cfg = eval("(" + require("fs").readFileSync(".github/renovate.json5", "utf8") + ")");
+    for (const r of cfg.packageRules) if (r.automerge === false) console.log((r.matchDepNames || []).join("\n"));')
+  [ -n "$names" ]
+  pins=$(matches cluster/values.yaml | cut -d' ' -f1)
+  for name in $names; do grep -qxF "$name" <<<"$pins"; done
+}
+
+@test "only chart pins count as charts" {
+  node -e '
+    const cfg = eval("(" + require("fs").readFileSync(".github/renovate.json5", "utf8") + ")");
+    for (const m of cfg.customManagers) {
+      const chart = m.managerFilePatterns.some(p => p.includes("cluster")) && /charts/i.test(m.description) && !/commit/.test(m.description);
+      if ((m.depTypeTemplate === "chart") !== chart) { console.log(m.description); process.exit(1); }
     }'
-  # No CI job may merge pull requests either: it would not tell the catalog from the tools.
+}
+
+@test "nothing but Renovate merges pull requests" {
   ! grep -rqiE 'automerge|auto-approve|gh pr merge' .github/workflows
+}
+
+@test "the check for breaking app updates stops Renovate, but not a person" {
+  job=$(yq -o json '.jobs[] | select(.name == "Chart app versions")' .github/workflows/ci.yaml)
+  [ -n "$job" ]
+  grep -q 'scripts/check-chart-apps' <<<"$job"
+  [ "$(yq '.jobs.lint-test.needs | contains(["chart-apps"])' .github/workflows/ci.yaml)" = false ]
 }
 
 @test "Renovate leaves Helm and Kustomize to Argo CD, and kubectl on the cluster's minor version" {

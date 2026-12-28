@@ -120,8 +120,13 @@ content: |
     Renovate updates the pins through a customManagers regex entry over
     cluster/values.yaml; the spec never states a version.
     Renovate merges updates to development and CI tools (mise.toml, pre-commit hooks,
-    GitHub Actions, tests/tool-versions.env) once every CI check passes. It never merges an
-    update to cluster/values.yaml, because Argo CD deploys it to the clusters.
+    GitHub Actions, tests/tool-versions.env) once every CI check passes. In cluster/values.yaml it
+    merges only minor and patch chart updates that shouldn't change behavior, as `chore(deps)`.
+    A person merges every other catalog update, as `fix(deps)` so that it publishes a release:
+      major updates, minor updates to a 0.x chart, and any update to a 0.0.x chart
+      minor updates to cilium, argo-cd, longhorn, rook, rook-ceph-cluster, and authentik
+      any update to envoy-gateway, envoy-ai-gateway, envoy-ai-gateway-crds, and velero
+      images, plugins, and commits pinned in the catalog
     Helm and Kustomize in mise.toml change only together with the pinned Argo CD release.
 
   Gateway API CRDs

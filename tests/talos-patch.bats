@@ -18,7 +18,7 @@ setup() {
   [ "$(yq -N 'select(.kind == "KubeInlineManifestConfig") | .name' <<<"$output")" = cilium ]
   manifests=$(yq -N 'select(.kind == "KubeInlineManifestConfig") | .manifest' <<<"$output")
   grep -q 'kind: DaemonSet' <<<"$manifests"
-  grep -q 'helm.sh/chart: cilium-1.20.2' <<<"$manifests"
+  grep -qF "helm.sh/chart: cilium-$(yq '.catalog[] | select(.name == "cilium") | .version' cluster/values.yaml)" <<<"$manifests"
   grep -A1 'name: KUBERNETES_SERVICE_HOST' <<<"$manifests" | grep -q 'value: "localhost"'
   grep -q 'enable-wireguard: "true"' <<<"$manifests"
 }

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Fail when a chart update carries a breaking update of its app, which Renovate can't see (ADR 88).
+# Usage: scripts/check-chart-apps <base-ref>
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+cache="$root/.cache/helm"
+mkdir -p "$cache"
+# Isolated Helm config, so local repos never affect the lookup.
+export HELM_REPOSITORY_CONFIG="$cache/repositories.yaml" HELM_REPOSITORY_CACHE="$cache/repo" HELM_CACHE_HOME="$cache/home"
+
+app_version() { # chart repoURL version
+  local args=("$1" --repo "$2")
+  [[ $2 != oci://* ]] || args=("$2/$1")
+  "$root/scripts/retry-download" helm show chart "${args[@]}" --version "$3" | sed -nE "s/^appVersion: *[\"']?([^\"']*)[\"']?$/\1/p"
+}
+
+# The part of a version that only a breaking update changes: "1" for 1.2.3, "0.4" for 0.4.1.
+breaking_part() {
+  [[ $1 =~ ^v?([0-9]+)(\.([0-9]+))? ]] || return 0
+  if [ "${BASH_REMATCH[1]}" = 0 ]; then echo "0.${BASH_REMATCH[3]:-}"; else echo "${BASH_REMATCH[1]}"; fi
+}
+
+# Charts from git are left out: their version is the app's own release tag.
+charts='.catalog[] | select(.chart) | [.name, .chart, .repoURL, .version] | @tsv'
+base=$(git -C "$root" show "$1:cluster/values.yaml" | yq "$charts")
+head=$(yq "$charts" "$root/cluster/values.yaml")
+
+fail=0
+while IFS=$'\t' read -r name chart repo version; do
+  IFS=$'\t' read -r old_chart old_repo old_version < <(awk -F'\t' -v n="$name" '$1 == n {print $2 "\t" $3 "\t" $4}' <<<"$base") || continue
+  [ "$old_version" != "$version" ] || continue
+  old_app=$(app_version "$old_chart" "$old_repo" "$old_version")
+  app=$(app_version "$chart" "$repo" "$version")
+  echo "$name: chart $old_version -> $version, app ${old_app:-unknown} -> ${app:-unknown}"
+  [ "$old_app" != "$app" ] || continue
+  part=$(breaking_part "$app")
+  if [ -z "$part" ] || [ "$part" != "$(breaking_part "$old_app")" ]; then
+    echo "$name: the app update may break; read its release notes, and merge it with a fix(deps) title" >&2
+    fail=1
+  fi
+done <<<"$head"
+exit $fail
