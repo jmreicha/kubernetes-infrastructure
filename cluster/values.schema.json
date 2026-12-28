@@ -46,11 +46,17 @@
             "networking",
             "observability",
             "data",
-            "system",
-            "ai"
+            "system"
           ]
         },
         "optIn": { "type": "boolean" },
+        "installWith": {
+          "description": "Entries that bring this opt-in one in without it being listed.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" }
+        },
         "when": { "type": "string" },
         "kustomize": { "type": "boolean" },
         "follows": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" },
@@ -67,7 +73,7 @@
         { "required": ["chart"], "not": { "required": ["path"] } },
         { "required": ["path"], "not": { "required": ["chart"] } }
       ],
-      "dependencies": { "monitorByDefault": ["monitor"] }
+      "dependencies": { "monitorByDefault": ["monitor"], "installWith": ["optIn"] }
     }
   }
 }

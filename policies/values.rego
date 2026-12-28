@@ -9,7 +9,7 @@ secret_keys := {"onepasswordCredentials", "onepasswordToken", "valuesRepoToken"}
 
 allowed_keys := {
 	"clusterName", "provider", "kubernetesVersion", "apiServerHost", "apiServerPort",
-	"domain", "region", "vpcId", "lbIpPool", "coreOnly", "components", "defaultStorageClass", "secretRefs",
+	"domain", "region", "vpcId", "lbIpPool", "coreOnly", "components", "defaultStorageClass", "secretRefs", "externalCni",
 	"valuesRepo", "gitRevision",
 }
 
@@ -18,7 +18,7 @@ types := {
 	"apiServerHost": "string", "apiServerPort": "number", "domain": "string",
 	"region": "string", "vpcId": "string", "lbIpPool": "array", "coreOnly": "boolean",
 	"components": "object", "defaultStorageClass": "string", "secretRefs": "object",
-	"valuesRepo": "object", "gitRevision": "string",
+	"valuesRepo": "object", "gitRevision": "string", "externalCni": "boolean",
 }
 
 entries[e.name] := e if some e in data.catalog
@@ -65,9 +65,12 @@ valid(setting, value) if {
 
 required contains k if some k in {"clusterName", "provider", "kubernetesVersion"}
 
-# Only Cilium uses the API server address, and DOKS manages its own Cilium.
+# This project installs Cilium: DOKS manages its own.
+runs_cilium if "cilium" in (listed & offered)
+
+# Only Cilium uses the API server address.
 required contains k if {
-	input.provider in {"eks", "baremetal"}
+	runs_cilium
 	some k in {"apiServerHost", "apiServerPort"}
 }
 
@@ -75,7 +78,10 @@ required contains "region" if input.provider == "eks"
 
 required contains "vpcId" if input.provider == "eks"
 
-required contains "lbIpPool" if input.provider == "baremetal"
+required contains "lbIpPool" if {
+	input.provider == "baremetal"
+	runs_cilium
+}
 
 required contains "domain" if "kubechecks" in listed
 
@@ -130,6 +136,33 @@ deny contains sprintf("%s is gone: %s", [k, instead]) if {
 deny contains "defaultStorageClass is only allowed on baremetal; core provides the default StorageClass elsewhere" if {
 	input.defaultStorageClass
 	input.provider != "baremetal"
+}
+
+external_cni if input.externalCni == true
+
+cni_choices contains "cilium" if runs_cilium
+
+cni_choices contains "externalCni" if external_cni
+
+# The chart checks this too (apps.checkValues).
+deny contains "eks and bare metal need exactly one CNI: cilium in components, or externalCni: true when the cluster brings its own" if {
+	input.provider in {"eks", "baremetal"}
+	count(cni_choices) != 1
+}
+
+deny contains "externalCni is not allowed on doks; DigitalOcean manages the CNI there" if {
+	"externalCni" in object.keys(input)
+	input.provider == "doks"
+}
+
+deny contains "lbIpPool needs cilium, which hands out its addresses; remove it when externalCni is true" if {
+	external_cni
+	input.lbIpPool
+}
+
+deny contains "zot needs cilium, which gives it components.zot.ip; it can't be used with externalCni" if {
+	external_cni
+	"zot" in listed
 }
 
 storage_rule := concat(" ", [

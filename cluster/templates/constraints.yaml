@@ -1,5 +1,5 @@
 {{- /* Baseline Gatekeeper Constraints in dryrun (docs/spec/security); templates come from gatekeeper-library. */ -}}
-{{- if eq .Values.layer "core" }}
+{{- if and (eq .Values.layer "core") (eq (include "apps.installed" (dict "name" "gatekeeper" "root" .)) "true") }}
 {{- $pods := list (dict "apiGroups" (list "") "kinds" (list "Pod")) }}
 {{- $constraints := list
   (dict "kind" "K8sPSPPrivilegedContainer" "name" "no-privileged-containers" "host" true)

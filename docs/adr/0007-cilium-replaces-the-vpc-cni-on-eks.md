@@ -1,10 +1,13 @@
 ---
 number: 7
-title: "Cilium replaces the VPC CNI on EKS"
+title: Cilium replaces the VPC CNI on EKS
 status: accepted
 date: 2026-10-11
 tags:
   - networking
+links:
+  - target: 91
+    kind: amendedby
 ---
 
 # Cilium replaces the VPC CNI on EKS

@@ -22,10 +22,26 @@ changed contains k if {
 	head[k] != d
 }
 
-deny contains sprintf("deletes %s", [k]) if {
+head_apps contains d.renderedBy if some d in input.head
+
+# Deleting a whole Application leaves its CRDs behind, and anything annotated to be kept (Argo CD's
+# shouldBeDeleted). An Application that stays and stops rendering them prunes them.
+kept contains k if {
 	some k in removed
+	not base[k].renderedBy in head_apps
+	stays(base[k])
+}
+
+stays(d) if d.kind == "CustomResourceDefinition"
+
+stays(d) if d.metadata.annotations["helm.sh/resource-policy"] == "keep"
+
+deny contains sprintf("deletes %s", [k]) if {
+	some k in (removed - kept)
 	base[k].kind in {"CustomResourceDefinition", "PersistentVolumeClaim", "StorageClass"}
 }
+
+warn contains sprintf("stops managing %s, which stays in the cluster", [k]) if some k in kept
 
 served(d) := {v.name |
 	some v in d.spec.versions

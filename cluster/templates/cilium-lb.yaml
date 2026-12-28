@@ -1,5 +1,5 @@
 {{- /* Bare-metal LoadBalancer addresses: Cilium LB-IPAM over lbIpPool, announced via L2. */ -}}
-{{- if and (eq .Values.layer "cluster") (eq .Values.provider "baremetal") }}
+{{- if and (eq .Values.layer "cluster") (eq .Values.provider "baremetal") (eq (include "apps.installed" (dict "name" "cilium" "root" .)) "true") }}
 ---
 apiVersion: cilium.io/v2
 kind: CiliumLoadBalancerIPPool

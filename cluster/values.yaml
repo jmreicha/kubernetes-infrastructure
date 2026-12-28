@@ -14,6 +14,8 @@ provider: ""
 clusterName: ""
 domain: ""
 coreOnly: false
+# The cluster brings its own CNI, in place of the cilium component (ADR 91).
+externalCni: false
 # Each component's version, monitoring, settings, and chart values, by catalog name (ADR 87). Listing one
 # marked `optIn` installs it.
 components: {}
@@ -32,6 +34,7 @@ clusterKeys:
     region,
     vpcId,
     lbIpPool,
+    externalCni,
     coreOnly,
     components,
     defaultStorageClass,
@@ -124,6 +127,7 @@ catalog:
     # The chart puts Envoy and ingress TLS secrets here.
     extraNamespaces: [cilium-secrets]
     layer: bootstrap
+    optIn: true
     providers: [eks, baremetal]
     wave: 0
     category: networking
@@ -260,10 +264,11 @@ catalog:
           allowVolumeExpansion: true
           parameters:
             type: gp3
-      # The chart drops the snapshotter when the snapshot CRDs don't exist yet at render time.
+      # The chart drops the snapshotter when the snapshot CRDs don't exist yet at render time. Without
+      # snapshot-controller they never will.
       sidecars:
         snapshotter:
-          forceEnable: true
+          forceEnable: {{ include "apps.installed" (dict "name" "snapshot-controller" "root" .) }}
 
   # DOKS is left out: DigitalOcean manages its own CSI driver and snapshots.
   - name: snapshot-controller
@@ -272,6 +277,8 @@ catalog:
     version: 5.4.1
     namespace: kube-system
     layer: core
+    optIn: true
+    installWith: [csi-driver-nfs, democratic-csi, longhorn, rook, velero]
     providers: [eks, baremetal]
     wave: 1
     category: storage
@@ -433,6 +440,7 @@ catalog:
     version: 1.15.0
     namespace: kube-system
     layer: core
+    optIn: true
     providers: [eks]
     wave: 1
     category: compute
@@ -469,6 +477,7 @@ catalog:
     version: 3.23.1
     namespace: gatekeeper-system
     layer: core
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 1
     category: security
@@ -484,6 +493,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: security
+    when: '{{ hasKey .Values.components "gatekeeper" }}'
 
   - name: gatekeeper-templates-general
     path: library/general
@@ -495,6 +505,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: security
+    when: '{{ hasKey .Values.components "gatekeeper" }}'
 
   - name: external-secrets
     chart: external-secrets
@@ -582,68 +593,10 @@ catalog:
     version: 1.10.1
     namespace: envoy-gateway-system
     layer: core
+    optIn: true
     providers: [eks, baremetal]
     wave: 1
     category: networking
-    values: |
-      {{- if hasKey .Values.components "envoy-ai-gateway" }}
-      config:
-        envoyGateway:
-          extensionApis:
-            enableBackend: true
-          # envoy-ai-gateway adjusts every route's Envoy config (ADR 85).
-          extensionManager:
-            # Open would publish an AI route without its authorization.
-            failOpen: false
-            hooks:
-              xdsTranslator:
-                translation:
-                  listener: { includeAll: true }
-                  route: { includeAll: true }
-                  cluster: { includeAll: true }
-                  secret: { includeAll: true }
-                post: [Translation, Cluster, Route]
-            service:
-              fqdn:
-                hostname: ai-gateway-controller.envoy-ai-gateway-system.svc.cluster.local
-                port: 1063
-              # Without one, an unreachable controller blocks Envoy Gateway forever.
-              timeout: 10s
-      {{- end }}
-
-  # Envoy AI Gateway (ADR 85): core, because enabling it reconfigures envoy-gateway.
-  - name: envoy-ai-gateway-crds
-    chart: ai-gateway-crds-helm
-    repoURL: oci://registry-1.docker.io/envoyproxy
-    version: v1.3.0
-    namespace: envoy-ai-gateway-system
-    layer: core
-    providers: [eks, baremetal]
-    wave: 1
-    category: ai
-    follows: envoy-ai-gateway
-
-  - name: envoy-ai-gateway
-    chart: ai-gateway-helm
-    repoURL: oci://registry-1.docker.io/envoyproxy
-    version: v1.3.0
-    namespace: envoy-ai-gateway-system
-    layer: core
-    optIn: true
-    providers: [eks, baremetal]
-    wave: 2
-    category: ai
-    values: |
-      controller:
-        # The chart's own certificate and seeds change on every render (ADR 36).
-        mutatingWebhook:
-          certManager:
-            enable: true
-        mcp:
-          sessionEncryption:
-            existingSecret: ai-gateway-mcp-session
-        fileIDEncryption:
-          existingSecret: ai-gateway-file-id
 
   - name: external-dns
     chart: external-dns
@@ -663,7 +616,7 @@ catalog:
       domainFilters: [{{ .Values.domain }}]
       txtOwnerId: {{ .Values.clusterName }}
       policy: sync
-      {{- if ne .Values.provider "doks" }}
+      {{- if eq (include "apps.installed" (dict "name" "envoy-gateway" "root" .)) "true" }}
       # external-dns exits when a route's CRD is missing. envoy-gateway installs them; on doks, only some clusters have them.
       sources: [service, ingress, gateway-httproute, gateway-grpcroute, gateway-tlsroute]
       {{- end }}
@@ -730,12 +683,51 @@ catalog:
       args: [--kubelet-insecure-tls]
       {{- end }}
 
+  - name: node-problem-detector
+    chart: node-problem-detector
+    repoURL: oci://ghcr.io/deliveryhero/helm-charts
+    version: 2.4.3
+    namespace: kube-system
+    layer: core
+    optIn: true
+    providers: [eks, baremetal, doks]
+    wave: 2
+    category: observability
+    monitor: |
+      metrics:
+        enabled: true
+        serviceMonitor:
+          enabled: true
+        prometheusRule:
+          enabled: true
+          defaultRules:
+            disabled:
+              - NodeProblemDockerHung
+              - NodeProblemGaugeDockerHung
+              - NodeProblemDockerContainerStartupFailure
+              - NodeProblemCorruptDockerOverlay2
+              - NodeProblemCorruptDockerImage
+              - NodeProblemGaugeCorruptDockerOverlay2
+    monitorByDefault: true
+    values: |
+      settings:
+        # The chart's Docker monitor needs a systemd journal, which Talos doesn't have.
+        log_monitors:
+          - /config/kernel-monitor.json
+          - /config/readonly-monitor.json
+      # The chart creates /etc/localtime on the host, and Talos's /etc is read-only.
+      volume:
+        localtime:
+          enabled: false
+
   - name: kube-state-metrics
     chart: kube-state-metrics
     repoURL: https://prometheus-community.github.io/helm-charts
     version: 8.6.0
     namespace: kube-system
     layer: core
+    optIn: true
+    installWith: [kube-prometheus-stack, victoria-metrics-k8s-stack, openeverest]
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
@@ -974,6 +966,8 @@ catalog:
     version: 0.124.1
     namespace: opentelemetry
     layer: core
+    optIn: true
+    installWith: [kube-prometheus-stack, victoria-metrics-k8s-stack, victoria-logs, victoria-traces]
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
@@ -1082,6 +1076,7 @@ catalog:
     version: 0.2.16
     namespace: kor
     layer: core
+    optIn: true
     providers: [eks, baremetal, doks]
     wave: 2
     category: system
@@ -1741,58 +1736,3 @@ catalog:
       extraArgs:
         provider: oidc
         oidc-issuer-url: {{ (index .Values.components "oauth2-proxy").issuerUrl | quote }}
-
-  # -- ai --
-  # agentgateway (ADR 84): reads the Gateway API CRDs that envoy-gateway installs.
-  - name: agentgateway-crds
-    chart: agentgateway-crds
-    repoURL: oci://cr.agentgateway.dev/charts
-    version: v1.8.1
-    namespace: agentgateway-system
-    layer: platform
-    providers: [eks, baremetal]
-    wave: 3
-    category: ai
-    follows: agentgateway
-
-  - name: agentgateway
-    chart: agentgateway
-    repoURL: oci://cr.agentgateway.dev/charts
-    version: v1.8.1
-    namespace: agentgateway-system
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal]
-    wave: 4
-    category: ai
-    monitor: |
-      monitoring:
-        enabled: true
-
-  # Agent Sandbox (ADR 86): upstream publishes its chart only in git.
-  - name: agent-sandbox
-    path: helm
-    repoURL: https://github.com/kubernetes-sigs/agent-sandbox.git
-    version: v1.0.15
-    namespace: agent-sandbox-system
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: ai
-    monitor: |
-      metrics:
-        serviceMonitor:
-          enabled: true
-    values: |
-      namespace:
-        create: false
-      image:
-        # The chart has no default tag; this is the release it comes from, or the catalog's for a bare commit.
-        {{- range .Values.catalog }}{{ if eq .name "agent-sandbox" }}
-        {{- $version := include "apps.version" (dict "entry" . "root" $) }}
-        tag: {{ if hasPrefix "v" $version }}{{ $version }}{{ else }}{{ .version }}{{ end }}
-        {{- end }}{{ end }}
-      controller:
-        # Templates, claims, and warm pools.
-        extensions: true

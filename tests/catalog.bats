@@ -32,7 +32,7 @@ settings_for() { # provider
   case $1 in
     eks) skip='lbIpPool|defaultStorageClass' ;;
     baremetal) skip='region|vpcId' ;;
-    doks) skip='apiServerHost|apiServerPort|region|vpcId|lbIpPool|defaultStorageClass' ;;
+    doks) skip='externalCni|apiServerHost|apiServerPort|region|vpcId|lbIpPool|defaultStorageClass' ;;
   esac
   yq '.clusterKeys[]' cluster/values.yaml | grep -vxE "$skip" | sort
 }
@@ -110,6 +110,8 @@ opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | gre
       )
       uncommented $p | keep=$keep yq '.components |= pick(strenv(keep) | split("\n"))' >"$BATS_TEST_TMPDIR/$p-complete.yaml"
       [ $name = defaultStorageClass ] || yq -i 'del(.defaultStorageClass)' "$BATS_TEST_TMPDIR/$p-complete.yaml"
+      # Replaces cilium and what only it provides, which the values policy's own tests cover.
+      yq -i 'del(.externalCni)' "$BATS_TEST_TMPDIR/$p-complete.yaml"
       run scripts/check-values "$BATS_TEST_TMPDIR/$p-complete.yaml"
       [ "$status" -eq 0 ] || {
         echo "$p with $name: $output"
@@ -146,7 +148,7 @@ opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | gre
 }
 
 @test "the Catalog's install column matches how the chart decides" {
-  spec=$(yq -N 'select(.design == "Catalog") | .content | to_entries | .[] | .key + " " + (.value.install | sub("^with .*"; "with"))' root.yass.yaml | sort)
+  spec=$(yq -N 'select(.design == "Catalog") | .content | to_entries | .[] | .key + " " + (.value.install | sub("^with .*"; "with") | sub("^opt-in or with .*"; "opt-in"))' root.yass.yaml | sort)
   chart=$(yq '.catalog' cluster/values.yaml -o json | jq -r '.[] | .name + " " + (if .optIn then "opt-in" elif .when or .follows then "with" else "always" end)' | sort)
   [ -n "$spec" ]
   diff <(echo "$spec") <(echo "$chart")
@@ -174,13 +176,6 @@ opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | gre
   done
 }
 
-@test "agent-sandbox runs the controller image of the release its chart comes from" {
-  pin=$(yq '.catalog[] | select(.name == "agent-sandbox") | .version' cluster/values.yaml)
-  tag=$(helm template c cluster -f examples/doks-minimal.yaml --set layer=platform --set-json 'components.agent-sandbox={}' | yq 'select(.metadata.name == "agent-sandbox" and .kind == "Application") | .spec.source.helm.valuesObject.image.tag')
-  [ -n "$pin" ]
-  [ "$tag" = "$pin" ]
-}
-
 @test "an entry the Catalog installs with others names what its condition checks" {
   while read -r name with; do
     when=$(name=$name yq '.catalog[] | select(.name == strenv(name)) | .when // .follows' cluster/values.yaml)
@@ -194,6 +189,16 @@ opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | gre
       }
     done
   done < <(yq -N 'select(.design == "Catalog") | .content | to_entries | .[] | select(.value.install == "with *") | .key + " " + (.value.install | sub("^with "; ""))' root.yass.yaml)
+}
+
+@test "an entry the Catalog brings in with others names exactly those in installWith" {
+  spec=$(yq -N 'select(.design == "Catalog") | .content | to_entries | .[] | select(.value.install == "opt-in or with *") | .key + " " + (.value.install | sub("^opt-in or with "; "") | sub(" or "; " "))' root.yass.yaml | sort)
+  chart=$(yq '.catalog[] | select(.installWith) | .name + " " + (.installWith | join(" "))' cluster/values.yaml | sort)
+  [ -n "$spec" ]
+  diff <(echo "$spec") <(echo "$chart")
+  # An unknown name would never bring anything in.
+  names=$(yq '.catalog[].name' cluster/values.yaml)
+  for with in $(yq '.catalog[].installWith[]' cluster/values.yaml); do grep -qxF -- "$with" <<<"$names"; done
 }
 
 @test "every example names its cluster after its file" {

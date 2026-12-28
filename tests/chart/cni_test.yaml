@@ -1,0 +1,25 @@
+# Cilium, or the cluster's own CNI (ADR 91). The base values choose neither: doks needs no choice.
+suite: cni
+templates: [templates/applications.yaml, templates/cilium-lb.yaml, templates/network-policies.yaml]
+values: [../../examples/doks-minimal.yaml]
+tests:
+  - it: an external CNI leaves out Cilium, and keeps Argo CD
+    template: templates/applications.yaml
+    set: { layer: cluster, provider: eks, externalCni: true }
+    asserts:
+      - hasDocuments: { count: 1 }
+      - equal: { path: metadata.name, value: argo-cd }
+  - it: an external CNI leaves out Cilium's network policies, even for the principal
+    template: templates/network-policies.yaml
+    set: { layer: cluster, provider: eks, externalCni: true, components.argocd-agent-principal: {} }
+    asserts:
+      - hasDocuments: { count: 0 }
+  - it: an external CNI leaves out Cilium's address pool
+    template: templates/cilium-lb.yaml
+    set:
+      layer: cluster
+      provider: baremetal
+      externalCni: true
+      components.local-path-provisioner: {}
+    asserts:
+      - hasDocuments: { count: 0 }

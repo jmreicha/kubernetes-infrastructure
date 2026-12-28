@@ -44,3 +44,24 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
   [[ "$output" == *op://infra/lab-connect/* ]]
   refute grep -q 'helm upgrade --install argo-cd' "$CALLS"
 }
+
+external_cni() { # cluster
+  yq -i 'del(.components.cilium, .components.zot, .lbIpPool) | .externalCni = true' "$work/clusters/$1.yaml"
+}
+
+@test "an external CNI is left alone, along with kube-proxy, and Argo CD still goes on" {
+  external_cni baremetal
+  STUB_KUBE_PROXY_NODES=node-a run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml"
+  [ "$status" -eq 0 ]
+  refute grep -q 'helm upgrade --install cilium' "$CALLS"
+  refute grep -q 'application/cilium' "$CALLS"
+  grep -q 'helm upgrade --install argo-cd' "$CALLS"
+}
+
+@test "eks: an external CNI keeps the VPC CNI" {
+  external_cni eks
+  run scripts/bootstrap-cluster "$work/clusters/eks.yaml"
+  [ "$status" -eq 0 ]
+  refute grep -q 'delete daemonset aws-node' "$CALLS"
+  refute grep -q 'helm upgrade --install cilium' "$CALLS"
+}

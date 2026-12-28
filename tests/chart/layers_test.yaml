@@ -2,12 +2,12 @@
 suite: layers
 templates: [templates/applications.yaml]
 tests:
-  - it: eks-complete core layer renders exactly 26 Applications
+  - it: eks-complete core layer renders exactly 25 Applications
     values: [../../examples/eks-complete.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 26 }
+      - hasDocuments: { count: 25 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-logs, any: true }
       - containsDocument:
@@ -109,12 +109,12 @@ tests:
             name: opentelemetry-operator,
             any: true,
           }
-  - it: eks-complete platform layer renders exactly 23 Applications
+  - it: eks-complete platform layer renders exactly 20 Applications
     values: [../../examples/eks-complete.yaml]
     set:
       layer: platform
     asserts:
-      - hasDocuments: { count: 23 }
+      - hasDocuments: { count: 20 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: velero, any: true }
       - containsDocument:
@@ -150,33 +150,12 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: reloader, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: strimzi, any: true }
-  - it: eks-minimal core layer renders exactly 15 Applications
+  - it: eks-minimal core layer renders exactly 6 Applications
     values: [../../examples/eks-minimal.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 15 }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: snapshot-controller,
-            any: true,
-          }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: gatekeeper-templates-psp,
-            any: true,
-          }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: gatekeeper-templates-general,
-            any: true,
-          }
+      - hasDocuments: { count: 6 }
       - containsDocument:
           {
             kind: Application,
@@ -194,22 +173,7 @@ tests:
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: cert-manager, any: true }
       - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: envoy-gateway, any: true }
-      - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: external-secrets, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: gatekeeper, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: karpenter, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: kor, any: true }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: kube-state-metrics,
-            any: true,
-          }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: metrics-server, any: true }
       - containsDocument:
@@ -219,25 +183,18 @@ tests:
             name: onepassword-connect,
             any: true,
           }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: opentelemetry-operator,
-            any: true,
-          }
   - it: eks-minimal platform layer renders exactly 0 Applications
     values: [../../examples/eks-minimal.yaml]
     set:
       layer: platform
     asserts:
       - hasDocuments: { count: 0 }
-  - it: baremetal-complete core layer renders exactly 27 Applications
+  - it: baremetal-complete core layer renders exactly 26 Applications
     values: [../../examples/baremetal-complete.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 27 }
+      - hasDocuments: { count: 26 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-logs, any: true }
       - containsDocument:
@@ -322,12 +279,12 @@ tests:
             name: opentelemetry-operator,
             any: true,
           }
-  - it: baremetal-complete platform layer renders exactly 25 Applications
+  - it: baremetal-complete platform layer renders exactly 22 Applications
     values: [../../examples/baremetal-complete.yaml]
     set:
       layer: platform
     asserts:
-      - hasDocuments: { count: 25 }
+      - hasDocuments: { count: 22 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: velero, any: true }
       - containsDocument:
@@ -375,50 +332,16 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: reloader, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: strimzi, any: true }
-  - it: baremetal-minimal core layer renders exactly 13 Applications
+  - it: baremetal-minimal core layer renders exactly 5 Applications
     values: [../../examples/baremetal-minimal.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 13 }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: snapshot-controller,
-            any: true,
-          }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: gatekeeper-templates-psp,
-            any: true,
-          }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: gatekeeper-templates-general,
-            any: true,
-          }
+      - hasDocuments: { count: 5 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: cert-manager, any: true }
       - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: envoy-gateway, any: true }
-      - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: external-secrets, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: gatekeeper, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: kor, any: true }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: kube-state-metrics,
-            any: true,
-          }
       - containsDocument:
           {
             kind: Application,
@@ -433,13 +356,6 @@ tests:
             kind: Application,
             apiVersion: argoproj.io/v1alpha1,
             name: onepassword-connect,
-            any: true,
-          }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: opentelemetry-operator,
             any: true,
           }
   - it: eks cluster layer renders the bootstrap Applications
@@ -536,11 +452,11 @@ tests:
     asserts:
       - hasDocuments: { count: 1 }
       - containsDocument: { kind: Application, apiVersion: argoproj.io/v1alpha1, name: argo-cd }
-  - it: doks-complete core layer renders exactly 19 Applications
+  - it: doks-complete core layer renders exactly 20 Applications
     values: [../../examples/doks-complete.yaml]
     set: { layer: core }
     asserts:
-      - hasDocuments: { count: 19 }
+      - hasDocuments: { count: 20 }
       - containsDocument:
           {
             kind: Application,
@@ -604,7 +520,7 @@ tests:
     values: [../../examples/doks-complete.yaml]
     set: { layer: platform }
     asserts:
-      - hasDocuments: { count: 21 }
+      - hasDocuments: { count: 20 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: arc, any: true }
       - containsDocument:
@@ -646,7 +562,7 @@ tests:
       - equal: { path: spec.source.helm.valuesObject.principal.jwt.allowGenerate, value: false }
   - it: the snapshot controller owns the snapshot CRDs and keeps them on removal
     values: [../../examples/baremetal-minimal.yaml]
-    set: { layer: core }
+    set: { layer: core, components.snapshot-controller: {} }
     documentSelector: { path: metadata.name, value: snapshot-controller }
     asserts:
       - equal: { path: spec.destination.namespace, value: kube-system }
@@ -657,7 +573,7 @@ tests:
       - notExists: { path: spec.source.helm.valuesObject.volumeSnapshotClasses }
   - it: the EBS CSI driver runs its snapshotter even if it renders before the snapshot CRDs exist
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core }
+    set: { layer: core, components.velero: { bucket: b, region: r } }
     documentSelector: { path: metadata.name, value: aws-ebs-csi-driver }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.sidecars.snapshotter.forceEnable, value: true }

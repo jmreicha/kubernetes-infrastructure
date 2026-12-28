@@ -19,7 +19,26 @@ test_no_change_passes if {
 }
 
 test_crd_deleted_fails if {
-	some m in risk.deny with input as {"base": [crd(["v1"])], "head": []}
+	some m in risk.deny with input as {"base": [crd(["v1"]), cm("a")], "head": [cm("a")]}
+	contains(m, "CustomResourceDefinition")
+}
+
+kept_crd := object.union(crd(["v1"]), {"metadata": {"name": "widgets.example.com", "annotations": {"helm.sh/resource-policy": "keep"}}})
+
+test_crd_of_a_removed_application_passes if {
+	count(risk.deny) == 0 with input as {"base": [crd(["v1"])], "head": []}
+	some m in risk.warn with input as {"base": [crd(["v1"])], "head": []}
+	contains(m, "stays in the cluster")
+}
+
+test_kept_pvc_of_a_removed_application_passes if {
+	kept_pvc := object.union(pvc, {"metadata": {"name": "data", "namespace": "a", "annotations": {"helm.sh/resource-policy": "keep"}}})
+	count(risk.deny) == 0 with input as {"base": [kept_pvc], "head": []}
+}
+
+# Argo CD prunes it: the annotation only covers deleting the whole Application.
+test_kept_crd_dropped_by_a_remaining_application_fails if {
+	some m in risk.deny with input as {"base": [kept_crd, cm("a")], "head": [cm("a")]}
 	contains(m, "CustomResourceDefinition")
 }
 

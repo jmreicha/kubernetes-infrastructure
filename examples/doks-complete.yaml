@@ -59,9 +59,16 @@ components:
   #   values:
   #     replicaCount: 2
 
+  # Policy.
+  gatekeeper: {} # policy engine with report-only baseline rules
+
   # Metrics: pick at most one.
   kube-prometheus-stack: {} # metrics, alerting, and node-exporter on Prometheus
   # victoria-metrics-k8s-stack: {} # the same on VictoriaMetrics
+
+  # These come with the backends that need them; list one to have it without.
+  kube-state-metrics: {} # comes with a metrics stack or openeverest
+  opentelemetry-operator: {} # comes with a metrics stack, victoria-logs, or victoria-traces
 
   # Dashboards, logs, and traces.
   grafana: {} # needs the Secret grafana
@@ -116,8 +123,9 @@ components:
   openbao: {} # secrets manager; needs the Secret openbao-seal
   tailscale-operator: {} # tailnet ingress; needs the Secret operator-oauth
 
-  # AI.
-  agent-sandbox: {} # stateful pods for agents; isolated only as well as their RuntimeClass
+  # Housekeeping.
+  node-problem-detector: {} # reports kernel and filesystem faults on nodes
+  kor: {} # finds unused resources and exports them as metrics
 
   # Backups and testing.
   velero: # backups to S3; needs the Secrets velero-repo-credentials, velero-credentials

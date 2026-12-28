@@ -53,7 +53,8 @@ S
   install -m 755 "$BATS_TEST_TMPDIR/render" "$BATS_TEST_TMPDIR/repo/scripts/render"
   # Only the git-sourced entries, so no chart is downloaded.
   yq -i '.catalog |= map(select(.path))' "$BATS_TEST_TMPDIR/repo/cluster/values.yaml"
-  run "$BATS_TEST_TMPDIR/repo/scripts/render" "$BATS_TEST_TMPDIR/repo/examples/eks-minimal.yaml" "$BATS_TEST_TMPDIR/out"
+  yq -i 'del(.components.cilium) | .externalCni = true' "$BATS_TEST_TMPDIR/repo/examples/baremetal-minimal.yaml"
+  run "$BATS_TEST_TMPDIR/repo/scripts/render" "$BATS_TEST_TMPDIR/repo/examples/baremetal-minimal.yaml" "$BATS_TEST_TMPDIR/out"
   [ "$status" -ne 0 ]
   [[ "$output" == *"cannot fetch"* ]]
   [ -z "$(ls -A "$BATS_TEST_TMPDIR/repo/.cache/git" 2>/dev/null)" ]

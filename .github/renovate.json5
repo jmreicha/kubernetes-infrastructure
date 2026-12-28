@@ -145,6 +145,7 @@
       matchDepNames: [
         "cilium",
         "argo-cd",
+        "gateway-helm",
         "longhorn",
         "rook-ceph",
         "rook-ceph-cluster",
@@ -177,18 +178,6 @@
       // Velero supports one minor of its AWS plugin at a time; read the plugin's table when it bumps.
       matchDepNames: ["velero", "velero/velero-plugin-for-aws"],
       groupName: "velero",
-      automerge: false,
-      semanticCommitType: "fix",
-    },
-    {
-      // CRDs and controller come from one release (ADR 84).
-      matchDepNames: ["agentgateway", "agentgateway-crds"],
-      groupName: "agentgateway",
-    },
-    {
-      // Each AI Gateway release needs a minimum Envoy Gateway; read its compatibility matrix (ADR 85).
-      matchDepNames: ["gateway-helm", "ai-gateway-helm", "ai-gateway-crds-helm"],
-      groupName: "envoy-gateway",
       automerge: false,
       semanticCommitType: "fix",
     },
