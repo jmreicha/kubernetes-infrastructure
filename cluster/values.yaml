@@ -1145,7 +1145,7 @@ catalog:
   - name: keda
     chart: keda
     repoURL: https://kedacore.github.io/charts
-    version: 2.21.0
+    version: 2.21.2
     namespace: keda
     # Its metrics API reads the API server's authentication config there.
     extraNamespaces: [kube-system]
