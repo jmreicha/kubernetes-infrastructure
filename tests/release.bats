@@ -8,9 +8,16 @@ setup() {
   cp "$root/cog.toml" .
   git add cog.toml && git commit -qm 'chore: init'
   git remote add origin "$BATS_TEST_TMPDIR/origin.git"
-  # gh only records the release it was asked to make.
+  # gh only records the releases it was asked to make, and finds those again.
   mkdir "$BATS_TEST_TMPDIR/bin"
-  printf '#!/usr/bin/env bash\necho "$*" >>"$GH_LOG"\n' >"$BATS_TEST_TMPDIR/bin/gh"
+  cat >"$BATS_TEST_TMPDIR/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+if [ "$2" = view ]; then
+  grep -qs "release create $3 " "$GH_LOG"
+else
+  echo "$*" >>"$GH_LOG"
+fi
+EOF
   chmod +x "$BATS_TEST_TMPDIR/bin/gh"
   PATH=$BATS_TEST_TMPDIR/bin:$PATH
 }
@@ -42,6 +49,34 @@ setup() {
   [[ "$output" == *"nothing to release"* ]]
   [ "$(git tag)" = v0.1.0 ]
   [ ! -e "$GH_LOG" ]
+}
+
+# cog proposes the next patch even when HEAD is already tagged, so a rerun would publish an empty release.
+@test "rerunning on a released commit makes no second tag or release" {
+  git commit -q --allow-empty -m 'fix: a bug'
+  "$root/scripts/release"
+  run "$root/scripts/release"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"already released as v0.0.1"* ]]
+  [ "$(git tag)" = v0.0.1 ]
+  [ "$(cat "$GH_LOG")" = "release create v0.0.1 --verify-tag --generate-notes" ]
+}
+
+@test "rerunning after the tag was pushed but the release failed publishes that release" {
+  git commit -q --allow-empty -m 'fix: a bug'
+  git tag v0.0.1 && git push -q origin v0.0.1
+  run "$root/scripts/release"
+  [ "$status" -eq 0 ]
+  [ "$(git tag)" = v0.0.1 ]
+  [ "$(cat "$GH_LOG")" = "release create v0.0.1 --verify-tag --generate-notes" ]
+}
+
+@test "a tag that isn't a version doesn't count as released" {
+  git commit -q --allow-empty -m 'fix: a bug'
+  git tag vendor-x
+  run "$root/scripts/release"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$GH_LOG")" = "release create v0.0.1 --verify-tag --generate-notes" ]
 }
 
 @test "CI runs the release only for main pushes, after the required check passes" {

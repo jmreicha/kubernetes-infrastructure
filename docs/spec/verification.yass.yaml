@@ -38,6 +38,7 @@ RETURN:
     SEE: Verification.E2e
   - MUST: "on a push to main that passes `Lint/Test`, tag the next version from conventional commits and publish a GitHub release, without committing to main"
   - MUST: succeed with no tag or release when no commit since the last tag calls for a bump
+  - MUST: "on a rerun for a commit that already has its tag, add no tag, and publish the release only when it is missing"
 SIDE-EFFECT:
   - MUST-NOT: contact a real cluster, AWS, Cloudflare, or 1Password
   - MUST: delete every API-tier cluster it creates, whether the run passes or fails
