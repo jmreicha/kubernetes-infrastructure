@@ -23,8 +23,8 @@ fi
 fail=0
 for tool in helm kustomize; do
   have=$(yq -p toml -oy ".tools.$tool" "$root/mise.toml")
-  # Argo CD names each version by major, such as helm4_version.
-  want=$(sed -n "s/^$tool${have%%.*}_version=//p" <<<"$bundled")
+  # Argo CD's name for it depends on the release: helm4_version or HELM_VERSION.
+  want=$(sed -nE "s/^($tool${have%%.*}_version|$(tr '[:lower:]' '[:upper:]' <<<"$tool")_VERSION)=//p" <<<"$bundled")
   if [ "$have" != "$want" ]; then
     echo "$tool $have in mise.toml does not match ${want:-no known version} bundled by $release" >&2
     fail=1

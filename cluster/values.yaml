@@ -202,7 +202,7 @@ catalog:
   - name: argo-cd
     chart: argo-cd
     repoURL: https://argoproj.github.io/argo-helm
-    version: 10.10.2
+    version: 10.20.13
     namespace: argocd
     layer: bootstrap
     providers: [eks, baremetal, doks]
