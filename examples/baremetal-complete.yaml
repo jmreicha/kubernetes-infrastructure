@@ -22,7 +22,7 @@ provider: baremetal
 #   revision: main
 
 # 1Password references that bootstrap reads with `op read`; never secret values. To name the vault in an
-# environment variable instead, see "Vault per environment" in the README.
+# environment variable instead, see docs/bring-up-a-cluster.md.
 secretRefs:
   # Connect server credentials and operator token.
   onepasswordCredentials: op://infra/lab-connect/credentials

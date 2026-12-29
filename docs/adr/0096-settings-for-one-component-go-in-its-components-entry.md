@@ -43,5 +43,5 @@ of the chart goes under `values`. `lbIpPool` is a key of its own, because this p
 - Good, because listing a component is the only way to install it, external-dns included.
 - Good, because a missing required value fails the render, in Argo CD as well as in CI.
 - Good, because Talos and EKS defaults leave less to write.
-- Bad, because every cluster has to change its values file, in the order the README gives.
+- Bad, because every cluster has to change its values file, in the order docs/upgrade.md gives.
 - Bad, because the chart values have the chart's names, such as `k8sServiceHost`, which a chart can rename.

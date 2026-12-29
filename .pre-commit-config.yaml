@@ -3,7 +3,6 @@
 # 0-3 fixers (sequential where they touch the same files), 10 read-only checks, 20 tests.
 default_install_hook_types: [pre-commit, commit-msg]
 default_stages: [pre-commit]
-exclude: ^archive/
 
 repos:
   ### Fixers

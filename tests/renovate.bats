@@ -71,12 +71,12 @@ pin() { yq ".catalog[] | select(.name == \"$1\") | .version" cluster/values.yaml
     if (!rule || !["prek", "j178/prek"].every(n => rule.matchPackageNames.includes(n))) process.exit(1);'
 }
 
-@test "Renovate skips the archive, whose PRs would use up prConcurrentLimit, but not the pins in tests/" {
+@test "Renovate reads the pins in tests/, which its preset would skip" {
   node -e '
     const cfg = eval("(" + require("fs").readFileSync(".github/renovate.json5", "utf8") + ")");
     const paths = cfg.ignorePaths || [];
     // Unset, the config:base preset ignores tests/ and with it tests/tool-versions.env.
-    if (!paths.includes("archive/**") || paths.some(p => p.includes("tests"))) process.exit(1);'
+    if (!paths.length || paths.some(p => p.includes("tests"))) process.exit(1);'
 }
 
 @test "tooling bumps merge themselves, but only after every check passes" {

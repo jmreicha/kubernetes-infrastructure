@@ -115,7 +115,7 @@ setup() {
     grep -qE "$files" <<<"$f"
   done
   # Any tracked file a test or script names by path, so a new one can't slip outside the filter.
-  git ls-files | grep -v '^archive/' >"$BATS_TEST_TMPDIR/tracked"
+  git ls-files >"$BATS_TEST_TMPDIR/tracked"
   named=$(grep -ohF -f "$BATS_TEST_TMPDIR/tracked" tests/*.bats tests/*.bash scripts/* | sort -u)
   [ -n "$named" ]
   run grep -vE "$files" <<<"$named"
