@@ -1,0 +1,5 @@
+# Failures of scripts/verify-risk that a change makes on purpose. An entry counts only in the change that adds it,
+# so remove old ones whenever you like.
+
+- finding: deletes openeverest/CustomResourceDefinition//*.{everest.percona.com,operators.coreos.com,operator.victoriametrics.com}
+  reason: OpenEverest 2 replaces 1.x, which no cluster runs (ADR 98)

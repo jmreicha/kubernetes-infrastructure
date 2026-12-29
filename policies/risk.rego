@@ -42,7 +42,7 @@ stays(d) if d.kind == "CustomResourceDefinition"
 
 stays(d) if d.metadata.annotations["helm.sh/resource-policy"] == "keep"
 
-deny contains sprintf("deletes %s", [k]) if {
+finding contains sprintf("deletes %s", [k]) if {
 	some k in (removed - kept)
 	base[k].kind in {"CustomResourceDefinition", "PersistentVolumeClaim", "StorageClass"}
 }
@@ -54,14 +54,14 @@ served(d) := {v.name |
 	v.served
 }
 
-deny contains sprintf("%s drops served version %s", [k, v]) if {
+finding contains sprintf("%s drops served version %s", [k, v]) if {
 	some k in changed
 	base[k].kind == "CustomResourceDefinition"
 	some v in (served(base[k]) - served(head[k]))
 }
 
 # Another Application can take over a CRD that the removed one left behind.
-deny contains sprintf("%s drops served version %s", [k, v]) if {
+finding contains sprintf("%s drops served version %s", [k, v]) if {
 	some k in kept
 	base[k].kind == "CustomResourceDefinition"
 	some d in input.head
@@ -70,20 +70,20 @@ deny contains sprintf("%s drops served version %s", [k, v]) if {
 	some v in (served(base[k]) - served(d))
 }
 
-deny contains sprintf("%s changes volumeClaimTemplates", [k]) if {
+finding contains sprintf("%s changes volumeClaimTemplates", [k]) if {
 	some k in changed
 	base[k].kind == "StatefulSet"
 	object.get(base[k].spec, "volumeClaimTemplates", []) != object.get(head[k].spec, "volumeClaimTemplates", [])
 }
 
 # Everything outside metadata is immutable; labels and annotations change with every chart bump.
-deny contains sprintf("%s changes a StorageClass", [k]) if {
+finding contains sprintf("%s changes a StorageClass", [k]) if {
 	some k in changed
 	base[k].kind == "StorageClass"
 	object.remove(base[k], ["metadata"]) != object.remove(head[k], ["metadata"])
 }
 
-deny contains sprintf(
+finding contains sprintf(
 	"%s changes its destination namespace from %s to %s",
 	[k, base[k].spec.destination.namespace, head[k].spec.destination.namespace],
 ) if {
@@ -101,3 +101,17 @@ warn contains sprintf("changes %s", [k]) if {
 	some k in changed
 	base[k].kind in {"AppProject", "MutatingWebhookConfiguration", "ValidatingWebhookConfiguration"}
 }
+
+# The Application and kind must be literal, so one entry can't accept everything.
+accepted contains [m, entry.reason] if {
+	some m in finding
+	some entry in input.accepted
+	trim_space(entry.reason) != ""
+	parts := split(entry.finding, "/")
+	not regex.match(`[*?\[{\\]`, concat("/", array.slice(parts, 0, 2)))
+	glob.match(entry.finding, ["/"], m)
+}
+
+deny contains m if some m in (finding - {m | some [m, _] in accepted})
+
+warn contains sprintf("accepted: %s (%s)", pair) if some pair in accepted
