@@ -2,6 +2,21 @@
 # Tag the next version from conventional commits and publish a GitHub release; CI runs it on main.
 # Usage: scripts/release   (needs cog, git push access, and gh with GH_TOKEN)
 set -euo pipefail
+# GitHub's notes come from merged PRs; cog changelog trips on two pre-convention commits.
+publish() { gh release create "$1" --verify-tag --generate-notes; }
+
+# On a tagged commit cog still proposes the next patch, so a rerun would publish an empty release.
+tagged=$(git tag --points-at HEAD --list 'v*' --sort=v:refname | tail -n1)
+if [ -n "$tagged" ]; then
+  if gh release view "$tagged" >/dev/null 2>&1; then
+    echo "release: already released as $tagged"
+  else
+    # An earlier run stopped between the tag and the release.
+    git push origin "$tagged"
+    publish "$tagged"
+  fi
+  exit 0
+fi
 # The dry run prints only the next tag when there's something to release.
 next=$(cog bump --auto --dry-run 2>/dev/null | tail -n1)
 if [[ ! $next =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -10,5 +25,4 @@ if [[ ! $next =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 cog bump --auto
 git push origin "$next"
-# GitHub's notes come from merged PRs; cog changelog trips on two pre-convention commits.
-gh release create "$next" --verify-tag --generate-notes
+publish "$next"
