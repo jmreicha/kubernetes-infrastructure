@@ -66,7 +66,7 @@ Make it opt-in, unless the cluster or the delivery of the other components fails
 
 ## How it works
 
-![The platform team edits one cluster file; Argo CD reads the repo and installs the core layer, then the platform layer](docs/diagrams/platform-overview.drawio.svg)
+![The platform team edits one cluster file; Argo CD reads it and a release of this repo, and installs the core layer, then the platform layer](docs/diagrams/platform-overview.drawio.svg)
 
 A cluster comes up in three layers. Each waits until the one before it is Synced and Healthy:
 
