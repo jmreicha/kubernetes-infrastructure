@@ -193,3 +193,15 @@ UPDATES
     for (const r of cfg.packageRules) if (r.groupName) console.log(r.groupName, (r.matchDepNames || []).join(" "));')
   grep -qx 'velero velero velero/velero-plugin-for-aws' <<<"$groups"
 }
+
+@test "OpenEverest, its provider, and the operator update together, and never merge themselves" {
+  node -e '
+    const cfg = eval("(" + require("fs").readFileSync(".github/renovate.json5", "utf8") + ")");
+    // Later rules win, so the last one that sets automerge for each chart decides.
+    for (const name of ["openeverest", "provider-cloudnative-pg", "cloudnative-pg"]) {
+      const rules = cfg.packageRules.filter(r => (r.matchDepNames || []).includes(name));
+      const last = rules.at(-1);
+      if (!last || last.automerge !== false || last.groupName !== "openeverest") process.exit(1);
+      if (cfg.packageRules.indexOf(last) < cfg.packageRules.findLastIndex(r => r.automerge && (r.matchDepTypes || []).includes("chart"))) process.exit(1);
+    }'
+}

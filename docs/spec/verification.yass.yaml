@@ -119,7 +119,11 @@ RETURN:
   - WHEN: "a CustomResourceDefinition, or a resource annotated `helm.sh/resource-policy: keep`, is removed together with its whole Application"
     MUST: report it without failing, because Argo CD leaves it in the cluster
   - MUST: "report, without failing, any other deleted resource, any change to an AppProject, and any change to an admission webhook configuration"
-  - MUST: pass when the change produces no failing finding
+  - WHEN: "a failing finding matches an entry in `tests/accepted-risks.yaml` that names the Application and kind without wildcards, gives a reason, and whose finding isn't in the base commit's list"
+    MUST: "report it as accepted, with the reason, without failing"
+  - WHEN: the base commit's list already has the finding, whatever its reason
+    MUST-NOT: accept a finding because of it, so an acceptance covers one change
+  - MUST: pass when every failing finding is accepted, or there is none
 ERROR:
   - WHEN: either commit cannot be rendered
     MUST: fail, naming the commit and the render error

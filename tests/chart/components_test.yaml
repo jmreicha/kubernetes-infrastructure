@@ -56,6 +56,11 @@ tests:
     set: { layer: cluster, components.keda.version: 2.x }
     asserts:
       - failedTemplate: { errorPattern: "components.keda.version.*exact version" }
+  - it: an exact pre-release replaces the catalog's pin
+    set: { layer: platform, components.keda.version: 9.9.9-rc.1 }
+    documentSelector: { path: metadata.name, value: keda }
+    asserts:
+      - equal: { path: spec.source.targetRevision, value: 9.9.9-rc.1 }
   - it: a branch as a version fails to render
     set: { layer: cluster, components.keda.version: main }
     asserts:

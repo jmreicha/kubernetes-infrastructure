@@ -1,10 +1,13 @@
 ---
 number: 33
-title: "OpenEverest with bundled OLM"
-status: accepted
+title: OpenEverest with bundled OLM
+status: superseded
 date: 2026-10-11
 tags:
   - data
+links:
+  - target: 98
+    kind: supersededby
 ---
 
 # OpenEverest with bundled OLM

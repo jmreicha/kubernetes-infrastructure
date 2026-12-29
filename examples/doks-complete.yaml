@@ -65,7 +65,7 @@ components:
   # victoria-metrics-k8s-stack: {} # the same on VictoriaMetrics
 
   # These come with the backends that need them; list one to have it without.
-  kube-state-metrics: {} # comes with a metrics stack or openeverest
+  kube-state-metrics: {} # comes with a metrics stack
   opentelemetry-operator: {} # comes with a metrics stack, victoria-logs, or victoria-traces
 
   # Dashboards, logs, and traces.
@@ -86,7 +86,8 @@ components:
 
   # Data.
   strimzi: {} # Kafka operator
-  openeverest: {} # PostgreSQL, MySQL, and MongoDB operators
+  cloudnative-pg: {} # PostgreSQL operator; comes with openeverest
+  openeverest: {} # self-service PostgreSQL (alpha)
   atlas-operator: {} # database schema migrations
 
   # Compute.

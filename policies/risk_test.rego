@@ -121,3 +121,36 @@ test_plain_change_is_silent if {
 	count(risk.deny) == 0 with input as inp
 	count(risk.warn) == 0 with input as inp
 }
+
+accepting(entries) := {"base": [crd(["v1"]), pvc, cm("a")], "head": [cm("a")], "accepted": entries}
+
+widgets := "deletes a/CustomResourceDefinition//*.example.com"
+
+test_accepted_finding_passes_with_its_reason_and_others_still_fail if {
+	entries := [{"finding": widgets, "reason": "no cluster uses widgets"}]
+	denied := risk.deny with input as accepting(entries)
+	denied == {"deletes a/PersistentVolumeClaim/a/data"}
+	some w in risk.warn with input as accepting(entries)
+	contains(w, "no cluster uses widgets")
+}
+
+test_acceptance_without_a_reason_is_ignored if {
+	every entry in [{"finding": widgets}, {"finding": widgets, "reason": " "}] {
+		denied := risk.deny with input as accepting([entry])
+		count(denied) == 2
+	}
+}
+
+# An entry has to name the Application and the kind, or one could accept everything.
+test_wildcard_for_the_application_or_kind_is_ignored if {
+	every f in ["**", "*/*/*/*", "deletes */CustomResourceDefinition//*", "deletes a/*/*/*", "deletes a/{CustomResourceDefinition,PersistentVolumeClaim}/**", "deletes a/*"] {
+		denied := risk.deny with input as accepting([{"finding": f, "reason": "r"}])
+		count(denied) == 2
+	}
+}
+
+test_two_entries_can_match_one_finding if {
+	entries := [{"finding": widgets, "reason": "one"}, {"finding": "deletes a/CustomResourceDefinition//widgets.example.com", "reason": "two"}]
+	denied := risk.deny with input as accepting(entries)
+	denied == {"deletes a/PersistentVolumeClaim/a/data"}
+}

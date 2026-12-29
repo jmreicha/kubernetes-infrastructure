@@ -26,6 +26,43 @@ tests:
             any: true,
           }
       - notEqual: { path: metadata.name, value: kube-state-metrics }
+  - it: openeverest brings its PostgreSQL provider and one CloudNativePG operator
+    template: templates/applications.yaml
+    set: { layer: platform, components.openeverest: {} }
+    asserts:
+      - hasDocuments: { count: 3 }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: cloudnative-pg, any: true }
+      - equal:
+          path: spec.source.helm.valuesObject.cloudnative-pg.enabled
+          value: false
+        documentSelector: { path: metadata.name, value: openeverest-provider-cloudnative-pg }
+      # Without the plugin's CRD, the provider never creates a database.
+      - equal:
+          path: spec.source.helm.valuesObject.plugin-barman-cloud.enabled
+          value: true
+        documentSelector: { path: metadata.name, value: openeverest-provider-cloudnative-pg }
+      # CloudNativePG ignores a plugin outside its own namespace, and a database with backups then never reconciles.
+      - equal:
+          path: spec.source.helm.valuesObject.plugin-barman-cloud.namespaceOverride
+          value: cnpg-system
+        documentSelector: { path: metadata.name, value: openeverest-provider-cloudnative-pg }
+      - equal: { path: spec.destination.namespace, value: cnpg-system }
+        documentSelector: { path: metadata.name, value: cloudnative-pg }
+      - equal: { path: spec.source.helm.valuesObject.plugins.hub.enabled, value: false }
+        documentSelector: { path: metadata.name, value: openeverest }
+  - it: CloudNativePG runs without OpenEverest
+    template: templates/applications.yaml
+    set: { layer: platform, components.cloudnative-pg: {} }
+    asserts:
+      - hasDocuments: { count: 1 }
+      - equal: { path: metadata.name, value: cloudnative-pg }
+      # Fail over databases, and accept changes to them, while a node drains.
+      - equal: { path: spec.source.helm.valuesObject.replicaCount, value: 2 }
+      # Otherwise an operator update restarts every database.
+      - equal:
+          path: spec.source.helm.valuesObject.config.data.ENABLE_INSTANCE_MANAGER_INPLACE_UPDATES
+          value: "true"
   - it: the OpenTelemetry operator can run without a backend
     template: templates/applications.yaml
     set: { layer: core, components.opentelemetry-operator: {} }

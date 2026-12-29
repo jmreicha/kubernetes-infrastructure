@@ -109,12 +109,12 @@ tests:
             name: opentelemetry-operator,
             any: true,
           }
-  - it: eks-complete platform layer renders exactly 19 Applications
+  - it: eks-complete platform layer renders exactly 21 Applications
     values: [../../examples/eks-complete.yaml]
     set:
       layer: platform
     asserts:
-      - hasDocuments: { count: 19 }
+      - hasDocuments: { count: 21 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: velero, any: true }
       - containsDocument:
@@ -135,6 +135,8 @@ tests:
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: atlas-operator, any: true }
       - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: cloudnative-pg, any: true }
+      - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: crossplane, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: k6-operator, any: true }
@@ -144,6 +146,13 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: keda, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: openeverest, any: true }
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: openeverest-provider-cloudnative-pg,
+            any: true,
+          }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: reloader, any: true }
       - containsDocument:
@@ -277,12 +286,12 @@ tests:
             name: opentelemetry-operator,
             any: true,
           }
-  - it: baremetal-complete platform layer renders exactly 21 Applications
+  - it: baremetal-complete platform layer renders exactly 23 Applications
     values: [../../examples/baremetal-complete.yaml]
     set:
       layer: platform
     asserts:
-      - hasDocuments: { count: 21 }
+      - hasDocuments: { count: 23 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: velero, any: true }
       - containsDocument:
@@ -313,6 +322,8 @@ tests:
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: cdi, any: true }
       - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: cloudnative-pg, any: true }
+      - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: crossplane, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: k6-operator, any: true }
@@ -324,6 +335,13 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: kubevirt, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: openeverest, any: true }
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: openeverest-provider-cloudnative-pg,
+            any: true,
+          }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: reloader, any: true }
       - containsDocument:
@@ -386,7 +404,11 @@ tests:
     values: [../../examples/baremetal-complete.yaml]
     set: { layer: platform }
     asserts:
-      - matchRegex: { path: spec.source.targetRevision, pattern: '^v?[0-9]+\.[0-9]+\.[0-9]+$' }
+      - matchRegex:
+          {
+            path: spec.source.targetRevision,
+            pattern: '^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$',
+          }
   - it: OCI repoURLs drop the oci:// prefix for Argo CD
     values: [../../examples/eks-complete.yaml]
     set: { layer: platform }
@@ -516,7 +538,7 @@ tests:
     values: [../../examples/doks-complete.yaml]
     set: { layer: platform }
     asserts:
-      - hasDocuments: { count: 19 }
+      - hasDocuments: { count: 21 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: arc, any: true }
       - containsDocument:

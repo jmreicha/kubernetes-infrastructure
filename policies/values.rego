@@ -220,7 +220,7 @@ deny contains sprintf("components.%s.version: %v is not an exact version, such a
 	not exact_version(entries[name], c.version)
 }
 
-exact_version(_, version) if regex.match(`^v?[0-9]+\.[0-9]+\.[0-9]+$`, version)
+exact_version(_, version) if regex.match(`^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$`, version)
 
 # A chart from git may also run at a full commit.
 exact_version(entry, version) if {

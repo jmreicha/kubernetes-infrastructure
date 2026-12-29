@@ -42,6 +42,11 @@ for values in "$root"/examples/*.yaml; do
 done
 wait
 
+# Only findings this change adds to the list count: once merged, an acceptance is spent, even if reworded.
+entries() { [ ! -f "$1" ] && echo '[]' || yq -o json -I0 '. // []' "$1"; }
+jq -n --argjson b "$(entries "$out/base-tree/tests/accepted-risks.yaml")" \
+  --argjson h "$(entries "$root/tests/accepted-risks.yaml")" '($b | map(.finding)) as $spent | $h | map(select(.finding as $f | $spent | index($f) | not))' >"$out/accepted.json"
+
 fail=0
 for values in "$root"/examples/*.yaml; do
   f=$(basename "$values" .yaml)
@@ -54,7 +59,8 @@ for values in "$root"/examples/*.yaml; do
   }
   docs "$out/base/$f" >"$out/$f.base.json"
   docs "$out/head/$f" >"$out/$f.head.json"
-  jq -n --slurpfile b "$out/$f.base.json" --slurpfile h "$out/$f.head.json" '{base: $b[0], head: $h[0]}' >"$out/$f.json"
+  jq -n --slurpfile b "$out/$f.base.json" --slurpfile h "$out/$f.head.json" \
+    --slurpfile a "$out/accepted.json" '{base: $b[0], head: $h[0], accepted: $a[0]}' >"$out/$f.json"
   # Full change report: + added, - removed, ~ changed.
   jq -r 'def k: "\(.renderedBy) \(.kind)/\(.metadata.namespace // "-")/\(.metadata.name)";
     (.base | map({(k): .}) | add // {}) as $b | (.head | map({(k): .}) | add // {}) as $h

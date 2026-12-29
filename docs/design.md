@@ -56,9 +56,9 @@ installed, or opt-in, and installed only when `clusters/<name>.yaml` lists it un
 Nothing opt-in is on by default, so that map plus the required entries is what the cluster runs. See
 ADRs 83 and 90.
 
-A few opt-in entries also come with the ones that need them: `kube-state-metrics` with a metrics stack or `openeverest`,
-`opentelemetry-operator` with any telemetry backend, and `snapshot-controller` with `velero` or a storage driver
-that takes snapshots.
+A few opt-in entries also come with the ones that need them: `kube-state-metrics` with a metrics stack,
+`opentelemetry-operator` with any telemetry backend, `snapshot-controller` with `velero` or a storage driver
+that takes snapshots, and `cloudnative-pg` with `openeverest`.
 
 An entry in `components` can also set the component's chart `version`, its `monitor`, its own settings, and any
 chart `values`. Required components can be listed too, to change them. The cluster's `values` are merged last, so
@@ -149,6 +149,11 @@ An unknown name is rejected, and so is a required one with nothing to change. A 
   goes in that component's entry. The catalog's `requiredValues` names the ones a cluster can't leave out. See ADR 96.
 - **Knock-on effects.** `kargo` needs its `kargo-admin` Secret from the config folder. `cdi` needs
   `kubevirt` enabled too, and `kubevirt` can run without `cdi`.
+- **PostgreSQL.** `cloudnative-pg` installs only the operator, and you write the databases as manifests. `openeverest`
+  adds an API and web UI on top. It's an alpha, so don't keep data in it that you can't lose. Turning either one off
+  keeps the databases running, but nothing repairs them until it's back on. No database is backed up until you set that up.
+  Before you turn `openeverest` off, delete its `BackupStorage` and `MonitoringDestination` objects. Argo CD
+  can't finish removing it while they're in use.
 - **Provider scope is not optionality.** Projects that exist only for one provider (Karpenter
   on EKS, Longhorn on bare metal) are set by the catalog's providers, not by `components`.
 
