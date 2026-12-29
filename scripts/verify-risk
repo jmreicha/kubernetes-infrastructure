@@ -12,6 +12,8 @@ git -C "$root" archive "$base_ref" | tar -x -C "$out/base-tree"
 mkdir -p "$out/base-tree/tests" "$out/base-tree/scripts"
 cp "$root/tests/tool-versions.env" "$out/base-tree/tests/"
 cp "$root/scripts/render" "$root/scripts/retry-download" "$out/base-tree/scripts/"
+# The renderer insists on the Helm that mise.toml names, and only today's is installed.
+cp "$root/mise.toml" "$out/base-tree/"
 
 docs() { # render-dir -> JSON array of docs tagged with renderedBy; generated resources excluded
   local d=$1
@@ -33,9 +35,9 @@ docs() { # render-dir -> JSON array of docs tagged with renderedBy; generated re
 export CHART_CACHE="${CHART_CACHE:-$root/.cache/charts}" GIT_CACHE="${GIT_CACHE:-$root/.cache/git}"
 for values in "$root"/examples/*.yaml; do
   f=$(basename "$values" .yaml)
-  "$root/scripts/render" "$values" "$out/head/$f" >/dev/null 2>&1 || touch "$out/$f.failed" &
+  "$root/scripts/render" "$values" "$out/head/$f" >"$out/$f.head.log" 2>&1 || touch "$out/$f.failed" &
   if [ -f "$out/base-tree/examples/$f.yaml" ] && [ -d "$out/base-tree/cluster" ]; then
-    "$out/base-tree/scripts/render" "$out/base-tree/examples/$f.yaml" "$out/base/$f" >/dev/null 2>&1 || touch "$out/$f.failed" &
+    "$out/base-tree/scripts/render" "$out/base-tree/examples/$f.yaml" "$out/base/$f" >"$out/$f.base.log" 2>&1 || touch "$out/$f.failed" &
   fi
 done
 wait
@@ -46,6 +48,7 @@ for values in "$root"/examples/*.yaml; do
   echo "== $f" >&2
   [ ! -e "$out/$f.failed" ] || {
     echo "render failed for $f" >&2
+    tail -n 5 "$out/$f".*.log >&2
     fail=1
     continue
   }

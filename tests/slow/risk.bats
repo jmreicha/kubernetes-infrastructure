@@ -26,3 +26,11 @@ setup() {
   echo "$output" >"$BATS_TEST_TMPDIR/log"
   grep -E "WARN.*stops managing external-secrets/CustomResourceDefinition/" "$BATS_TEST_TMPDIR/log"
 }
+
+@test "a base that pins another Helm still renders in CI" {
+  yq -i -p toml -o toml '.tools.helm = "4.0.0"' "$repo/mise.toml"
+  git -C "$repo" -c user.email=t@t -c user.name=t commit -qam "another helm"
+  cp "$BATS_TEST_DIRNAME/../../mise.toml" "$repo/mise.toml"
+  CI=true run "$repo/scripts/verify-risk" HEAD "$BATS_TEST_TMPDIR/out"
+  [ "$status" -eq 0 ]
+}

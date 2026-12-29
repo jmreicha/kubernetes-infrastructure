@@ -33,3 +33,14 @@ versions() { # helm kustomize -> a stand-in for Argo CD's hack/tool-versions.sh
   [ "$status" -ne 0 ]
   [[ "$output" == *"no known version"* ]]
 }
+
+@test "the names newer Argo CD releases use are read too" {
+  printf 'HELM_VERSION=%s\nKUSTOMIZE_VERSION=%s\n' "$helm" "$kustomize" >"$BATS_TEST_TMPDIR/versions"
+  export ARGO_TOOL_VERSIONS_FILE="$BATS_TEST_TMPDIR/versions"
+  run scripts/check-argo-tools
+  [ "$status" -eq 0 ]
+  printf 'HELM_VERSION=0.0.1\nKUSTOMIZE_VERSION=%s\n' "$kustomize" >"$BATS_TEST_TMPDIR/versions"
+  run scripts/check-argo-tools
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"helm $helm"*0.0.1* ]]
+}
