@@ -2,16 +2,48 @@
 suite: roots
 templates: [templates/roots.yaml, templates/projects.yaml, templates/cilium-lb.yaml]
 tests:
-  - it: cluster layer renders both layer roots
+  - it: cluster layer renders both layer roots and the cluster root itself
     values: [../../examples/eks-complete.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
     template: templates/roots.yaml
     asserts:
-      - hasDocuments: { count: 2 }
+      - hasDocuments: { count: 3 }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: cluster, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: root-core, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: root-platform, any: true }
+  - it: a new gitRevision moves the cluster root too, before the layers
+    values: [../../examples/eks-complete.yaml]
+    set: { layer: cluster, clusterValuesFile: clusters/eks.yaml, gitRevision: v9.9.9 }
+    template: templates/roots.yaml
+    documentSelector: { path: metadata.name, value: cluster }
+    asserts:
+      - equal: { path: spec.source.targetRevision, value: v9.9.9 }
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "0"
+  - it: the cluster root doesn't wait for its own health, and is never pruned with everything under it
+    values: [../../examples/eks-complete.yaml]
+    set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
+    template: templates/roots.yaml
+    documentSelector: { path: metadata.name, value: cluster }
+    asserts:
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/ignore-healthcheck"]
+          value: "true"
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-options"]
+          value: Prune=false
+  - it: the layer roots do count toward health, and can be pruned
+    values: [../../examples/eks-complete.yaml]
+    set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
+    template: templates/roots.yaml
+    documentSelector: { path: metadata.name, value: root-core }
+    asserts:
+      - notExists: { path: 'metadata.annotations["argocd.argoproj.io/ignore-healthcheck"]' }
+      - notExists: { path: 'metadata.annotations["argocd.argoproj.io/sync-options"]' }
   - it: the platform root may become empty, so Argo CD can uninstall the last platform component
     values: [../../examples/eks-minimal.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
@@ -206,7 +238,7 @@ tests:
     set: { layer: cluster, clusterValuesFile: clusters/eks.yaml }
     template: templates/roots.yaml
     asserts:
-      - hasDocuments: { count: 2 }
+      - hasDocuments: { count: 3 }
   - it: the config project reads only the values repo and may write anywhere
     values: [../../examples/baremetal-minimal.yaml]
     set:
