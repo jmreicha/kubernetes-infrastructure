@@ -71,6 +71,14 @@ EOF
   [ "$(cat "$GH_LOG")" = "release create v0.0.1 --verify-tag --generate-notes" ]
 }
 
+@test "a tag that isn't a version doesn't count as released" {
+  git commit -q --allow-empty -m 'fix: a bug'
+  git tag vendor-x
+  run "$root/scripts/release"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$GH_LOG")" = "release create v0.0.1 --verify-tag --generate-notes" ]
+}
+
 @test "CI runs the release only for main pushes, after the required check passes" {
   ci=$root/.github/workflows/ci.yaml
   [ "$(yq '.jobs.release.needs' "$ci")" = lint-test ]
