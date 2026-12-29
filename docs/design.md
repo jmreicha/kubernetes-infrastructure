@@ -1,4 +1,4 @@
-# Cluster Foundation Design
+# Design
 
 The normative definition lives in the yass specs; start at `root.yass.yaml` or run
 `yass list`. This doc holds what the specs can't: the shape at a glance, and why.
@@ -6,7 +6,8 @@ The normative definition lives in the yass specs; start at `root.yass.yaml` or r
 ## Overview
 
 A fresh cluster plus `clusters/<name>.yaml` goes through three layers, each gated on the
-previous one being Synced and Healthy in Argo CD:
+previous one being Synced and Healthy in Argo CD. With `valuesRepo`, a `config` Application also syncs the
+rest of the cluster's folder:
 
 | Layer     | Installed by                   | Purpose                                 | Spec                  |
 | --------- | ------------------------------ | --------------------------------------- | --------------------- |
@@ -87,7 +88,7 @@ An unknown name is rejected, and so is a required one with nothing to change. A 
 - **Extra storage (bare metal).** `csi-driver-nfs` with `server` and `share`
   adds a non-default `nfs-csi` StorageClass. `democratic-csi` adds a non-default
   `iscsi` StorageClass against TrueNAS, a ZFS host, or Synology; its `driver` names the
-  driver and its whole config is one `op://` reference. Nodes need the Talos `iscsi-tools` extension.
+  driver, and the Secret `democratic-csi-driver-config` holds its whole config. Nodes need the Talos `iscsi-tools` extension.
 - **Volume snapshots.** `snapshot-controller` owns the snapshot CRDs, which stay if you remove it. Only `velero` installs a VolumeSnapshotClass; otherwise add one for the driver in use.
   local-path-provisioner volumes can't be snapshotted. See ADR 72.
 - **Backups.** `velero` with `bucket` and `region` backs up cluster objects

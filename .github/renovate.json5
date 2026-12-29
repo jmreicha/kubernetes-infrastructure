@@ -1,9 +1,8 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["config:base", "helpers:pinGitHubActionDigests", ":disableDependencyDashboard"],
-  // archive/ isn't deployed, and its PRs would use up prConcurrentLimit. Setting this also replaces
-  // the preset's list, which skips tests/ and the CRD catalog pin in it.
-  ignorePaths: ["archive/**", "**/node_modules/**"],
+  // Replaces the preset's list, which skips tests/ and the CRD catalog pin in it.
+  ignorePaths: ["**/node_modules/**"],
   // Catalog pins in cluster/values.yaml (root.yass.yaml GitOpsConventions).
   customManagers: [
     {
