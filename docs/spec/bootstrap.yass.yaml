@@ -51,6 +51,9 @@ SIDE-EFFECT:
   - MUST: seed every Secret before any core Application is applied
     SEE: SecretSeed
   - MUST: apply the AppProjects and the cluster root Application last, rendered from the cluster/ chart with layer=cluster
+  - MUST: "apply the same cluster root that layer=cluster renders, so Argo CD takes it over unchanged and moves it when `gitRevision` changes"
+  - MUST-NOT: "let Argo CD prune the cluster root, even at a release that doesn't render it"
+  - MUST-NOT: "let an older release's bootstrap remove the setting that prevents that"
   - WHEN: "the cluster values carry `valuesRepo`"
     MUST: "render every root Application with two sources, the cluster/ chart from this repo and the values file from `valuesRepo` as `$values`, and let the `core` and `platform` AppProjects read `valuesRepo.url`"
   - WHEN: "the cluster values carry `valuesRepo`"

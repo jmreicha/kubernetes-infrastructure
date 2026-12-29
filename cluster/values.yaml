@@ -248,6 +248,12 @@ catalog:
                 hs.message = obj.status.health.message
               end
             end
+            -- Argo CD honors this for an app's health, but not for its sync waves.
+            local a = obj.metadata.annotations
+            if a ~= nil and a["argocd.argoproj.io/ignore-healthcheck"] == "true" then
+              hs.status = "Healthy"
+              hs.message = ""
+            end
             return hs
 
   ### Core: storage

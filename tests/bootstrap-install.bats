@@ -77,3 +77,13 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
   # A field gets no newline added either.
   [ -z "$(grep '^op read ' "$CALLS" | grep -v -- '--no-newline')" ]
 }
+
+# A client-side apply records what it set, and an older release's bootstrap would then remove what it doesn't know:
+# the setting that keeps Argo CD from pruning the cluster root.
+@test "the cluster root is applied as Argo CD, with no record for an older bootstrap to undo" {
+  run scripts/bootstrap-cluster "$work/clusters/baremetal.yaml"
+  [ "$status" -eq 0 ]
+  a=$(grep -n 'kubectl apply -f - --server-side --force-conflicts --field-manager=argocd-controller' "$CALLS" | cut -d: -f1)
+  s=$(line_of 'annotate application cluster kubectl.kubernetes.io/last-applied-configuration-')
+  [ -n "$a" ] && [ -n "$s" ] && [ "$a" -lt "$s" ]
+}

@@ -145,7 +145,7 @@ if [ -n "$(val '.secretRefs.valuesRepoToken // ""')" ]; then
 fi
 
 # 6. Argo CD. Once it manages itself, a Helm upgrade conflicts with its server-side apply, so a rerun
-# leaves it alone and only re-applies the roots (which is how a new gitRevision reaches the cluster root).
+# leaves it alone and only re-applies the cluster root, which moves by itself after v0.13.
 if kubectl -n argocd get application argo-cd >/dev/null 2>&1; then
   echo "bootstrap: Argo CD already manages itself; leaving it to Argo CD" >&2
 else
@@ -154,7 +154,10 @@ fi
 kubectl -n argocd rollout status deployment/argo-cd-argocd-server --timeout=10m >/dev/null
 
 # 7. Hand over: AppProjects and the cluster root, then wait for Argo CD to adopt both releases.
-render bootstrap | kubectl apply -f - >/dev/null
+# Applied as Argo CD, which owns them from here. A client-side apply's record would let an older release's bootstrap
+# remove the setting that keeps Argo CD from pruning the cluster root, and everything under it.
+render bootstrap | kubectl apply -f - --server-side --force-conflicts --field-manager=argocd-controller >/dev/null
+kubectl -n argocd annotate application cluster kubectl.kubernetes.io/last-applied-configuration- >/dev/null
 adopt=(argo-cd)
 ! $cilium || adopt=(cilium argo-cd)
 for app in "${adopt[@]}"; do

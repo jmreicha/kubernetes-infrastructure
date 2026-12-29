@@ -12,18 +12,11 @@ Move a cluster to a newer release. These steps are for a cluster that sets `gitR
 
 ## Upgrade
 
-1. Raise `gitRevision` in the cluster's file, then commit and push. This moves the core and platform layers.
+Raise `gitRevision` in the cluster's file, then commit and push. Argo CD moves everything to that release, itself and Cilium
+included, so expect both to restart when the release updates them.
 
-2. Rerun bootstrap from the new release:
-
-   ```bash
-   curl --fail --silent --show-error --location \
-     https://raw.githubusercontent.com/jmreicha/kubernetes-platform/vX.Y.Z/scripts/bootstrap-cluster \
-     | bash -s -- kubernetes/<name>/platform.yaml --no-wait
-   ```
-
-   This moves the `cluster` Application, which owns Cilium, Argo CD, and the other two layers. Raising `gitRevision`
-   alone never does that.
+Leave new components for a second push, after the cluster [runs the new release](#verify). Until then, the old release can
+read your file, and install its own version of the component or reject it.
 
 ## Verify
 
@@ -33,6 +26,32 @@ kubectl --namespace argocd get applications
 
 Every Application should say `Synced` and `Healthy`. An Application that reports an error about the file hasn't changed
 anything. Fix what the message names, and push again.
+
+## If the upgrade doesn't move
+
+A sync waits for every component to be healthy, and ignores a newer `gitRevision` while it waits. If a component stays broken,
+push the fix, then stop that sync. Argo CD starts over with what's in Git:
+
+```bash
+kubectl --namespace argocd patch application cluster --type merge \
+  --patch '{"status": {"operationState": {"phase": "Terminating"}}}'
+```
+
+## From v0.13 or earlier
+
+Argo CD can't move the `cluster` Application by itself in these releases, and that Application owns Cilium, Argo CD, and the
+other two layers. After you push the new `gitRevision`, run bootstrap from the new release one last time:
+
+```bash
+curl --fail --silent --show-error --location \
+  https://raw.githubusercontent.com/jmreicha/kubernetes-platform/vX.Y.Z/scripts/bootstrap-cluster \
+  | bash -s -- kubernetes/<name>/platform.yaml --no-wait
+```
+
+Push first, because the cluster follows the file in Git and undoes a bootstrap from a file that isn't pushed.
+
+If you go back to one of these releases, everything stays installed, but `cluster` stays `OutOfSync`, and the next upgrade
+needs bootstrap again.
 
 ## From v0.10 to v0.11 or later
 

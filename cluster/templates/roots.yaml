@@ -1,10 +1,12 @@
-{{- /* layer=cluster: the layer roots. layer=bootstrap: the cluster root, applied once by bootstrap.sh. */ -}}
+{{- /* layer=bootstrap: the cluster root, which bootstrap applies. layer=cluster: the layer roots, and that same
+cluster root, so a new gitRevision moves it too. */ -}}
 {{- include "apps.checkValues" . -}}
 {{- $roots := list -}}
+{{- if has .Values.layer (list "bootstrap" "cluster") -}}
+{{- $roots = append $roots (dict "name" "cluster" "layer" "cluster" "wave" "0") -}}
+{{- end -}}
 {{- if eq .Values.layer "cluster" -}}
-{{- $roots = list (dict "name" "root-core" "layer" "core" "wave" "1") (dict "name" "root-platform" "layer" "platform" "wave" "2") -}}
-{{- else if eq .Values.layer "bootstrap" -}}
-{{- $roots = list (dict "name" "cluster" "layer" "cluster" "wave" "0") -}}
+{{- $roots = concat $roots (list (dict "name" "root-core" "layer" "core" "wave" "1") (dict "name" "root-platform" "layer" "platform" "wave" "2")) -}}
 {{- end -}}
 {{- range $roots }}
 ---
@@ -15,6 +17,12 @@ metadata:
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: {{ .wave | quote }}
+    {{- if eq .name "cluster" }}
+    {{- /* It would wait for itself. */}}
+    argocd.argoproj.io/ignore-healthcheck: "true"
+    {{- /* Going back to a release that doesn't render it would delete it, and everything under it. */}}
+    argocd.argoproj.io/sync-options: Prune=false
+    {{- end }}
   labels:
     layer: {{ .layer }}
   finalizers:
