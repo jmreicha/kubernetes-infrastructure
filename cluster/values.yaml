@@ -305,7 +305,7 @@ catalog:
   - name: longhorn
     chart: longhorn
     repoURL: https://charts.longhorn.io
-    version: 1.13.0
+    version: 1.13.1
     namespace: longhorn-system
     layer: core
     optIn: true
