@@ -29,13 +29,24 @@ anything. Fix what the message names, and push again.
 
 ## If the upgrade doesn't move
 
-A sync waits for every component to be healthy, and ignores a newer `gitRevision` while it waits. If a component stays broken,
-push the fix, then stop that sync. Argo CD starts over with what's in Git:
+A sync waits for its components to be healthy, and ignores a newer `gitRevision` while it waits. If a component stays broken,
+push the fix, then stop the sync that waits for it. Argo CD starts over with what's in Git.
 
-```bash
-kubectl --namespace argocd patch application cluster --type merge \
-  --patch '{"status": {"operationState": {"phase": "Terminating"}}}'
-```
+1. Stop the sync of `cluster`:
+
+   ```bash
+   kubectl --namespace argocd patch application cluster --type merge \
+     --patch '{"status": {"operationState": {"phase": "Terminating"}}}'
+   ```
+
+2. See which layer is still syncing:
+
+   ```bash
+   kubectl --namespace argocd get applications cluster root-core root-platform --output custom-columns='NAME:.metadata.name,SYNC:.status.operationState.phase'
+   ```
+
+3. If `root-core` or `root-platform` still says `Running` after a few minutes, stop it with the command from step 1, with its
+   name in place of `cluster`.
 
 ## From v0.13 or earlier
 

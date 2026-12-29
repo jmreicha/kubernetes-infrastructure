@@ -86,4 +86,8 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
   a=$(grep -n 'kubectl apply -f - --server-side --force-conflicts --field-manager=argocd-controller' "$CALLS" | cut -d: -f1)
   s=$(line_of 'annotate application cluster kubectl.kubernetes.io/last-applied-configuration-')
   [ -n "$a" ] && [ -n "$s" ] && [ "$a" -lt "$s" ]
+  # Argo CD's own mark, which applying as Argo CD without it would remove.
+  yq -N '.metadata.annotations["argocd.argoproj.io/tracking-id"] // ""' "$APPLIED" >"$work/ids"
+  grep -qx 'cluster:argoproj.io/Application:argocd/cluster' "$work/ids"
+  grep -qx 'cluster:argoproj.io/AppProject:argocd/platform' "$work/ids"
 }

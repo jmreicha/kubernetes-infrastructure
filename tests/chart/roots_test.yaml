@@ -14,7 +14,7 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: root-core, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: root-platform, any: true }
-  - it: a new gitRevision moves the cluster root too, before the layers and even when one is broken
+  - it: a new gitRevision moves the cluster root too, before the layers
     values: [../../examples/eks-complete.yaml]
     set: { layer: cluster, clusterValuesFile: clusters/eks.yaml, gitRevision: v9.9.9 }
     template: templates/roots.yaml
