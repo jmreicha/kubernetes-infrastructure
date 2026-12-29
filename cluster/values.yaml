@@ -1552,7 +1552,7 @@ catalog:
   - name: openbao
     chart: openbao
     repoURL: https://openbao.github.io/openbao-helm
-    version: 0.30.6
+    version: 0.30.9
     namespace: openbao
     layer: platform
     optIn: true
