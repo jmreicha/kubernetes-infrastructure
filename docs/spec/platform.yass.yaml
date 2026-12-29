@@ -22,8 +22,18 @@ SIDE-EFFECT:
     MUST: render no cdi Application, because CDI is installed only alongside KubeVirt
   - MUST: render no Application for any other catalog entry
   - MUST: install the Strimzi operator watching all namespaces, with no Kafka resources
-  - MUST: install OpenEverest with its PostgreSQL, MySQL, and MongoDB operators and no database clusters
-  - MUST: "install OpenEverest with its bundled OLM in namespace `everest-olm`, telemetry disabled, and its bundled kube-state-metrics disabled, because the kube-state-metrics entry comes with it"
+  - WHEN: cloudnative-pg or openeverest is enabled
+    MUST: "install the CloudNativePG operator in `cnpg-system` with two replicas, watching all namespaces, with no database clusters, and have an operator update leave the database pods running"
+  - WHEN: cloudnative-pg is no longer installed
+    MUST: keep its CRDs and every database cluster, with their volumes
+  - WHEN: openeverest is enabled
+    MUST: "install OpenEverest 2 in `everest-system` with telemetry disabled and no databases, together with its CloudNativePG provider and the cloudnative-pg entry, without either being listed"
+  - WHEN: openeverest is enabled
+    MUST-NOT: "install its Plugin Hub, whose installer is bound to cluster-admin, or a second CloudNativePG operator"
+  - WHEN: openeverest is enabled
+    MUST: "install the Barman Cloud plugin with the provider, because the provider creates no database without the plugin's CRD, and in `cnpg-system`, because the operator finds plugins only in its own namespace"
+  - WHEN: openeverest is no longer enabled
+    MUST: keep its CRDs and every database it created, with their volumes and namespaces
   - MUST: install Crossplane with no providers, functions, or compositions
   - MUST: install the k6 operator with no TestRun resources
   - MUST: install the Atlas operator with no AtlasSchema or AtlasMigration resources

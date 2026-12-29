@@ -22,7 +22,7 @@ deny contains sprintf("%s: targetRevision %q is not an exact version", [a.metada
 	not exact_version(a.spec.source)
 }
 
-exact_version(src) if regex.match(`^v?[0-9]+\.[0-9]+\.[0-9]+$`, src.targetRevision)
+exact_version(src) if regex.match(`^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$`, src.targetRevision)
 
 # A git source whose upstream publishes no releases may pin a full commit SHA.
 exact_version(src) if {

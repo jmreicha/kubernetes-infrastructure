@@ -115,10 +115,14 @@ platformClusterKinds:
   # Only names a CSI driver to snapshot with (velero, ADR 74).
   - { group: snapshot.storage.k8s.io, kind: VolumeSnapshotClass }
   - { group: cdi.kubevirt.io, kind: CDI }
-  - { group: operators.coreos.com, kind: OLMConfig }
-  - { group: everest.percona.com, kind: DataImporter }
-  - { group: everest.percona.com, kind: LoadBalancerConfig }
-  - { group: everest.percona.com, kind: PodSchedulingPolicy }
+  - { group: admissionregistration.k8s.io, kind: ValidatingAdmissionPolicy }
+  - { group: admissionregistration.k8s.io, kind: ValidatingAdmissionPolicyBinding }
+  - { group: core.openeverest.io, kind: Provider }
+  - { group: core.openeverest.io, kind: ClusterInstancePreset }
+  - { group: backup.openeverest.io, kind: BackupClass }
+  - { group: backup.openeverest.io, kind: BackupStorageClass }
+  # Images that databases may use (openeverest-provider-cloudnative-pg).
+  - { group: postgresql.cnpg.io, kind: ClusterImageCatalog }
 
 catalog:
   ### Bootstrap
@@ -739,7 +743,7 @@ catalog:
     namespace: kube-system
     layer: core
     optIn: true
-    installWith: [kube-prometheus-stack, victoria-metrics-k8s-stack, openeverest]
+    installWith: [kube-prometheus-stack, victoria-metrics-k8s-stack]
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
@@ -1353,46 +1357,91 @@ catalog:
     values: |
       watchAnyNamespace: true
 
+  # Its CRDs are kept when it's turned off, and so are the databases (ADR 97).
+  - name: cloudnative-pg
+    chart: cloudnative-pg
+    repoURL: https://cloudnative-pg.github.io/charts
+    version: 0.30.0
+    namespace: cnpg-system
+    layer: platform
+    optIn: true
+    installWith: [openeverest]
+    providers: [eks, baremetal, doks]
+    wave: 3
+    category: data
+    monitor: |
+      monitoring:
+        podMonitorEnabled: true
+    values: |
+      # One stays up to fail over databases, and to accept changes to them, while a node drains.
+      replicaCount: 2
+      config:
+        data:
+          # Otherwise an operator update restarts every database.
+          ENABLE_INSTANCE_MANAGER_INPLACE_UPDATES: "true"
+
+  # An alpha: 1.x can't sync under Argo CD (ADR 98).
   - name: openeverest
     chart: openeverest
     repoURL: https://openeverest.github.io/helm-charts
-    version: 1.16.2
+    version: 2.0.0-alpha.2
     namespace: everest-system
-    # The chart puts its operators, monitoring, and databases in namespaces of their own.
-    extraNamespaces: [everest, everest-olm, everest-monitoring]
     layer: platform
     optIn: true
     providers: [eks, baremetal, doks]
     wave: 3
     category: data
-    # Generated once at install; regenerating them would rotate the JWT and certs.
+    # Generated on every render. Ignore the webhook's Secret and caBundle together, or its certificate stops matching.
     ignoreDifferences:
       - { kind: Secret, name: everest-accounts, jsonPointers: [/data] }
       - { kind: Secret, name: everest-jwt, jsonPointers: [/data] }
-      - { kind: Secret, name: packageserver-service-cert, jsonPointers: [/data] }
-      - { kind: Secret, name: webhook-server-cert, jsonPointers: [/data] }
-      - {
-          group: apiregistration.k8s.io,
-          kind: APIService,
-          name: v1.packages.operators.coreos.com,
-          jsonPointers: [/spec/caBundle],
-        }
+      - { kind: Secret, name: everest-controller-webhook-server-cert, jsonPointers: [/data] }
       - {
           group: admissionregistration.k8s.io,
-          kind: MutatingWebhookConfiguration,
-          name: everest-operator-mutating-webhook-configuration,
+          kind: ValidatingWebhookConfiguration,
+          name: everest-controller-validating-webhook-configuration,
           jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"],
+        }
+    values: |
+      telemetry:
+        enabled: false
+      # Its installer is bound to cluster-admin, and components are installed from Git here.
+      plugins:
+        hub:
+          enabled: false
+
+  # Built for one OpenEverest release, so update the two together.
+  - name: openeverest-provider-cloudnative-pg
+    chart: provider-cloudnative-pg
+    repoURL: oci://ghcr.io/openeverest/charts
+    version: 0.5.2
+    namespace: everest-system
+    layer: platform
+    when: '{{ hasKey .Values.components "openeverest" }}'
+    providers: [eks, baremetal, doks]
+    wave: 4
+    category: data
+    ignoreDifferences:
+      - {
+          kind: Secret,
+          name: openeverest-provider-cloudnative-pg-admission-cert,
+          jsonPointers: [/data],
         }
       - {
           group: admissionregistration.k8s.io,
           kind: ValidatingWebhookConfiguration,
-          name: everest-operator-validating-webhook-configuration,
+          name: openeverest-provider-cloudnative-pg.openeverest.io,
           jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"],
         }
     values: |
-      telemetry: false
-      kube-state-metrics:
+      # The cloudnative-pg entry installs the operator.
+      cloudnative-pg:
         enabled: false
+      # Without this plugin's CRD, the provider never creates a database.
+      plugin-barman-cloud:
+        enabled: true
+        # The operator only looks for plugins in its own namespace.
+        namespaceOverride: cnpg-system
 
   - name: atlas-operator
     chart: atlas-operator

@@ -42,7 +42,7 @@ SIDE-EFFECT:
     MUST: "install its alerting rules, without the ones for Docker"
   - WHEN: opentelemetry-operator is enabled and no metrics stack, victoria-logs, or victoria-traces is
     MUST: install the OpenTelemetry operator with no OpenTelemetryCollector resources
-  - WHEN: a metrics stack or openeverest is enabled
+  - WHEN: a metrics stack is enabled
     MUST: install kube-state-metrics without it being listed
   - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
     MUST: install the OpenTelemetry operator without it being listed

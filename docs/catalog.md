@@ -35,11 +35,13 @@ The **Installed** column says what puts a component on a cluster:
 
 ## Data
 
-| Component        | What it does                             | Installed | Layer    | Providers |
-| ---------------- | ---------------------------------------- | --------- | -------- | --------- |
-| `atlas-operator` | Database schema migrations               | Opt-in    | platform | All       |
-| `openeverest`    | PostgreSQL, MySQL, and MongoDB operators | Opt-in    | platform | All       |
-| `strimzi`        | Kafka operator                           | Opt-in    | platform | All       |
+| Component                             | What it does                                           | Installed                     | Layer    | Providers |
+| ------------------------------------- | ------------------------------------------------------ | ----------------------------- | -------- | --------- |
+| `atlas-operator`                      | Database schema migrations                             | Opt-in                        | platform | All       |
+| `cloudnative-pg`                      | PostgreSQL operator                                    | Opt-in, or with `openeverest` | platform | All       |
+| `openeverest`                         | Self-service databases, with an API and web UI (alpha) | Opt-in                        | platform | All       |
+| `openeverest-provider-cloudnative-pg` | PostgreSQL for OpenEverest, with backups               | With `openeverest`            | platform | All       |
+| `strimzi`                             | Kafka operator                                         | Opt-in                        | platform | All       |
 
 ## Networking
 
@@ -59,7 +61,7 @@ The **Installed** column says what puts a component on a cluster:
 | `grafana`                    | Dashboards                                        | Opt-in                                                                                                          | core      | All       |
 | `k6-operator`                | Load tests                                        | Opt-in                                                                                                          | platform  | All       |
 | `kube-prometheus-stack`      | Metrics and alerting on Prometheus                | Opt-in                                                                                                          | core      | All       |
-| `kube-state-metrics`         | Metrics about Kubernetes objects                  | Opt-in, or with `kube-prometheus-stack` or `victoria-metrics-k8s-stack` or `openeverest`                        | core      | All       |
+| `kube-state-metrics`         | Metrics about Kubernetes objects                  | Opt-in, or with `kube-prometheus-stack` or `victoria-metrics-k8s-stack`                                         | core      | All       |
 | `metrics-server`             | CPU and memory for kubectl top and autoscaling    | Always                                                                                                          | core      | All       |
 | `node-problem-detector`      | Reports kernel and filesystem faults on nodes     | Opt-in                                                                                                          | core      | All       |
 | `opentelemetry-operator`     | OpenTelemetry collectors and auto-instrumentation | Opt-in, or with `kube-prometheus-stack` or `victoria-metrics-k8s-stack` or `victoria-logs` or `victoria-traces` | core      | All       |

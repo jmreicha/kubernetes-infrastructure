@@ -36,7 +36,7 @@
 {{- if not (kindIs "map" $c.values) }}{{ fail (printf "components.%s.values must be a mapping of the chart's values" $name) }}{{ end -}}
 {{- end -}}
 {{- if hasKey $c "version" -}}
-{{- $exact := regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+$" (toString $c.version) -}}
+{{- $exact := regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$" (toString $c.version) -}}
 {{- $commit := and $e.path (regexMatch "^[0-9a-f]{40}$" (toString $c.version)) -}}
 {{- if not (or $exact $commit) -}}
 {{- fail (printf "components.%s.version: %v is not an exact version, such as %s" $name $c.version $e.version) -}}

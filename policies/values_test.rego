@@ -212,7 +212,7 @@ test_values_need_a_helm_chart if {
 }
 
 test_exact_versions_pass if {
-	every v in ["1.2.3", "v1.2.3"] {
+	every v in ["1.2.3", "v1.2.3", "2.0.0-alpha.2"] {
 		count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_eks, {"kargo": {"version": v}})
 	}
 }
@@ -220,7 +220,7 @@ test_exact_versions_pass if {
 commit := "0123456789abcdef0123456789abcdef01234567"
 
 test_inexact_versions_denied if {
-	every v in ["1.x", "main", "latest", "1.2", ">=1.2.3", "", 1.2, null, commit] {
+	every v in ["1.x", "main", "latest", "1.2", ">=1.2.3", "", 1.2, null, commit, "1.2.3-", "1.2.x-alpha.1"] {
 		d := values.deny with data.catalog as catalog with input as with_components(base_eks, {"kargo": {"version": v}})
 		any_starts_with(d, "components.kargo.version: ")
 	}

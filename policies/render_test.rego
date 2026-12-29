@@ -38,6 +38,11 @@ test_range_version_denied if {
 	contains(m, "exact version")
 }
 
+test_exact_prerelease_passes if {
+	i := with_app(0, {"spec": object.union(good.apps[0].spec, {"source": object.union(good.apps[0].spec.source, {"targetRevision": "2.0.0-alpha.2"})})})
+	count(render.deny) == 0 with input as i
+}
+
 test_repo_root_may_track_branch if {
 	root := object.union(app("root-core", "core", "1", "main"), {"spec": object.union(good.apps[0].spec, {"source": {"repoURL": "https://github.com/jmreicha/kubernetes-platform.git", "path": "apps", "targetRevision": "main"}})})
 	count(render.deny) == 0 with input as object.union(good, {"apps": array.concat(good.apps, [root]), "roots": {"root-core": []}})
