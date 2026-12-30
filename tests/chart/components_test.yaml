@@ -77,7 +77,9 @@ tests:
     set: { layer: cluster, components.cert-manager: {} }
     asserts:
       - failedTemplate:
-          { errorPattern: "components.cert-manager changes nothing.*version, monitor, or values" }
+          {
+            errorPattern: "components.cert-manager changes nothing.*version, monitor, values, or labels",
+          }
   - it: a version on a chart that follows another fails to render
     set: { layer: cluster, components.arc-runners.version: 9.9.9 }
     asserts:
@@ -150,11 +152,15 @@ tests:
     set: { layer: core, enable: [arc], arc: { maxRunners: 5 } }
     asserts:
       - failedTemplate: { errorPattern: "arc is gone.*enable is gone" }
-  - it: a chart with no values of ours takes the cluster's
+  - it: a chart with no values of ours takes the cluster's, and the labels
     set: { layer: platform, components.keda.values: { operator: { replicaCount: 2 } } }
     documentSelector: { path: metadata.name, value: keda }
     asserts:
-      - equal: { path: spec.source.helm.valuesObject, value: { operator: { replicaCount: 2 } } }
+      - equal:
+          path: spec.source.helm.valuesObject
+          value:
+            additionalLabels: { tier: infra, category: compute, provisioner: argocd }
+            operator: { replicaCount: 2 }
   - it: values merge over ours, and win even when false, empty, or null
     set:
       layer: core

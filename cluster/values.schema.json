@@ -82,6 +82,13 @@
         "values": { "type": "string" },
         "monitor": { "type": "string" },
         "monitorByDefault": { "type": "boolean" },
+        "labelValues": {
+          "description": "Chart values, as dotted paths, that take the labels in PlatformLabels.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9-]+([.][A-Za-z0-9-]+)*$" }
+        },
         "ignoreDifferences": { "type": "array", "items": { "type": "object" } },
         "extraNamespaces": {
           "type": "array",

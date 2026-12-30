@@ -32,7 +32,7 @@ SIDE-EFFECT:
   - WHEN: provider is doks
     MUST-NOT: modify any object labelled `doks.digitalocean.com/managed=true`
   - WHEN: provider is baremetal and this project installs Cilium
-    MUST: "provide `scripts/talos-cilium-patch`, which renders a Talos machine-config patch that disables the Talos CNI and kube-proxy and installs, as an inline manifest, the catalog's Cilium chart at its pinned version and values, without its `monitor` values"
+    MUST: "provide `scripts/talos-cilium-patch`, which renders a Talos machine-config patch that disables the Talos CNI and kube-proxy and installs, as an inline manifest, the catalog's Cilium chart at its pinned version and values, labels included, without its `monitor` values"
   - WHEN: provider is baremetal
     SHOULD: "remove that inline manifest from the machine config once Argo CD has adopted Cilium, because `talosctl upgrade-k8s` re-applies inline manifests and would revert later Cilium upgrades"
   - WHEN: cilium is enabled

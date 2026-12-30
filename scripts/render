@@ -161,4 +161,5 @@ jq -s 'add // {}' "$out"/charts/*.unstable.json >"$out/unstable.json"
 jq -n --slurpfile c "$out/cluster.json" --slurpfile a "$out/apps.json" --slurpfile r "$out/repo.json" \
   --slurpfile ch "$out/charts.json" --slurpfile k "$out/kinds.json" --slurpfile u "$out/unstable.json" --slurpfile l "$out/roots.json" \
   --argjson p "$(yq -o json -I0 '.privilegedNamespaces' "$root/cluster/values.yaml")" \
-  '{cluster: $c[0], apps: $a[0], repo: $r[0], charts: $ch[0], roots: $l[0], unstable: $u[0], platformClusterKinds: $k[0], privilegedNamespaces: $p}' >"$out/bundle.json"
+  --argjson rl "$(yq -o json -I0 '.reservedLabels' "$root/cluster/values.yaml")" \
+  '{cluster: $c[0], apps: $a[0], repo: $r[0], charts: $ch[0], roots: $l[0], unstable: $u[0], platformClusterKinds: $k[0], privilegedNamespaces: $p, reservedLabels: $rl}' >"$out/bundle.json"

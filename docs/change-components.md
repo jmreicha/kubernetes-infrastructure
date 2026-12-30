@@ -42,12 +42,57 @@ components:
     values: # anything the chart accepts
       operator:
         replicaCount: 2
+    labels: # on its objects and pods
+      owner: platform
 ```
 
 - Your `values` are merged over this project's and win. A list replaces the whole list, and you can undo a default the
   platform relies on.
 - CI here tests only the catalog's versions and values, so test your own.
 - Never put a secret in `values`. Reference a Secret from the cluster's folder instead.
+
+## Label what the platform installs
+
+The platform's pods, namespaces, and Applications carry these labels. So do a chart's other objects, where the chart has a
+setting for them:
+
+- `tier: infra`
+- `category`: `storage`, `compute`, `security`, `networking`, `observability`, `data`, or `system`
+- `provisioner: argocd`
+- `repo`: the file to edit, with a dot for each slash, such as `infra-live.clusters.homelab.platform.yaml`
+
+Note: any change to these restarts the pods that carry them. At the top level, that's nearly every platform pod, Cilium's
+included.
+
+Add your own for the whole cluster, or for one component. A component's labels win over the cluster's, and both win over
+the defaults.
+
+```yaml
+labels:
+  env: homelab
+
+components:
+  grafana:
+    labels:
+      owner: observability
+```
+
+Values have to be strings, so quote numbers. Keys that charts already use, such as `app`, `component`, and
+`role`, are rejected.
+
+OpenBao's pods don't restart on their own, so they keep their old labels until you delete them, one at a time. Unseal each
+one, if yours don't unseal themselves, before you delete the next.
+
+To list what's running for security:
+
+```bash
+kubectl get pods --all-namespaces --selector tier=infra,category=security
+```
+
+The pods of `longhorn`, `kubevirt`, `cdi`, `openeverest`, and `argocd-agent` don't carry the labels, because their charts
+have no setting for it. Their Applications and namespaces do. The same goes for one helper each in `rook` (the CSI
+operator) and `openeverest` (the preflight Job). See
+[ADR 100](adr/0100-label-everything-the-platform-installs.md).
 
 ## Remove a component
 

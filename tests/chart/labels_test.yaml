@@ -1,0 +1,169 @@
+# Labels on everything the platform installs (root.yass.yaml PlatformLabels).
+suite: labels
+templates:
+  - templates/applications.yaml
+  - templates/cilium-lb.yaml
+  - templates/constraints.yaml
+  - templates/network-policies.yaml
+  - templates/otel-collector.yaml
+  - templates/projects.yaml
+  - templates/roots.yaml
+values: [../../examples/baremetal-minimal.yaml]
+set:
+  layer: core
+  clusterValuesFile: clusters/homelab.yaml
+tests:
+  - it: an Application says what it's for and where its config lives
+    template: templates/applications.yaml
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - isSubset:
+          path: metadata.labels
+          content:
+            layer: core
+            tier: infra
+            category: security
+            provisioner: argocd
+            repo: kubernetes-platform.clusters.homelab.yaml
+  - it: repo names the values repo when the cluster has one
+    template: templates/applications.yaml
+    set:
+      valuesRepo:
+        { url: "https://github.com/example-org/infra-live.git", path: k8s/homelab/platform.yaml }
+      clusterValuesFile: k8s/homelab/platform.yaml
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - equal: { path: metadata.labels.repo, value: infra-live.k8s.homelab.platform.yaml }
+  - it: a long repo path keeps its end
+    template: templates/applications.yaml
+    set:
+      clusterValuesFile: environments/production/us-west-2/kubernetes/clusters/homelab/platform.yaml
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - equal:
+          path: metadata.labels.repo
+          value: production.us-west-2.kubernetes.clusters.homelab.platform.yaml
+  - it: a long cluster name isn't dropped from the repo path
+    template: templates/applications.yaml
+    set:
+      clusterValuesFile: k8s/production-us-west-2-customer-facing-workloads-primary/platform.yaml
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - matchRegex:
+          {
+            path: metadata.labels.repo,
+            pattern: "^[a-z0-9].*customer-facing-workloads-primary[.]platform[.]yaml$",
+          }
+  - it: a chart gets the labels through its own values
+    template: templates/applications.yaml
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - equal:
+          path: spec.source.helm.valuesObject.global.commonLabels
+          value:
+            tier: infra
+            category: security
+            provisioner: argocd
+            repo: kubernetes-platform.clusters.homelab.yaml
+  - it: a component's labels win over the cluster's, which win over the defaults
+    template: templates/applications.yaml
+    set:
+      labels: { tier: lab, env: homelab, owner: platform }
+      components.cert-manager.labels: { owner: security }
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - isSubset:
+          path: metadata.labels
+          content: { tier: lab, env: homelab, owner: security, category: security }
+      - isSubset:
+          path: spec.source.helm.valuesObject.global.commonLabels
+          content: { tier: lab, env: homelab, owner: security }
+  - it: a component's labels stay off other components
+    template: templates/applications.yaml
+    set: { components.cert-manager.labels: { owner: security } }
+    documentSelector: { path: metadata.name, value: external-secrets }
+    asserts:
+      - notExists: { path: metadata.labels.owner }
+  - it: an entry that follows another has its labels
+    template: templates/applications.yaml
+    values: [../../examples/doks-complete.yaml]
+    set: { layer: platform, components.arc.labels: { owner: ci } }
+    documentSelector: { path: metadata.name, value: arc-runners }
+    asserts:
+      - equal: { path: metadata.labels.owner, value: ci }
+  - it: the cluster's own chart values win over labels
+    template: templates/applications.yaml
+    set: { components.cert-manager.values.global.commonLabels.tier: mine }
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - isSubset:
+          path: spec.source.helm.valuesObject.global.commonLabels
+          content: { tier: mine, category: security }
+  - it: a namespace has the cluster's labels, not one component's
+    template: templates/applications.yaml
+    set:
+      labels: { env: homelab }
+      components.cert-manager.labels: { owner: security }
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - isSubset:
+          path: spec.syncPolicy.managedNamespaceMetadata.labels
+          content:
+            {
+              tier: infra,
+              category: security,
+              env: homelab,
+              pod-security.kubernetes.io/warn: restricted,
+            }
+      - notExists: { path: spec.syncPolicy.managedNamespaceMetadata.labels.owner }
+  - it: a namespace shared by several categories has none
+    template: templates/applications.yaml
+    documentSelector: { path: metadata.name, value: metrics-server }
+    asserts:
+      - equal: { path: spec.destination.namespace, value: kube-system }
+      - equal: { path: spec.syncPolicy.managedNamespaceMetadata.labels.tier, value: infra }
+      - notExists: { path: spec.syncPolicy.managedNamespaceMetadata.labels.category }
+  - it: labels alone are a reason to list a component that's always installed
+    template: templates/applications.yaml
+    set: { components.cert-manager: { labels: { owner: security } } }
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - equal: { path: metadata.labels.owner, value: security }
+
+  - it: the roots and projects are labelled too
+    templates: [templates/roots.yaml, templates/projects.yaml]
+    set: { layer: cluster, labels: { env: homelab } }
+    asserts:
+      - isSubset:
+          path: metadata.labels
+          content:
+            {
+              tier: infra,
+              provisioner: argocd,
+              repo: kubernetes-platform.clusters.homelab.yaml,
+              env: homelab,
+            }
+  - it: so is the config Application
+    template: templates/roots.yaml
+    set:
+      layer: cluster
+      valuesRepo:
+        { url: "https://github.com/example-org/infra-live.git", path: k8s/homelab/platform.yaml }
+    documentSelector: { path: metadata.name, value: config }
+    asserts:
+      - isSubset: { path: metadata.labels, content: { layer: config, tier: infra } }
+  - it: network policies and address pools are labelled
+    templates: [templates/network-policies.yaml, templates/cilium-lb.yaml]
+    set: { layer: cluster }
+    asserts:
+      - isSubset: { path: metadata.labels, content: { tier: infra, provisioner: argocd } }
+  - it: constraints are labelled
+    templates: [templates/constraints.yaml]
+    set: { components.gatekeeper: {} }
+    asserts:
+      - isSubset: { path: metadata.labels, content: { tier: infra, category: security } }
+  - it: the collector is labelled
+    templates: [templates/otel-collector.yaml]
+    set: { components.victoria-traces: {} }
+    asserts:
+      - isSubset: { path: metadata.labels, content: { tier: infra, category: observability } }

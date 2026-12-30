@@ -7,9 +7,15 @@
 {{- range .Values.catalog }}
 {{- if and (ne $.Values.layer "bootstrap") (eq .layer $catalogLayer) (eq (include "apps.enabled" (dict "entry" . "root" $)) "true") }}
 {{- $monitored := eq (include "apps.monitored" (dict "entry" . "root" $)) "true" }}
+{{- $labels := include "apps.labels" (dict "root" $ "entry" . "category" .category) }}
 {{- $vals := dict }}
 {{- with .values }}{{ $vals = tpl . $ | fromYaml }}{{ end }}
 {{- if $monitored }}{{ $vals = mergeOverwrite $vals (fromYaml .monitor) }}{{ end }}
+{{- range .labelValues }}
+{{- $set := fromYaml $labels }}
+{{- range reverse (splitList "." .) }}{{ $set = dict . $set }}{{ end }}
+{{- $vals = mergeOverwrite $vals $set }}
+{{- end }}
 {{- /* The cluster's own values win, and aren't tpl'd, since some charts take template syntax (ADR 87). */}}
 {{- with (get $.Values.components .name | default dict).values }}{{ $vals = mergeOverwrite $vals (deepCopy .) }}{{ end }}
 ---
@@ -22,7 +28,7 @@ metadata:
     argocd.argoproj.io/sync-wave: {{ .wave | quote }}
   labels:
     layer: {{ .layer }}
-    category: {{ .category }}
+    {{- $labels | nindent 4 }}
     {{- if $monitored }}
     monitored: "true"
     {{- end }}
@@ -57,5 +63,6 @@ spec:
     managedNamespaceMetadata:
       labels:
         {{- include "apps.psaLabels" (dict "ns" .namespace "root" $) | nindent 8 }}
+        {{- include "apps.labels" (dict "root" $ "category" (include "apps.namespaceCategory" (dict "ns" .namespace "root" $))) | nindent 8 }}
 {{- end }}
 {{- end }}

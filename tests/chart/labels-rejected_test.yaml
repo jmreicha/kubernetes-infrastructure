@@ -1,0 +1,48 @@
+# Labels that must fail the render (root.yass.yaml PlatformLabels).
+suite: labels rejected
+templates: [templates/applications.yaml]
+values: [../../examples/baremetal-minimal.yaml]
+set: { layer: core }
+tests:
+  - it: a key that charts select pods by is rejected
+    set: { labels: { app: mine } }
+    asserts:
+      - failedTemplate: { errorPattern: "labels.app is reserved" }
+  - it: so is one of Kubernetes' own
+    set: { components.cert-manager.labels: { app.kubernetes.io/name: mine } }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.cert-manager.labels.app.kubernetes.io/name is reserved" }
+  - it: a value that isn't a string is rejected
+    set: { labels: { cost-center: 1234 } }
+    asserts:
+      - failedTemplate: { errorPattern: "labels.cost-center must be" }
+  - it: a value with a slash is rejected
+    set: { labels: { path: a/b } }
+    asserts:
+      - failedTemplate: { errorPattern: "labels.path must be" }
+  - it: labels that aren't a mapping are rejected
+    set: { labels: infra }
+    asserts:
+      - failedTemplate: { errorPattern: "labels must be a mapping" }
+  - it: an entry that follows another takes no labels
+    values: [../../examples/doks-complete.yaml]
+    set: { layer: platform, components.arc-runners: { labels: { owner: ci }, values: {} } }
+    asserts:
+      - failedTemplate: { errorPattern: "components.arc-runners takes only values" }
+  - it: a key that a chart writes itself is rejected
+    set: { labels: { role: mine } }
+    asserts:
+      - failedTemplate: { errorPattern: "labels.role is reserved" }
+  - it: so is the one Kubernetes puts on a Job's pods
+    set: { labels: { job-name: mine } }
+    asserts:
+      - failedTemplate: { errorPattern: "labels.job-name is reserved" }
+  - it: a key whose prefix isn't a DNS name is rejected
+    set: { labels: { a..b/team: mine } }
+    asserts:
+      - failedTemplate: { errorPattern: "is not a valid label key" }
+  - it: a dash next to a dot in the prefix is rejected too
+    set: { labels: { a.-b/team: mine } }
+    asserts:
+      - failedTemplate: { errorPattern: "is not a valid label key" }

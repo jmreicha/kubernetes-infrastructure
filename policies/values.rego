@@ -8,12 +8,12 @@ allowed_providers := {"eks", "baremetal", "doks"}
 secret_keys := {"onepasswordCredentials", "onepasswordToken", "valuesRepoToken"}
 
 allowed_keys := {
-	"clusterName", "provider", "externalCni", "components", "defaultStorageClass", "secretRefs",
+	"clusterName", "provider", "externalCni", "components", "labels", "defaultStorageClass", "secretRefs",
 	"valuesRepo", "gitRevision",
 }
 
 types := {
-	"clusterName": "string", "provider": "string", "externalCni": "boolean", "components": "object",
+	"clusterName": "string", "provider": "string", "externalCni": "boolean", "components": "object", "labels": "object",
 	"defaultStorageClass": "string", "secretRefs": "object", "valuesRepo": "object", "gitRevision": "string",
 }
 
@@ -186,20 +186,20 @@ deny contains sprintf("components.%s must be a mapping; write {} when there is n
 	not is_object(components[name])
 }
 
-deny contains sprintf("components.%s takes only values; set version and monitor on components.%s", [name, lead]) if {
+deny contains sprintf("components.%s takes only values; set version, monitor, and labels on components.%s", [name, lead]) if {
 	some name in listed
 	lead := entries[name].follows
 	object.keys(components[name]) != {"values"}
 }
 
-no_change := "components.%s changes nothing, because it isn't opt-in; set its version, monitor, or values, or remove it"
+no_change := "components.%s changes nothing, because it isn't opt-in; set its version, monitor, values, or labels, or remove it"
 
 deny contains sprintf(no_change, [name]) if {
 	some name in listed
 	entries[name]
 	not entries[name].optIn
 	not entries[name].follows
-	object.keys(components[name]) & {"version", "monitor", "values"} == set()
+	object.keys(components[name]) & {"version", "monitor", "values", "labels"} == set()
 }
 
 deny contains sprintf("components.%s takes no values, because it isn't a Helm chart", [name]) if {
@@ -212,6 +212,60 @@ deny contains sprintf("components.%s.values must be a mapping of the chart's val
 	some name, c in components
 	"values" in object.keys(c)
 	not is_object(c.values)
+}
+
+# Every set of labels, by where it is (PlatformLabels). The chart checks these too (apps.checkLabels).
+label_sets["labels"] := input.labels if is_object(input.labels)
+
+label_sets[sprintf("components.%s.labels", [name])] := c.labels if {
+	some name, c in components
+	is_object(c.labels)
+}
+
+deny contains sprintf("components.%s.labels must be a mapping of label keys to strings", [name]) if {
+	some name, c in components
+	"labels" in object.keys(c)
+	not is_object(c.labels)
+}
+
+deny contains sprintf("%s.%s is reserved: charts or this platform set it", [at, key]) if {
+	some at, labels in label_sets
+	some key, _ in labels
+	reserved_label(key)
+}
+
+reserved_label(key) if key in data.reservedLabels
+
+reserved_label(key) if regex.match(`^([^/]*[.])?(kubernetes[.]io|k8s[.]io|helm[.]sh|argoproj[.]io)/`, key)
+
+deny contains sprintf("%s.%s is not a valid label key", [at, key]) if {
+	some at, labels in label_sets
+	some key, _ in labels
+	not valid_label_key(key)
+}
+
+valid_label_key(key) if {
+	count(split(key, "/")[0]) <= 253
+	regex.match(
+		`^([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$`,
+		key,
+	)
+}
+
+label_value_rule := concat(" ", [
+	"%s.%s must be a string of up to 63 letters, digits, dashes, underscores, and dots,",
+	"starting and ending with a letter or digit",
+])
+
+deny contains sprintf(label_value_rule, [at, key]) if {
+	some at, labels in label_sets
+	some key, value in labels
+	not valid_label_value(value)
+}
+
+valid_label_value(value) if {
+	is_string(value)
+	regex.match(`^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$`, value)
 }
 
 deny contains sprintf("components.%s.version: %v is not an exact version, such as %s", [name, c.version, entries[name].version]) if {
@@ -282,7 +336,7 @@ deny contains sprintf("components.%s.%s must be %s", [name, key, setting.want]) 
 deny contains sprintf("components.%s: unknown key %s; allowed: %v", [name, key, sort(allowed)]) if {
 	some name in listed
 	entries[name]
-	allowed := {"version", "monitor", "values"} | object.keys(object.get(settings, name, {}))
+	allowed := {"version", "monitor", "values", "labels"} | object.keys(object.get(settings, name, {}))
 	some key in object.keys(components[name])
 	not key in allowed
 }

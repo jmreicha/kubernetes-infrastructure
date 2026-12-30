@@ -67,6 +67,14 @@ talos_accepts() { # patch-file
   talosctl validate --config "$t/patched.yaml" --mode metal
 }
 
+@test "the patch carries the labels Argo CD will set, so taking over doesn't restart Cilium" {
+  yq '.valuesRepo = {"url": "https://github.com/o/live.git", "path": "k8s/baremetal-complete/values.yaml"}' \
+    examples/baremetal-complete.yaml >"$BATS_TEST_TMPDIR/v.yaml"
+  run scripts/talos-cilium-patch "$BATS_TEST_TMPDIR/v.yaml"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"repo: live.k8s.baremetal-complete.values.yaml"* ]]
+}
+
 @test "patch is refused for a cluster that brings its own CNI" {
   yq 'del(.components.cilium, .components.zot) | .externalCni = true' examples/baremetal-complete.yaml >"$BATS_TEST_TMPDIR/v.yaml"
   run scripts/talos-cilium-patch "$BATS_TEST_TMPDIR/v.yaml"

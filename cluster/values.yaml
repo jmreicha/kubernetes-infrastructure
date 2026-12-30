@@ -17,6 +17,8 @@ externalCni: false
 # Each component's version, monitoring, settings, and chart values, by catalog name (ADR 87). Listing one
 # marked `optIn` installs it.
 components: {}
+# Labels for everything installed, beside the platform's own (PlatformLabels in root.yass.yaml).
+labels: {}
 # Set by scripts/bootstrap-cluster and scripts/talos-cilium-patch: no ServiceMonitor CRD exists yet.
 skipMonitors: false
 # Keys a cluster's values may set (docs/spec/values), and those only this chart and its scripts set. Any other
@@ -27,6 +29,7 @@ clusterKeys:
     provider,
     externalCni,
     components,
+    labels,
     defaultStorageClass,
     secretRefs,
     valuesRepo,
@@ -41,6 +44,7 @@ chartKeys:
     clusterKeys,
     chartKeys,
     replacedKeys,
+    reservedLabels,
     pullThroughCacheRegistries,
     privilegedNamespaces,
     removedNamespaces,
@@ -73,6 +77,44 @@ replacedKeys:
   velero: move its settings to components.velero
   nfs: move its settings to components.csi-driver-nfs
   democraticCsi: move its settings to components.democratic-csi
+
+# Label keys a cluster can't set: charts select pods by them or set them, or this chart or Kubernetes does.
+reservedLabels:
+  [
+    alertmanager,
+    app,
+    cdi.kubevirt.io,
+    chart,
+    component,
+    control-plane,
+    controller-uid,
+    grafana_dashboard,
+    group,
+    heritage,
+    job-name,
+    jobLabel,
+    k8s-app,
+    kubevirt.io,
+    layer,
+    longhorn-manager,
+    monitored,
+    name,
+    openbao-active,
+    openbao-internal,
+    operator,
+    operator.cdi.kubevirt.io,
+    operator.kubevirt.io,
+    prometheus,
+    prometheus.cdi.kubevirt.io,
+    prometheus.kubevirt.io,
+    provider,
+    release,
+    role,
+    self-monitor,
+    storage-backend,
+    type,
+    version,
+  ]
 
 # Upstream registries the pull-through cache (zot) mirrors, by host.
 pullThroughCacheRegistries:
@@ -141,6 +183,7 @@ catalog:
     providers: [eks, baremetal]
     wave: 0
     category: networking
+    labelValues: [commonLabels, certgen.podLabels]
     requiredValues: { eks: [k8sServiceHost] }
     # The rest have defaults, and a blank one would cut Cilium off from the API server.
     neverBlank: [k8sServiceHost, k8sServicePort]
@@ -212,6 +255,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 0
     category: system
+    labelValues: [global.additionalLabels]
     monitor: |
       controller:
         metrics:
@@ -267,6 +311,7 @@ catalog:
     providers: [eks]
     wave: 1
     category: storage
+    labelValues: [customLabels]
     monitor: |
       controller:
         enableMetrics: true
@@ -300,6 +345,7 @@ catalog:
     providers: [eks, baremetal]
     wave: 1
     category: storage
+    labelValues: [controller.podLabels]
     monitor: |
       controller:
         serviceMonitor:
@@ -344,6 +390,7 @@ catalog:
     providers: [baremetal]
     wave: 1
     category: storage
+    labelValues: [operatorPodLabels]
 
   - name: rook-ceph-cluster
     chart: rook-ceph-cluster
@@ -354,6 +401,7 @@ catalog:
     providers: [baremetal]
     wave: 2
     category: storage
+    labelValues: [cephClusterMetadata.labels, cephClusterSpec.labels.all]
     monitor: |
       # The operator creates the Ceph ServiceMonitors at runtime; the chart adds the alert rules.
       monitoring:
@@ -377,6 +425,7 @@ catalog:
     providers: [baremetal]
     wave: 1
     category: storage
+    labelValues: [customLabels]
     values: |
       storageClass:
         create: true
@@ -398,6 +447,7 @@ catalog:
     providers: [baremetal]
     wave: 1
     category: storage
+    labelValues: [controller.labels, controller.podLabels, node.labels, node.podLabels]
     values: |
       csiDriver:
         name: org.democratic-csi.iscsi
@@ -444,6 +494,7 @@ catalog:
     providers: [baremetal]
     wave: 1
     category: storage
+    labelValues: [commonLabels]
     values: |
       storageClass:
         defaultClass: true
@@ -463,6 +514,7 @@ catalog:
     providers: [eks]
     wave: 1
     category: compute
+    labelValues: [additionalLabels, podLabels]
     monitor: |
       serviceMonitor:
         enabled: true
@@ -482,6 +534,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 1
     category: security
+    labelValues: [global.commonLabels]
     monitor: |
       prometheus:
         servicemonitor:
@@ -501,6 +554,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 1
     category: security
+    labelValues: [commonLabels]
 
   # gatekeeper-library publishes no releases, so its templates pin a commit.
   - name: gatekeeper-templates-psp
@@ -536,6 +590,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 1
     category: security
+    labelValues: [commonLabels]
     monitor: |
       serviceMonitor:
         enabled: true
@@ -550,6 +605,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 1
     category: security
+    labelValues: [connect.labels, connect.podLabels, operator.labels, operator.podLabels]
     monitor: |
       connect:
         api:
@@ -575,6 +631,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: security
+    labelValues: [podLabels, serviceAccount.labels]
     monitor: |
       metrics:
         enabled: true
@@ -595,6 +652,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: security
+    labelValues: [podLabels, tetragonOperator.extraLabels, tetragonOperator.extraPodLabels]
     monitor: |
       tetragon:
         prometheus:
@@ -618,6 +676,7 @@ catalog:
     providers: [eks, baremetal]
     wave: 1
     category: networking
+    labelValues: [commonLabels, deployment.pod.labels, certgen.job.pod.labels]
 
   - name: external-dns
     chart: external-dns
@@ -629,6 +688,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: networking
+    labelValues: [commonLabels, podLabels]
     # Without zones, it would manage every one its token reaches.
     requiredValues: { eks: [domainFilters], baremetal: [domainFilters], doks: [domainFilters] }
     monitor: |
@@ -674,6 +734,7 @@ catalog:
     providers: [eks]
     wave: 2
     category: networking
+    labelValues: [additionalLabels, podLabels]
     requiredValues: { eks: [region, vpcId] }
     monitor: |
       serviceMonitor:
@@ -694,6 +755,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
+    labelValues: [commonLabels, podLabels]
     monitor: |
       metrics:
         enabled: true
@@ -715,6 +777,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
+    labelValues: [labels]
     monitor: |
       metrics:
         enabled: true
@@ -753,6 +816,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
+    labelValues: [customLabels]
     monitor: |
       prometheus:
         monitor:
@@ -781,6 +845,11 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
+    labelValues:
+      - commonLabels
+      - prometheus-node-exporter.podLabels
+      - prometheus.prometheusSpec.podMetadata.labels
+      - alertmanager.alertmanagerSpec.podMetadata.labels
     values: |
       crds:
         enabled: false
@@ -822,6 +891,13 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
+    labelValues:
+      - global.extraLabels
+      - prometheus-node-exporter.podLabels
+      - vmsingle.spec.podMetadata.labels
+      - vmagent.spec.podMetadata.labels
+      - vmalert.spec.podMetadata.labels
+      - alertmanager.spec.podMetadata.labels
     values: |
       # The chart's scrape selectors need the Argo CD Application name as the release.
       argocdReleaseOverride: victoria-metrics-k8s-stack
@@ -853,6 +929,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
+    labelValues: [extraLabels]
     monitor: |
       serviceMonitor:
         enabled: true
@@ -929,6 +1006,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
+    labelValues: [global.extraLabels]
     monitor: |
       server:
         serviceMonitor:
@@ -949,6 +1027,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
+    labelValues: [global.extraLabels]
     when: '{{ hasKey .Values.components "victoria-logs" }}'
     monitor: |
       podMonitor:
@@ -970,6 +1049,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
+    labelValues: [global.extraLabels]
     monitor: |
       server:
         serviceMonitor:
@@ -993,6 +1073,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
+    labelValues: [additionalLabels]
     monitor: |
       manager:
         serviceMonitor:
@@ -1033,6 +1114,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: system
+    labelValues: [podLabels]
     monitor: |
       serviceMonitor:
         enabled: true
@@ -1060,6 +1142,7 @@ catalog:
     providers: [baremetal]
     wave: 2
     category: system
+    labelValues: [podLabels]
     monitor: |
       metrics:
         enabled: true
@@ -1103,6 +1186,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 2
     category: system
+    labelValues: [additionalLabels]
     monitor: |
       prometheusExporter:
         serviceMonitor:
@@ -1164,6 +1248,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: compute
+    labelValues: [additionalLabels]
     monitor: |
       prometheus:
         operator:
@@ -1186,6 +1271,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: storage
+    labelValues: [labels, podLabels, nodeAgent.labels, nodeAgent.podLabels]
     monitor: |
       metrics:
         serviceMonitor: { enabled: true, autodetect: false }
@@ -1288,6 +1374,11 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: compute
+    labelValues:
+      - commonLabels
+      - admissionController.podLabels
+      - recommender.podLabels
+      - updater.podLabels
     values: |
       admissionController:
         mutatingWebhookConfiguration:
@@ -1305,6 +1396,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: observability
+    labelValues: [customLabels, podLabels]
     monitor: |
       metrics:
         serviceMonitor:
@@ -1321,6 +1413,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 3
     category: observability
+    labelValues: [customLabels]
     # The chart sets a random rollme on every render; unignored, every sync restarts the pods.
     ignoreDifferences:
       - group: apps
@@ -1360,6 +1453,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 3
     category: data
+    labelValues: [deploymentLabels, labels]
     values: |
       watchAnyNamespace: true
 
@@ -1375,6 +1469,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 3
     category: data
+    labelValues: [podLabels]
     monitor: |
       monitoring:
         podMonitorEnabled: true
@@ -1427,6 +1522,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: data
+    labelValues: [podLabels, plugin-barman-cloud.podLabels]
     ignoreDifferences:
       - {
           kind: Secret,
@@ -1459,6 +1555,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: data
+    labelValues: [podLabels]
 
   ### Platform: networking
 
@@ -1473,6 +1570,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 3
     category: networking
+    labelValues: [operatorConfig.podLabels]
     values: |
       operatorConfig:
         # Device names are unique per tailnet, and several clusters may share one.
@@ -1492,6 +1590,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: system
+    labelValues: [customLabels]
 
   - name: reloader
     chart: reloader
@@ -1503,6 +1602,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: system
+    labelValues: [reloader.deployment.labels, reloader.rbac.labels, reloader.serviceAccount.labels]
     monitor: |
       reloader:
         serviceMonitor:
@@ -1518,6 +1618,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: system
+    labelValues: [podLabels]
     monitor: |
       metrics:
         enabled: true
@@ -1536,6 +1637,8 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: system
+    # Not global.labels, which the chart writes twice on some objects.
+    labelValues: [global.podLabels, global.serviceAccount.labels]
     monitor: |
       controller:
         metrics:
@@ -1563,6 +1666,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 3
     category: system
+    labelValues: [labels, podLabels]
 
   - name: arc-runners
     chart: gha-runner-scale-set
@@ -1573,6 +1677,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: system
+    labelValues: [labels, template.metadata.labels]
     follows: arc
     values: |
       githubConfigUrl: {{ .Values.components.arc.githubConfigUrl | quote }}
@@ -1614,6 +1719,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 3
     category: security
+    labelValues: [server.extraLabels]
     values: |
       injector:
         enabled: false
@@ -1709,6 +1815,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: security
+    labelValues: [global.additionalLabels]
     monitor: |
       server:
         metrics:
@@ -1740,6 +1847,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: security
+    labelValues: [commonLabels]
     monitor: |
       serviceMonitor:
         enabled: true
@@ -1776,6 +1884,7 @@ catalog:
     providers: [eks, baremetal, doks]
     wave: 4
     category: security
+    labelValues: [customLabels]
     monitor: |
       metrics:
         serviceMonitor:
