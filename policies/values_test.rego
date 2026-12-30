@@ -179,19 +179,19 @@ test_components_must_be_a_mapping if {
 }
 
 test_always_installed_component_needs_a_change if {
-	values.deny["components.cert-manager changes nothing, because it isn't opt-in; set its version, monitor, or values, or remove it"] with data.catalog as catalog
+	values.deny["components.cert-manager changes nothing, because it isn't opt-in; set its version, monitor, values, or labels, or remove it"] with data.catalog as catalog
 		with input as with_components(base_eks, {"cert-manager": {}})
 }
 
 test_always_installed_component_can_be_changed if {
-	every c in [{"version": "v1.2.3"}, {"monitor": false}, {"values": {"a": {"b": null}}}] {
+	every c in [{"version": "v1.2.3"}, {"monitor": false}, {"values": {"a": {"b": null}}}, {"labels": {"owner": "x"}}] {
 		count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_eks, {"cert-manager": c})
 	}
 }
 
 test_following_component_takes_no_version_or_monitor if {
-	every c in [{"version": "v1.2.3"}, {"monitor": true}, {}] {
-		values.deny["components.rook-ceph-cluster takes only values; set version and monitor on components.rook"] with data.catalog as catalog
+	every c in [{"version": "v1.2.3"}, {"monitor": true}, {"labels": {"owner": "x"}}, {}] {
+		values.deny["components.rook-ceph-cluster takes only values; set version, monitor, and labels on components.rook"] with data.catalog as catalog
 			with input as with_components(base_bm, {"rook": {}, "rook-ceph-cluster": c})
 	}
 }
@@ -231,7 +231,7 @@ test_commit_passes_for_a_git_source if {
 }
 
 test_unknown_component_key_denied if {
-	values.deny["components.kargo: unknown key replicas; allowed: [\"monitor\", \"values\", \"version\"]"] with data.catalog as catalog with input as with_components(base_eks, {"kargo": {"replicas": 2}})
+	values.deny["components.kargo: unknown key replicas; allowed: [\"labels\", \"monitor\", \"values\", \"version\"]"] with data.catalog as catalog with input as with_components(base_eks, {"kargo": {"replicas": 2}})
 }
 
 test_each_storage_choice_passes if {
@@ -440,4 +440,34 @@ test_git_revision_passes if {
 
 test_git_revision_must_be_a_string if {
 	values.deny["wrong type for gitRevision: expected string"] with data.catalog as catalog with input as object.union(base_bm, {"gitRevision": 3})
+}
+
+test_labels_accepted if {
+	count(values.deny) == 0 with data.catalog as catalog with data.reservedLabels as ["app"]
+		with input as object.union(base_bm, {"labels": {"env": "homelab", "example.com/team": "a.b_c-1"}, "components": {"cert-manager": {"labels": {"owner": "me"}}}})
+}
+
+test_bad_labels_denied if {
+	every labels, m in {
+		{"app": "x"}: "labels.app is reserved",
+		{"app.kubernetes.io/name": "x"}: "labels.app.kubernetes.io/name is reserved",
+		{"argocd.argoproj.io/instance": "x"}: "labels.argocd.argoproj.io/instance is reserved",
+		{"cost": 12}: "labels.cost must be a string",
+		{"path": "a/b"}: "labels.path must be a string",
+		{"empty": ""}: "labels.empty must be a string",
+		{"-bad": "x"}: "labels.-bad is not a valid label key",
+	} {
+		some top in values.deny with data.catalog as catalog with data.reservedLabels as ["app"]
+			with input as object.union(base_bm, {"labels": labels})
+		startswith(top, m)
+		some own in values.deny with data.catalog as catalog with data.reservedLabels as ["app"]
+			with input as object.union(base_bm, {"components": {"cert-manager": {"labels": labels}}})
+		startswith(own, concat("", ["components.cert-manager.", m]))
+	}
+}
+
+test_component_labels_must_be_a_mapping if {
+	values.deny["components.cert-manager.labels must be a mapping of label keys to strings"] with data.catalog as catalog
+		with data.reservedLabels as []
+		with input as object.union(base_bm, {"components": {"cert-manager": {"labels": "infra"}}})
 }

@@ -11,6 +11,8 @@ kind: AppProject
 metadata:
   name: {{ $name }}
   namespace: argocd
+  labels:
+    {{- include "apps.labels" (dict "root" $) | nindent 4 }}
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
@@ -46,6 +48,8 @@ kind: AppProject
 metadata:
   name: config
   namespace: argocd
+  labels:
+    {{- include "apps.labels" (dict "root" $) | nindent 4 }}
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 spec:

@@ -46,6 +46,10 @@ INPUT:
   - MAY: "carry `values`, a mapping of any values the entry's chart accepts, in the `components` entry of anything installed from a Helm chart"
   - WHEN: a `components` entry carries `values`
     MUST: "merge them over every value this project sets for that chart, key by key, with a list or scalar replacing the one it names, and pass them on without rendering templates in them"
+  - MAY: "carry `labels`, a mapping of label keys to strings, which PlatformLabels adds to everything this project installs"
+    USES: ../../root@PlatformLabels
+  - MAY: "carry `labels` in any `components` entry that doesn't follow another, which PlatformLabels adds to that component and the entries that follow it"
+    USES: ../../root@PlatformLabels
   - MAY: "carry `monitor` (boolean) in the `components` entry of anything that has `monitor` values or is followed by an entry that does, replacing the catalog's default for both"
   - WHEN: zot is enabled
     MUST: "carry `ip` in its `components` entry, an address in the `lbIpPool` of cilium that the zot LoadBalancer Service takes and nodes use as their registry mirror"
@@ -92,13 +96,18 @@ ERROR:
     MUST: be rejected, naming it
   - WHEN: "a `components` entry is not a mapping, such as an empty value"
     MUST: "be rejected, naming the entry and saying to write `{}`"
-  - WHEN: "`components` lists an entry not marked `optIn` without `version`, `monitor`, or `values`"
+  - WHEN: "`components` lists an entry not marked `optIn` without `version`, `monitor`, `values`, or `labels`"
     MUST: be rejected, saying that listing it changes nothing
-  - WHEN: "`components` lists an entry that follows another, with `version` or `monitor`"
+  - WHEN: "`components` lists an entry that follows another, with `version`, `monitor`, or `labels`"
     USES: ../../root@Catalog
     MUST: be rejected, naming the entry to set it on instead
   - WHEN: "a `components` entry carries `values` that are not a mapping, or for an entry that is not installed from a Helm chart"
     MUST: be rejected, naming the entry
+  - WHEN: "`labels` at the top level or in a `components` entry is not a mapping, or holds a key or value that Kubernetes doesn't accept as a label, such as a number or a value with a slash"
+    MUST: "be rejected, naming the key"
+  - WHEN: "`labels` at the top level or in a `components` entry holds a reserved key, as PlatformLabels defines them"
+    USES: ../../root@PlatformLabels
+    MUST: be rejected, naming the key
   - WHEN: a `version` is not an exact version, or a full commit SHA for an entry sourced from git
     MUST: be rejected, naming the entry
   - WHEN: a `components` entry carries a key that this spec does not give that entry
@@ -111,7 +120,7 @@ ERROR:
   - WHEN: the Catalog offers cilium for the provider, and the values choose no CNI, or both cilium and `externalCni`
     USES: ../../root@Catalog
     MUST: "be rejected, naming both choices"
-  - WHEN: any rejection above concerns a replaced top-level key, a key not listed in this spec, a `components` name, mapping, version, or `values`, or the choice of default storage or CNI
+  - WHEN: any rejection above concerns a replaced top-level key, a key not listed in this spec, a `components` name, mapping, version, or `values`, `labels`, or the choice of default storage or CNI
     MUST: also fail every render of the cluster/ chart with the same guidance, because Argo CD prunes whatever a successful render leaves out
   - WHEN: "a `components` entry carries `monitor`, and neither it nor an entry that follows it has `monitor` values"
     MUST: be rejected, naming the entry and listing the entries that can be monitored

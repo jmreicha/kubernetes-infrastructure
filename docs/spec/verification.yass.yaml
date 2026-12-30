@@ -87,6 +87,10 @@ SIDE-EFFECT:
   - MUST: "provide a Rego policy that fails on an Application whose AppProject is not rendered, or does not list its source, its destination namespace, or a namespace one of its objects is rendered into"
   - MUST: "provide a Rego policy that fails on an image with no tag or digest, or tagged `latest`"
   - MUST: "provide a Rego policy that fails on a monitored Application whose chart renders no ServiceMonitor, PodMonitor, or PrometheusRule"
+  - MUST: "provide a Rego policy that fails on a pod template without the labels its Application carries, other than those the policy lists because their chart has no value for it"
+    USES: ../../root@PlatformLabels
+  - MUST: "provide a Rego policy that fails on a workload whose selector or volume claim templates hold one of those labels"
+  - MUST: "provide a Rego policy that fails when a chart selects pods by a key without a prefix that `reservedLabels` doesn't hold"
 ERROR:
   - WHEN: the Helm or Kustomize version in mise.toml is not the one the pinned Argo CD release bundles
     MUST: fail, naming the tool and both versions

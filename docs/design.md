@@ -60,6 +60,9 @@ A few opt-in entries also come with the ones that need them: `kube-state-metrics
 `opentelemetry-operator` with any telemetry backend, `snapshot-controller` with `velero` or a storage driver
 that takes snapshots, and `cloudnative-pg` with `openeverest`.
 
+Everything installed carries `tier`, `category`, `provisioner`, and `repo` labels, plus any the cluster or a component
+sets. A catalog entry's `labelValues` names the chart values that take them. See ADR 100.
+
 An entry in `components` can also set the component's chart `version`, its `monitor`, its own settings, and any
 chart `values`. Required components can be listed too, to change them. The cluster's `values` are merged last, so
 they can undo a default this project relies on, such as a security setting. Charts published in one release share the

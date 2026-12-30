@@ -127,7 +127,7 @@ opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | gre
     p=$p yq -o json '{"provider": strenv(p), "components": (.catalog | map({"key": .name, "value": {"bogus": 1}}) | from_entries)}' cluster/values.yaml >"$BATS_TEST_TMPDIR/all.json"
     run scripts/check-values "$BATS_TEST_TMPDIR/all.json"
     accepted=$(sed -nE 's/.*components\.([a-z0-9-]+): unknown key bogus; allowed: \[(.*)\].*/\1 \2/p' <<<"$output" | tr -d '",' \
-      | while read -r name keys; do for key in $keys; do echo "$name $key"; done; done | grep -vE ' (version|monitor|values)$')
+      | while read -r name keys; do for key in $keys; do echo "$name $key"; done; done | grep -vE ' (version|monitor|values|labels)$')
     [ "$(wc -l <<<"$accepted")" -gt 10 ]
     offered=$(p=$p yq '.catalog[] | select(.providers | contains([strenv(p)])) | .name' cluster/values.yaml)
     missing=$(comm -23 <(grep -E "^($(tr '\n' '|' <<<"$offered" | sed 's/|$//')) " <<<"$accepted" | sort) \

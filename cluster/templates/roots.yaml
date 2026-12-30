@@ -25,6 +25,7 @@ metadata:
     {{- end }}
   labels:
     layer: {{ .layer }}
+    {{- include "apps.labels" (dict "root" $) | nindent 4 }}
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
@@ -85,6 +86,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
   labels:
     layer: config
+    {{- include "apps.labels" (dict "root" .) | nindent 4 }}
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:

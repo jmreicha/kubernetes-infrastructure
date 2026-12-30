@@ -312,3 +312,65 @@ pod_labels(d) := object.union_n([
 job_name_label(d) := {"job-name": d.metadata.name} if d.kind == "Job"
 
 job_name_label(d) := {} if d.kind != "Job"
+
+# Workloads whose chart has no value for pod labels, by Application or Application/workload (PlatformLabels).
+# Remove one once its chart gets such a value, and name the value in the entry's labelValues.
+unlabelled := {
+	"argocd-agent", "cdi", "kubevirt", "longhorn", "openeverest",
+	"openeverest-provider-cloudnative-pg/openeverest-provider-cloudnative-pg-preflight",
+	"rook/ceph-csi-controller-manager",
+}
+
+workloads contains {"app": name, "doc": d, "template": pod_template(d)} if {
+	some name, docs in input.charts
+	some d in docs
+	d.kind in {"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"}
+}
+
+pod_template(d) := d.spec.template if d.kind != "CronJob"
+
+pod_template(d) := d.spec.jobTemplate.spec.template if d.kind == "CronJob"
+
+# The labels an Application passes on; the others describe only the Application.
+passed_on(name) := object.remove(a.metadata.labels, {"layer", "monitored"}) if {
+	some a in input.apps
+	a.metadata.name == name
+}
+
+deny contains sprintf("%s: %s %s has pods without the label %s=%s", [w.app, w.doc.kind, w.doc.metadata.name, k, v]) if {
+	some w in workloads
+	count({w.app, sprintf("%s/%s", [w.app, w.doc.metadata.name])} & unlabelled) == 0
+	some k, v in passed_on(w.app)
+	object.get(w.template, ["metadata", "labels", k], "") != v
+}
+
+# Kubernetes rejects a change to either field, so the next label change would fail the sync.
+deny contains sprintf("%s: %s %s has the label %s in a field that can't change", [w.app, w.doc.kind, w.doc.metadata.name, k]) if {
+	some w in workloads
+	some k, _ in passed_on(w.app)
+	some labels in immutable_labels(w.doc)
+	k in object.keys(labels)
+}
+
+immutable_labels(d) := array.concat(
+	[object.get(d, ["spec", "selector", "matchLabels"], {})],
+	[object.get(t, ["metadata", "labels"], {}) | some t in object.get(d, ["spec", "volumeClaimTemplates"], [])],
+)
+
+# A cluster label with such a key would cut the pods off from what selects them. Some charts, such as velero, also
+# select by the pod labels they're given, which always match.
+deny contains sprintf("%s: %s %s selects pods by %s; add it to reservedLabels", [name, d.kind, d.metadata.name, k]) if {
+	some name, docs in input.charts
+	some d in docs
+	some k in (object.keys(pod_selector(d)) - {k | some k, _ in passed_on(name)})
+	not contains(k, "/")
+	not k in input.reservedLabels
+}
+
+pod_selector(d) := object.get(d, ["spec", "selector"], {}) if d.kind == "Service"
+
+pod_selector(d) := object.get(d, ["spec", "selector", "matchLabels"], {}) if {
+	d.kind in {"Deployment", "StatefulSet", "DaemonSet", "PodDisruptionBudget", "PodMonitor"}
+}
+
+pod_selector(d) := object.get(d, ["spec", "podSelector", "matchLabels"], {}) if d.kind == "NetworkPolicy"

@@ -1,0 +1,32 @@
+# Labels that must fail the render (root.yass.yaml PlatformLabels).
+suite: labels rejected
+templates: [templates/applications.yaml]
+values: [../../examples/baremetal-minimal.yaml]
+set: { layer: core }
+tests:
+  - it: a key that charts select pods by is rejected
+    set: { labels: { app: mine } }
+    asserts:
+      - failedTemplate: { errorPattern: "labels.app is reserved" }
+  - it: so is one of Kubernetes' own
+    set: { components.cert-manager.labels: { app.kubernetes.io/name: mine } }
+    asserts:
+      - failedTemplate:
+          { errorPattern: "components.cert-manager.labels.app.kubernetes.io/name is reserved" }
+  - it: a value that isn't a string is rejected
+    set: { labels: { cost-center: 1234 } }
+    asserts:
+      - failedTemplate: { errorPattern: "labels.cost-center must be" }
+  - it: a value with a slash is rejected
+    set: { labels: { path: a/b } }
+    asserts:
+      - failedTemplate: { errorPattern: "labels.path must be" }
+  - it: labels that aren't a mapping are rejected
+    set: { labels: infra }
+    asserts:
+      - failedTemplate: { errorPattern: "labels must be a mapping" }
+  - it: an entry that follows another takes no labels
+    values: [../../examples/doks-complete.yaml]
+    set: { layer: platform, components.arc-runners: { labels: { owner: ci }, values: {} } }
+    asserts:
+      - failedTemplate: { errorPattern: "components.arc-runners takes only values" }

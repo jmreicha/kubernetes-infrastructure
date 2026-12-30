@@ -38,6 +38,12 @@ secretRefs:
 # Cilium does here: Service routing (kube-proxy or a replacement), LoadBalancer addresses, network policies, and node-to-node encryption.
 # externalCni: true
 
+### Labels
+
+# Added to everything installed, beside tier, category, provisioner, and repo. One component's `labels` win over these.
+labels:
+  env: homelab
+
 ### Components
 
 # Listing an opt-in component installs it; docs/catalog.md describes each. The Secrets named below come from
@@ -48,6 +54,7 @@ secretRefs:
 # - version: an exact chart version to run instead of the catalog's.
 # - monitor: true or false, if it can be monitored and a metrics stack is on.
 # - values: anything its chart accepts, merged over this project's values. A list replaces the whole list.
+# - labels: added to this component's objects and pods, over the top-level ones.
 # CI here checks only the catalog's versions and values, so check your own. See ADR 87.
 components:
   # Always installed: list one only to change it.

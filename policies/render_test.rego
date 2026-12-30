@@ -340,3 +340,70 @@ test_layer_root_without_its_objects_denied if {
 	some m in render.deny with input as object.union(good, {"apps": array.concat(good.apps, [root])})
 	contains(m, "root-platform: its objects are missing")
 }
+
+labelled(labels, docs) := object.union(good, {
+	"apps": [object.union(good.apps[0], {"metadata": object.union(good.apps[0].metadata, {"labels": object.union({"layer": "core"}, labels)})})],
+	"charts": {"cert-manager": docs},
+	"reservedLabels": ["app"],
+})
+
+workload(pod_labels, spec) := {
+	"kind": "StatefulSet", "metadata": {"name": "w"},
+	"spec": object.union({"template": {"metadata": {"labels": pod_labels}, "spec": {"containers": []}}}, spec),
+}
+
+test_labelled_pod_passes if {
+	count(render.deny) == 0 with input as labelled({"tier": "infra"}, [workload({"tier": "infra", "app": "x"}, {"selector": {"matchLabels": {"app": "x"}}})])
+}
+
+test_pod_without_its_label_denied if {
+	some m in render.deny with input as labelled({"tier": "infra"}, [workload({}, {})])
+	contains(m, "StatefulSet w has pods without the label tier=infra")
+}
+
+test_pod_with_another_value_denied if {
+	some m in render.deny with input as labelled({"tier": "infra"}, [workload({"tier": "other"}, {})])
+	contains(m, "StatefulSet w has pods without the label tier=infra")
+}
+
+test_cronjob_pod_without_its_labels_denied if {
+	job := {"kind": "CronJob", "metadata": {"name": "c"}, "spec": {"jobTemplate": {"spec": {"template": {"metadata": {}}}}}}
+	some m in render.deny with input as labelled({"tier": "infra"}, [job])
+	contains(m, "CronJob c has pods without the label")
+}
+
+test_workload_its_chart_cannot_label_passes if {
+	i := object.union(good, {
+		"apps": [object.union(good.apps[0], {"metadata": object.union(good.apps[0].metadata, {"name": "longhorn", "labels": {"layer": "core", "tier": "infra"}})})],
+		"charts": {"longhorn": [object.union(workload({}, {}), {"kind": "DaemonSet", "metadata": {"name": "longhorn-manager"}})]},
+	})
+	count(render.deny) == 0 with input as i
+}
+
+test_label_in_a_workload_selector_denied if {
+	some m in render.deny with input as labelled({"tier": "infra"}, [workload({"tier": "infra"}, {"selector": {"matchLabels": {"tier": "infra"}}})])
+	contains(m, "can't change")
+}
+
+test_label_in_a_volume_claim_template_denied if {
+	claims := {"volumeClaimTemplates": [{"metadata": {"labels": {"tier": "infra"}}}]}
+	some m in render.deny with input as labelled({"tier": "infra"}, [workload({"tier": "infra"}, claims)])
+	contains(m, "can't change")
+}
+
+test_unreserved_selector_key_denied if {
+	service := {"kind": "Service", "metadata": {"name": "s"}, "spec": {"selector": {"run": "x"}}}
+	some m in render.deny with input as labelled({}, [service])
+	contains(m, "selects pods by run; add it to reservedLabels")
+}
+
+# velero's PodMonitor selects by the pod labels it's given.
+test_selector_on_the_labels_we_pass_on_passes if {
+	monitor := {"kind": "PodMonitor", "metadata": {"name": "m"}, "spec": {"selector": {"matchLabels": {"tier": "infra"}}}}
+	count(render.deny) == 0 with input as labelled({"tier": "infra"}, [monitor])
+}
+
+test_prefixed_and_reserved_selector_keys_pass if {
+	service := {"kind": "Service", "metadata": {"name": "s"}, "spec": {"selector": {"app": "x", "app.kubernetes.io/name": "x"}}}
+	count(render.deny) == 0 with input as labelled({}, [service])
+}

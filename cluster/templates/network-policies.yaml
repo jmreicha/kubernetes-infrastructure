@@ -24,6 +24,8 @@ metadata:
   name: default-deny-ingress
   {{- end }}
   namespace: {{ $n }}
+  labels:
+    {{- include "apps.labels" (dict "root" $ "category" "networking") | nindent 4 }}
   annotations:
     argocd.argoproj.io/sync-wave: {{ add1 $wave | quote }}
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
@@ -63,6 +65,8 @@ kind: CiliumNetworkPolicy
 metadata:
   name: allow-agent-principal
   namespace: argocd
+  labels:
+    {{- include "apps.labels" (dict "root" $ "category" "networking") | nindent 4 }}
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:

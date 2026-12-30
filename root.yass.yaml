@@ -57,6 +57,7 @@ INVARIANT:
   - USES: GitOpsConventions
   - USES: Catalog
   - USES: CatalogRules
+  - USES: PlatformLabels
 ---
 design: GitOpsConventions
 type: constraint
@@ -107,7 +108,7 @@ content: |
     and refresh=true;
     syncOptions CreateNamespace=true and ServerSideApply=true;
     finalizer resources-finalizer.argocd.argoproj.io;
-    label layer=<layer>.
+    label layer=<layer>, and the labels in PlatformLabels.
 
   Sync waves (argocd.argoproj.io/sync-wave)
     -1  AppProjects
@@ -209,6 +210,32 @@ content:
   victoria-metrics-k8s-stack:   { chart: victoria-metrics-k8s-stack,          repoURL: https://victoriametrics.github.io/helm-charts,                                 namespace: monitoring,           layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability, install: "opt-in",                                                   about: "Metrics and alerting on VictoriaMetrics" }
   victoria-traces:              { chart: victoria-traces-single,              repoURL: https://victoriametrics.github.io/helm-charts,                                 namespace: monitoring,           layer: core,      providers: "eks,baremetal,doks", wave: 2, category: observability, install: "opt-in",                                                   about: "Trace storage" }
   zot:                          { chart: zot,                                 repoURL: https://zotregistry.dev/helm-charts,                                           namespace: zot,                  layer: core,      providers: "baremetal",          wave: 2, category: system,        install: "opt-in",                                                   about: "Pull-through registry cache" }
+---
+design: PlatformLabels
+type: constraint
+content: |
+  Labels that say what an object is for and where its config lives:
+    tier         infra
+    category     the entry's category in the Catalog
+    provisioner  argocd
+    repo         the repository name and path of the cluster values file, with a dot for each slash, such as
+                 infra-live.clusters.homelab.platform.yaml; a value over 63 characters loses its first folders
+  The cluster values' `labels` are added to these, then the `labels` of the component's entry in `components`, or
+  of the entry it follows. The last one to set a key wins.
+
+  They are set on:
+    every Application, AppProject, and other object the cluster/ chart renders. One that belongs to no
+    Catalog entry carries no category.
+    every namespace a Catalog entry deploys into, without the labels of a single component. A namespace carries a
+    category only when all the entries that deploy into it have the same one.
+    the objects and pods of each chart, through the chart values its entry names in `labelValues` in
+    cluster/values.yaml. The cluster's `values` for that chart win over them.
+  Every pod template a chart renders carries them, except those of a chart that has no value for it, which
+  policies/render.rego lists. None of them is ever in a workload's selector or volume claim templates, because
+  Kubernetes doesn't allow changing those.
+
+  Reserved keys, which the cluster values can't set: those in `reservedLabels` in cluster/values.yaml, which charts
+  select pods by or this project sets, and any key under kubernetes.io, k8s.io, helm.sh, or argoproj.io.
 ---
 design: CatalogRules
 type: constraint

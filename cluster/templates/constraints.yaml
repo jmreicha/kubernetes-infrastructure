@@ -14,6 +14,8 @@ apiVersion: constraints.gatekeeper.sh/v1beta1
 kind: {{ .kind }}
 metadata:
   name: {{ .name }}
+  labels:
+    {{- include "apps.labels" (dict "root" $ "category" "security") | nindent 4 }}
   annotations:
     argocd.argoproj.io/sync-wave: "3"
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true

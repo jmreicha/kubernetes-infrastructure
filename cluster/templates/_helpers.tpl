@@ -25,12 +25,13 @@
 {{- if not (kindIs "map" $c) -}}
 {{- fail (printf "components.%s must be a mapping; write {} when there is nothing to set" $name) -}}
 {{- end -}}
-{{- if and $e.follows (or (hasKey $c "version") (hasKey $c "monitor") (not (hasKey $c "values"))) -}}
-{{- fail (printf "components.%s takes only values; set version and monitor on components.%s" $name $e.follows) -}}
+{{- if and $e.follows (or (hasKey $c "version") (hasKey $c "monitor") (hasKey $c "labels") (not (hasKey $c "values"))) -}}
+{{- fail (printf "components.%s takes only values; set version, monitor, and labels on components.%s" $name $e.follows) -}}
 {{- end -}}
-{{- if not (or $e.optIn (hasKey $c "version") (hasKey $c "monitor") (hasKey $c "values")) -}}
-{{- fail (printf "components.%s changes nothing, because it isn't opt-in; set its version, monitor, or values, or remove it" $name) -}}
+{{- if not (or $e.optIn (hasKey $c "version") (hasKey $c "monitor") (hasKey $c "values") (hasKey $c "labels")) -}}
+{{- fail (printf "components.%s changes nothing, because it isn't opt-in; set its version, monitor, values, or labels, or remove it" $name) -}}
 {{- end -}}
+{{- if hasKey $c "labels" }}{{ include "apps.checkLabels" (dict "labels" $c.labels "at" (printf "components.%s.labels" $name) "root" $) }}{{ end -}}
 {{- if hasKey $c "values" -}}
 {{- if $e.kustomize }}{{ fail (printf "components.%s takes no values, because it isn't a Helm chart" $name) }}{{ end -}}
 {{- if not (kindIs "map" $c.values) }}{{ fail (printf "components.%s.values must be a mapping of the chart's values" $name) }}{{ end -}}
@@ -43,6 +44,7 @@
 {{- end -}}
 {{- end -}}
 {{- end -}}
+{{- include "apps.checkLabels" (dict "labels" $v.labels "at" "labels" "root" $) -}}
 {{- if not (kindIs "bool" $v.externalCni) }}{{ fail "externalCni must be true or false" }}{{ end -}}
 {{- if and $v.externalCni (eq $v.provider "doks") -}}
 {{- fail "externalCni is not allowed on doks; DigitalOcean manages the CNI there" -}}
@@ -114,6 +116,53 @@
 {{- define "apps.version" -}}
 {{- $c := get .root.Values.components (.entry.follows | default .entry.name) | default dict -}}
 {{- $c.version | default .entry.version -}}
+{{- end -}}
+
+{{/* Fails on labels Kubernetes would reject, or that would change which pods a chart selects (PlatformLabels). */}}
+{{- define "apps.checkLabels" -}}
+{{- if not (kindIs "map" .labels) }}{{ fail (printf "%s must be a mapping of label keys to strings" .at) }}{{ end -}}
+{{- $name := "[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?" -}}
+{{- range $key, $val := .labels -}}
+{{- if or (has $key $.root.Values.reservedLabels) (regexMatch "^([^/]*[.])?(kubernetes[.]io|k8s[.]io|helm[.]sh|argoproj[.]io)/" $key) -}}
+{{- fail (printf "%s.%s is reserved: charts select pods by it, or this platform sets it" $.at $key) -}}
+{{- end -}}
+{{- if not (regexMatch (printf "^([a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?/)?%s$" $name) $key) }}{{ fail (printf "%s.%s is not a valid label key" $.at $key) }}{{ end -}}
+{{- if not (and (kindIs "string" $val) (regexMatch (printf "^%s$" $name) (toString $val))) -}}
+{{- fail (printf "%s.%s must be a string of up to 63 letters, digits, dashes, underscores, and dots, starting and ending with a letter or digit" $.at $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/* The repo and path of the cluster's values file, dotted because a label value can't hold a slash. */}}
+{{- define "apps.repoLabel" -}}
+{{- with .Values.clusterValuesFile -}}
+{{- $url := ($.Values.valuesRepo | default dict).url | default $.Values.gitRepo -}}
+{{- $path := regexReplaceAll "[^A-Za-z0-9._-]" (printf "%s.%s" (base $url | trimSuffix ".git") (replace "/" "." .)) "-" -}}
+{{- if gt (len $path) 63 }}{{ $path = regexReplaceAll "^[^.]*[.]" (trunc -63 $path) "" }}{{ end -}}
+{{- trimAll "._-" $path -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Labels for everything installed (PlatformLabels): the defaults, the cluster's, then the entry's own.
+     Takes root, and optionally category and entry. */}}
+{{- define "apps.labels" -}}
+{{- $v := .root.Values -}}
+{{- $labels := dict "tier" "infra" "provisioner" "argocd" -}}
+{{- with .category }}{{ $_ := set $labels "category" . }}{{ end -}}
+{{- with include "apps.repoLabel" .root }}{{ $_ := set $labels "repo" . }}{{ end -}}
+{{- $labels = mergeOverwrite $labels (deepCopy $v.labels) -}}
+{{- with .entry -}}
+{{- $labels = mergeOverwrite $labels (deepCopy ((get $v.components (.follows | default .name) | default dict).labels | default dict)) -}}
+{{- end -}}
+{{- toYaml $labels -}}
+{{- end -}}
+
+{{/* A namespace's category: only when every entry that deploys into it has the same one, installed or not, so
+     Applications that share a namespace never disagree. */}}
+{{- define "apps.namespaceCategory" -}}
+{{- $found := list -}}
+{{- range .root.Values.catalog }}{{ if eq .namespace $.ns }}{{ $found = append $found .category | uniq }}{{ end }}{{ end -}}
+{{- if eq (len $found) 1 }}{{ first $found }}{{ end -}}
 {{- end -}}
 
 {{/* Sync options, retry, and finalizer shared by every Application (GitOpsConventions). */}}
