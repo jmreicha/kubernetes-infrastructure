@@ -1496,7 +1496,7 @@ catalog:
   - name: reloader
     chart: reloader
     repoURL: https://stakater.github.io/stakater-charts
-    version: 2.2.18
+    version: 2.2.21
     namespace: reloader
     layer: platform
     optIn: true
