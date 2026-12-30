@@ -78,26 +78,42 @@ replacedKeys:
   nfs: move its settings to components.csi-driver-nfs
   democraticCsi: move its settings to components.democratic-csi
 
-# Label keys a cluster can't set: charts select pods by them, or the chart sets them on Applications.
+# Label keys a cluster can't set: charts select pods by them or set them, or this chart or Kubernetes does.
 reservedLabels:
   [
     alertmanager,
     app,
+    cdi.kubevirt.io,
     chart,
     component,
     control-plane,
+    controller-uid,
+    grafana_dashboard,
+    group,
     heritage,
+    job-name,
+    jobLabel,
     k8s-app,
     kubevirt.io,
     layer,
+    longhorn-manager,
     monitored,
     name,
     openbao-active,
+    openbao-internal,
+    operator,
     operator.cdi.kubevirt.io,
+    operator.kubevirt.io,
+    prometheus,
+    prometheus.cdi.kubevirt.io,
+    prometheus.kubevirt.io,
     provider,
     release,
+    role,
     self-monitor,
+    storage-backend,
     type,
+    version,
   ]
 
 # Upstream registries the pull-through cache (zot) mirrors, by host.

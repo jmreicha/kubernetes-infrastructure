@@ -53,7 +53,8 @@ components:
 
 ## Label what the platform installs
 
-Everything installed carries these labels, down to the pods:
+The platform's pods, namespaces, and Applications carry these labels. So do a chart's other objects, where the chart has a
+setting for them:
 
 - `tier: infra`
 - `category`: `storage`, `compute`, `security`, `networking`, `observability`, `data`, or `system`
@@ -76,8 +77,11 @@ components:
       owner: observability
 ```
 
-Values have to be strings, so quote numbers. Keys that charts select pods by, such as `app` and `component`, are
-rejected.
+Values have to be strings, so quote numbers. Keys that charts already use, such as `app`, `component`, and
+`role`, are rejected.
+
+OpenBao's pods don't restart on their own, so they keep their old labels until you delete them, one at a time. Unseal each
+one, if yours don't unseal themselves, before you delete the next.
 
 To list what's running for security:
 
@@ -86,7 +90,8 @@ kubectl get pods --all-namespaces --selector tier=infra,category=security
 ```
 
 The pods of `longhorn`, `kubevirt`, `cdi`, `openeverest`, and `argocd-agent` don't carry the labels, because their charts
-have no setting for it. Their Applications and namespaces do. See
+have no setting for it. Their Applications and namespaces do. The same goes for one helper each in `rook` (the CSI
+operator) and `openeverest` (the preflight Job). See
 [ADR 100](adr/0100-label-everything-the-platform-installs.md).
 
 ## Remove a component

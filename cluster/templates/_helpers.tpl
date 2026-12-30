@@ -118,15 +118,16 @@
 {{- $c.version | default .entry.version -}}
 {{- end -}}
 
-{{/* Fails on labels Kubernetes would reject, or that would change which pods a chart selects (PlatformLabels). */}}
+{{/* Fails on labels Kubernetes would reject, or that a chart sets or selects pods by (PlatformLabels). */}}
 {{- define "apps.checkLabels" -}}
 {{- if not (kindIs "map" .labels) }}{{ fail (printf "%s must be a mapping of label keys to strings" .at) }}{{ end -}}
 {{- $name := "[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?" -}}
+{{- $word := "[a-z0-9]([-a-z0-9]*[a-z0-9])?" -}}
 {{- range $key, $val := .labels -}}
 {{- if or (has $key $.root.Values.reservedLabels) (regexMatch "^([^/]*[.])?(kubernetes[.]io|k8s[.]io|helm[.]sh|argoproj[.]io)/" $key) -}}
-{{- fail (printf "%s.%s is reserved: charts select pods by it, or this platform sets it" $.at $key) -}}
+{{- fail (printf "%s.%s is reserved: charts or this platform set it" $.at $key) -}}
 {{- end -}}
-{{- if not (regexMatch (printf "^([a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?/)?%s$" $name) $key) }}{{ fail (printf "%s.%s is not a valid label key" $.at $key) }}{{ end -}}
+{{- if or (gt (len (splitList "/" $key | first)) 253) (not (regexMatch (printf "^(%s([.]%s)*/)?%s$" $word $word $name) $key)) }}{{ fail (printf "%s.%s is not a valid label key" $.at $key) }}{{ end -}}
 {{- if not (and (kindIs "string" $val) (regexMatch (printf "^%s$" $name) (toString $val))) -}}
 {{- fail (printf "%s.%s must be a string of up to 63 letters, digits, dashes, underscores, and dots, starting and ending with a letter or digit" $.at $key) -}}
 {{- end -}}
@@ -138,8 +139,7 @@
 {{- with .Values.clusterValuesFile -}}
 {{- $url := ($.Values.valuesRepo | default dict).url | default $.Values.gitRepo -}}
 {{- $path := regexReplaceAll "[^A-Za-z0-9._-]" (printf "%s.%s" (base $url | trimSuffix ".git") (replace "/" "." .)) "-" -}}
-{{- if gt (len $path) 63 }}{{ $path = regexReplaceAll "^[^.]*[.]" (trunc -63 $path) "" }}{{ end -}}
-{{- trimAll "._-" $path -}}
+{{- trunc -63 $path | trimAll "._-" -}}
 {{- end -}}
 {{- end -}}
 

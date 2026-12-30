@@ -228,7 +228,7 @@ deny contains sprintf("components.%s.labels must be a mapping of label keys to s
 	not is_object(c.labels)
 }
 
-deny contains sprintf("%s.%s is reserved: charts select pods by it, or this platform sets it", [at, key]) if {
+deny contains sprintf("%s.%s is reserved: charts or this platform set it", [at, key]) if {
 	some at, labels in label_sets
 	some key, _ in labels
 	reserved_label(key)
@@ -241,7 +241,15 @@ reserved_label(key) if regex.match(`^([^/]*[.])?(kubernetes[.]io|k8s[.]io|helm[.
 deny contains sprintf("%s.%s is not a valid label key", [at, key]) if {
 	some at, labels in label_sets
 	some key, _ in labels
-	not regex.match(`^([a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$`, key)
+	not valid_label_key(key)
+}
+
+valid_label_key(key) if {
+	count(split(key, "/")[0]) <= 253
+	regex.match(
+		`^([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$`,
+		key,
+	)
 }
 
 label_value_rule := concat(" ", [

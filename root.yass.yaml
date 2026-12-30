@@ -219,7 +219,7 @@ content: |
     category     the entry's category in the Catalog
     provisioner  argocd
     repo         the repository name and path of the cluster values file, with a dot for each slash, such as
-                 infra-live.clusters.homelab.platform.yaml; a value over 63 characters loses its first folders
+                 infra-live.clusters.homelab.platform.yaml; a value over 63 characters keeps its last 63
   The cluster values' `labels` are added to these, then the `labels` of the component's entry in `components`, or
   of the entry it follows. The last one to set a key wins.
 
@@ -228,14 +228,14 @@ content: |
     Catalog entry carries no category.
     every namespace a Catalog entry deploys into, without the labels of a single component. A namespace carries a
     category only when all the entries that deploy into it have the same one.
-    the objects and pods of each chart, through the chart values its entry names in `labelValues` in
+    the pods of each chart, and its objects where the chart allows, through the chart values its entry names in `labelValues` in
     cluster/values.yaml. The cluster's `values` for that chart win over them.
   Every pod template a chart renders carries them, except those of a chart that has no value for it, which
   policies/render.rego lists. None of them is ever in a workload's selector or volume claim templates, because
   Kubernetes doesn't allow changing those.
 
   Reserved keys, which the cluster values can't set: those in `reservedLabels` in cluster/values.yaml, which charts
-  select pods by or this project sets, and any key under kubernetes.io, k8s.io, helm.sh, or argoproj.io.
+  select pods by or set themselves, or this project or Kubernetes sets, and any key under kubernetes.io, k8s.io, helm.sh, or argoproj.io.
 ---
 design: CatalogRules
 type: constraint

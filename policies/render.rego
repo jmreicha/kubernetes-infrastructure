@@ -374,3 +374,18 @@ pod_selector(d) := object.get(d, ["spec", "selector", "matchLabels"], {}) if {
 }
 
 pod_selector(d) := object.get(d, ["spec", "podSelector", "matchLabels"], {}) if d.kind == "NetworkPolicy"
+
+# A cluster label with such a key would replace the chart's, or render twice.
+deny contains sprintf("%s: %s %s sets the label %s; add it to reservedLabels", [name, d.kind, d.metadata.name, k]) if {
+	some name, docs in input.charts
+	some d in docs
+	some k in (own_label_keys(d) - {k | some k, _ in passed_on(name)})
+	not contains(k, "/")
+	not k in input.reservedLabels
+}
+
+own_label_keys(d) := object.keys(object.get(d.metadata, "labels", {})) | pod_label_keys(d)
+
+pod_label_keys(d) := object.keys(object.get(pod_template(d), ["metadata", "labels"], {})) if {
+	d.kind in {"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"}
+} else := set()

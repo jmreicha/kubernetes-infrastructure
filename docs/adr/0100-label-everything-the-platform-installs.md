@@ -42,10 +42,11 @@ dots replace them.
 
 ### Consequences
 
-- Good, because one label selector finds everything the platform runs, or everything in one category.
+- Good, because one label selector finds the platform's pods, or those of one category.
 - Good, because the render tier fails when a chart update stops labeling its pods, or puts a label in a selector.
 - Bad, because the release that adds this restarts most of the platform's pods, Cilium's included. So does any later
   change to the cluster's labels, or a move of its values file.
 - Bad, because longhorn, kubevirt, cdi, openeverest, and argocd-agent have no value for pod labels. Only their
-  Applications and namespaces carry them.
+  Applications and namespaces carry them. Some other charts label their pods but not the Deployment around them.
+- Bad, because OpenBao's pods take new labels only once someone deletes them, since its chart never restarts them.
 - Bad, because a new entry needs its `labelValues` worked out by hand.

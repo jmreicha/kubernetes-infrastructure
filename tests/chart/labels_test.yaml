@@ -34,7 +34,7 @@ tests:
     documentSelector: { path: metadata.name, value: cert-manager }
     asserts:
       - equal: { path: metadata.labels.repo, value: infra-live.k8s.homelab.platform.yaml }
-  - it: a long repo path loses its first folders
+  - it: a long repo path keeps its end
     template: templates/applications.yaml
     set:
       clusterValuesFile: environments/production/us-west-2/kubernetes/clusters/homelab/platform.yaml
@@ -43,6 +43,17 @@ tests:
       - equal:
           path: metadata.labels.repo
           value: production.us-west-2.kubernetes.clusters.homelab.platform.yaml
+  - it: a long cluster name isn't dropped from the repo path
+    template: templates/applications.yaml
+    set:
+      clusterValuesFile: k8s/production-us-west-2-customer-facing-workloads-primary/platform.yaml
+    documentSelector: { path: metadata.name, value: cert-manager }
+    asserts:
+      - matchRegex:
+          {
+            path: metadata.labels.repo,
+            pattern: "^[a-z0-9].*customer-facing-workloads-primary[.]platform[.]yaml$",
+          }
   - it: a chart gets the labels through its own values
     template: templates/applications.yaml
     documentSelector: { path: metadata.name, value: cert-manager }

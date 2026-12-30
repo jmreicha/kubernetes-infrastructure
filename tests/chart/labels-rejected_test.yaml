@@ -30,3 +30,19 @@ tests:
     set: { layer: platform, components.arc-runners: { labels: { owner: ci }, values: {} } }
     asserts:
       - failedTemplate: { errorPattern: "components.arc-runners takes only values" }
+  - it: a key that a chart writes itself is rejected
+    set: { labels: { role: mine } }
+    asserts:
+      - failedTemplate: { errorPattern: "labels.role is reserved" }
+  - it: so is the one Kubernetes puts on a Job's pods
+    set: { labels: { job-name: mine } }
+    asserts:
+      - failedTemplate: { errorPattern: "labels.job-name is reserved" }
+  - it: a key whose prefix isn't a DNS name is rejected
+    set: { labels: { a..b/team: mine } }
+    asserts:
+      - failedTemplate: { errorPattern: "is not a valid label key" }
+  - it: a dash next to a dot in the prefix is rejected too
+    set: { labels: { a.-b/team: mine } }
+    asserts:
+      - failedTemplate: { errorPattern: "is not a valid label key" }

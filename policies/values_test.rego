@@ -456,6 +456,8 @@ test_bad_labels_denied if {
 		{"path": "a/b"}: "labels.path must be a string",
 		{"empty": ""}: "labels.empty must be a string",
 		{"-bad": "x"}: "labels.-bad is not a valid label key",
+		{"a..b/x": "x"}: "labels.a..b/x is not a valid label key",
+		{"a.-b/x": "x"}: "labels.a.-b/x is not a valid label key",
 	} {
 		some top in values.deny with data.catalog as catalog with data.reservedLabels as ["app"]
 			with input as object.union(base_bm, {"labels": labels})

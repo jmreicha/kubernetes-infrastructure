@@ -407,3 +407,14 @@ test_prefixed_and_reserved_selector_keys_pass if {
 	service := {"kind": "Service", "metadata": {"name": "s"}, "spec": {"selector": {"app": "x", "app.kubernetes.io/name": "x"}}}
 	count(render.deny) == 0 with input as labelled({}, [service])
 }
+
+test_unreserved_key_a_chart_writes_denied if {
+	cm := {"kind": "ConfigMap", "metadata": {"name": "c", "labels": {"role": "x"}}}
+	some m in render.deny with input as labelled({}, [cm])
+	contains(m, "ConfigMap c sets the label role; add it to reservedLabels")
+}
+
+test_unreserved_pod_key_a_chart_writes_denied if {
+	some m in render.deny with input as labelled({"tier": "infra"}, [workload({"tier": "infra", "role": "x"}, {})])
+	contains(m, "StatefulSet w sets the label role; add it to reservedLabels")
+}
