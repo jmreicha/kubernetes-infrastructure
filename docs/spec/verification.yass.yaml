@@ -34,6 +34,7 @@ RETURN:
   - WHEN: either application version can't be read as a version number and the two differ
     MUST: fail that check too
   - MUST: "keep `Chart app versions` out of `Lint/Test`, so a person can merge the update"
+  - MUST: "fail when a registry has no linux/amd64 image for a tag that `cluster/values.yaml` pins under a Renovate docker comment, showing the registry's error"
   - MUST: offer an end-to-end run on demand, outside the pull request checks
     SEE: Verification.E2e
   - MUST: "on a push to main that passes `Lint/Test`, tag the next version from conventional commits and publish a GitHub release, without committing to main"

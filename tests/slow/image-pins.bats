@@ -5,13 +5,17 @@
   # The line under each renovate comment holds the tag, alone or after the image name.
   pins=$(awk '/renovate: datasource=docker/ { sub(/.*depName=/, ""); image=$1; getline; sub(/.*:[ ]*/, ""); print image ":" $1 }' cluster/values.yaml | sort -u)
   [ -n "$pins" ]
-  missing=()
+  failed=()
   for image in $pins; do
-    docker manifest inspect "$image" 2>/dev/null | jq -e '[.manifests[]?.platform | select(.os == "linux" and .architecture == "amd64")] | length > 0' >/dev/null \
-      || missing+=("$image")
+    # An unpublished tag and a registry that's down or rate limiting both fail, so keep the reason.
+    if ! manifest=$(docker manifest inspect "$image" 2>&1); then
+      failed+=("$image: $manifest")
+    elif ! jq -e '[.manifests[]?.platform | select(.os == "linux" and .architecture == "amd64")] | length > 0' <<<"$manifest" >/dev/null; then
+      failed+=("$image: no linux/amd64 image")
+    fi
   done
-  [ ${#missing[@]} -eq 0 ] || {
-    echo "not published for linux/amd64: ${missing[*]}"
+  [ ${#failed[@]} -eq 0 ] || {
+    printf '%s\n' "${failed[@]}"
     false
   }
 }

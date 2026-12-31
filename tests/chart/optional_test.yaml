@@ -491,10 +491,7 @@ tests:
           { path: spec.source.helm.valuesObject.driver.config.driver, value: freenas-api-iscsi }
       - equal: { path: spec.source.helm.valuesObject.node.hostPID, value: true }
       - equal:
-          {
-            path: spec.source.helm.valuesObject.node.driver.iscsiDirHostPath,
-            value: /usr/local/etc/iscsi,
-          }
+          { path: spec.source.helm.valuesObject.node.driver.iscsiDirHostPath, value: /var/iscsi }
       - equal: { path: "spec.source.helm.valuesObject.storageClasses[0].name", value: iscsi }
       - equal:
           { path: "spec.source.helm.valuesObject.storageClasses[0].defaultClass", value: false }

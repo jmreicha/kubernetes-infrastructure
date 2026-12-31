@@ -93,7 +93,7 @@ An unknown name is rejected, and so is a required one with nothing to change. A 
   `iscsi` StorageClass against TrueNAS, a ZFS host, or Synology; its `driver` names the
   driver, and the Secret `democratic-csi-driver-config` holds its whole config. `truenas-csi`, TrueNAS's own driver, adds a non-default
   `truenas-iscsi` StorageClass on TrueNAS 25.10 or newer; it takes the API's `url` and a `pool`, and reads the API key from the
-  Secret `truenas-csi`. For a self-signed certificate, set `values.truenas.caBundle` to its CA. Both iSCSI drivers need the
+  Secret `truenas-csi`. It checks the certificate: give TrueNAS one issued for the host in `url`, with `values.truenas.caBundle` for a private CA, or set `values.truenas.insecureSkipTLS`. The one TrueNAS ships with is only for `localhost`. Both iSCSI drivers need the
   Talos `iscsi-tools` extension. See ADR 101.
 - **Volume snapshots.** `snapshot-controller` owns the snapshot CRDs, which stay if you remove it. Only `velero` installs a VolumeSnapshotClass; otherwise add one for the driver in use.
   local-path-provisioner volumes can't be snapshotted. See ADR 72.

@@ -36,6 +36,7 @@ that fail to attach or detach after a stale iSCSI lock or a stray file. Version 
 ### Consequences
 
 - Good, because TrueNAS clusters can use the driver its vendor maintains.
-- Good, because trying it doesn't disturb volumes on democratic-csi.
+- Good, because a cluster can try it on new volumes, and leave the ones on democratic-csi where they are.
 - Bad, because there are two iSCSI drivers to keep up to date.
+- Bad, because both use the node's own iSCSI tools, so a stuck lock there could block both.
 - Bad, because volumes don't move between the drivers; changing driver means copying the data.

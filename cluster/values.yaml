@@ -482,7 +482,8 @@ catalog:
               value: nsenter
             - name: ISCSIADM_HOST_PATH
               value: /usr/local/sbin/iscsiadm
-          iscsiDirHostPath: /usr/local/etc/iscsi
+          # The chart mounts this folder, but the host's iscsiadm doesn't use it. On Talos only /var is writable.
+          iscsiDirHostPath: /var/iscsi
           iscsiDirHostPathType: ""
 
   # iSCSI through TrueNAS's own driver, for 25.10 or newer; the API key comes from the config folder.
