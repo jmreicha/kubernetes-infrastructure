@@ -90,17 +90,18 @@ The **Installed** column says what puts a component on a cluster:
 
 ## Storage
 
-| Component                | What it does                                   | Installed                                                                                | Layer    | Providers       |
-| ------------------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------- | -------- | --------------- |
-| `aws-ebs-csi-driver`     | EBS volumes and the default StorageClass       | Always                                                                                   | core     | EKS             |
-| `csi-driver-nfs`         | NFS volumes, next to the default storage       | Opt-in                                                                                   | core     | bare metal      |
-| `democratic-csi`         | iSCSI volumes, next to the default storage     | Opt-in                                                                                   | core     | bare metal      |
-| `local-path-provisioner` | Default storage, node-local and not replicated | Opt-in                                                                                   | core     | bare metal      |
-| `longhorn`               | Default storage, replicated                    | Opt-in                                                                                   | core     | bare metal      |
-| `rook`                   | Default storage, on Rook Ceph                  | Opt-in                                                                                   | core     | bare metal      |
-| `rook-ceph-cluster`      | The Ceph cluster Rook runs                     | With `rook`                                                                              | core     | bare metal      |
-| `snapshot-controller`    | Volume snapshots                               | Opt-in, or with `csi-driver-nfs` or `democratic-csi` or `longhorn` or `rook` or `velero` | core     | EKS, bare metal |
-| `velero`                 | Backups to S3-compatible storage               | Opt-in                                                                                   | platform | All             |
+| Component                | What it does                                          | Installed                                                                                                 | Layer    | Providers       |
+| ------------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------- | --------------- |
+| `aws-ebs-csi-driver`     | EBS volumes and the default StorageClass              | Always                                                                                                    | core     | EKS             |
+| `csi-driver-nfs`         | NFS volumes, next to the default storage              | Opt-in                                                                                                    | core     | bare metal      |
+| `democratic-csi`         | iSCSI volumes, next to the default storage            | Opt-in                                                                                                    | core     | bare metal      |
+| `local-path-provisioner` | Default storage, node-local and not replicated        | Opt-in                                                                                                    | core     | bare metal      |
+| `longhorn`               | Default storage, replicated                           | Opt-in                                                                                                    | core     | bare metal      |
+| `rook`                   | Default storage, on Rook Ceph                         | Opt-in                                                                                                    | core     | bare metal      |
+| `rook-ceph-cluster`      | The Ceph cluster Rook runs                            | With `rook`                                                                                               | core     | bare metal      |
+| `snapshot-controller`    | Volume snapshots                                      | Opt-in, or with `csi-driver-nfs` or `democratic-csi` or `longhorn` or `rook` or `truenas-csi` or `velero` | core     | EKS, bare metal |
+| `truenas-csi`            | iSCSI volumes on TrueNAS, next to the default storage | Opt-in                                                                                                    | core     | bare metal      |
+| `velero`                 | Backups to S3-compatible storage                      | Opt-in                                                                                                    | platform | All             |
 
 ## System
 

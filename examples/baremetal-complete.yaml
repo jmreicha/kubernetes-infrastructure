@@ -96,6 +96,9 @@ components:
   democratic-csi: # StorageClass iscsi; needs its Secret and the Talos extension iscsi-tools
     # Such as freenas-api-iscsi or zfs-generic-iscsi. The rest is in the Secret democratic-csi-driver-config.
     driver: freenas-api-iscsi
+  truenas-csi: # StorageClass truenas-iscsi, on TrueNAS's own driver; needs its Secret and the Talos extension iscsi-tools
+    url: wss://truenas.lab.example.com
+    pool: tank # the ZFS pool volumes go on
 
   # Pull-through registry cache.
   zot:

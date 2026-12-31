@@ -59,6 +59,9 @@ INPUT:
   - WHEN: democratic-csi is enabled and the Catalog offers it for the provider
     USES: ../../root@Catalog
     MUST: "carry `driver` in its `components` entry, the democratic-csi driver name such as `freenas-api-iscsi`"
+  - WHEN: truenas-csi is enabled and the Catalog offers it for the provider
+    USES: ../../root@Catalog
+    MUST: "carry `url`, the `wss://` address of the TrueNAS API, and `pool`, the ZFS pool volumes go on, in its `components` entry"
   - WHEN: authentik is enabled
     MUST: "carry `postgresHost` (string) in its `components` entry, optionally `postgresPort` (number, default 5432)"
   - WHEN: keycloak is enabled

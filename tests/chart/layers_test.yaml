@@ -196,12 +196,12 @@ tests:
       layer: platform
     asserts:
       - hasDocuments: { count: 0 }
-  - it: baremetal-complete core layer renders exactly 26 Applications
+  - it: baremetal-complete core layer renders exactly 27 Applications
     values: [../../examples/baremetal-complete.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 26 }
+      - hasDocuments: { count: 27 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-logs, any: true }
       - containsDocument:
@@ -233,6 +233,8 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: csi-driver-nfs, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: democratic-csi, any: true }
+      - containsDocument:
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: truenas-csi, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: zot, any: true }
       - containsDocument:
