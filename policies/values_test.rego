@@ -305,7 +305,7 @@ catalog := array.concat(
 	]],
 	[
 		on_baremetal("kubevirt"), on_baremetal("cdi"), on_baremetal("zot"), on_baremetal("csi-driver-nfs"),
-		on_baremetal("democratic-csi"), on_baremetal("rook"),
+		on_baremetal("democratic-csi"), on_baremetal("rook"), on_baremetal("truenas-csi"),
 		object.union(on_baremetal("local-path-provisioner"), {"path": "deploy/chart"}),
 		object.union(opt_in("keda"), {"monitor": "x: 1"}),
 		object.union(opt_in("cilium"), {"providers": ["eks", "baremetal"], "requiredValues": {"eks": ["k8sServiceHost"]}, "neverBlank": ["k8sServiceHost", "k8sServicePort"]}),
@@ -335,12 +335,22 @@ configured := {
 	"democratic-csi": {"driver": "freenas-api-iscsi"},
 	"keycloak": {"postgresHost": "db", "postgresPort": 25060},
 	"oauth2-proxy": {"issuerUrl": "https://auth.example.com/"},
+	"truenas-csi": {"url": "wss://nas.example.com", "pool": "tank"},
 	"velero": {"bucket": "b", "region": "us-west-2"},
 	"zot": {"ip": "10.0.0.5"},
 }
 
 test_configured_components_pass if {
 	count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_bm, object.union(configured, {"longhorn": {}}))
+}
+
+# The driver only speaks the WebSocket API, and ws:// would send the API key in the clear.
+test_truenas_url_must_be_wss if {
+	every u in ["https://nas.example.com", "ws://nas.example.com", "nas.example.com"] {
+		d := values.deny with data.catalog as catalog
+			with input as with_components(base_bm, {"longhorn": {}, "truenas-csi": {"url": u, "pool": "tank"}})
+		"components.truenas-csi.url must be a wss URL" in d
+	}
 }
 
 test_optional_settings_pass if {
@@ -356,11 +366,12 @@ test_each_component_needs_its_settings if {
 		"csi-driver-nfs needs server, a string", "csi-driver-nfs needs share, a string",
 		"democratic-csi needs driver, a string", "keycloak needs postgresHost, a string",
 		"oauth2-proxy needs issuerUrl, a string", "velero needs bucket, a string",
+		"truenas-csi needs url, a wss URL", "truenas-csi needs pool, a string",
 		"velero needs region, a string", "zot needs ip, a string",
 	] {
 		sprintf("components.%s", [m]) in d
 	}
-	count(d) == 12
+	count(d) == 14
 }
 
 test_settings_shape_checked if {

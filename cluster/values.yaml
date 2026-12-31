@@ -133,6 +133,7 @@ privilegedNamespaces:
     longhorn-system,
     rook-ceph,
     democratic-csi,
+    truenas-csi,
     local-path-storage,
     kubevirt,
     cdi,
@@ -341,7 +342,7 @@ catalog:
     namespace: kube-system
     layer: core
     optIn: true
-    installWith: [csi-driver-nfs, democratic-csi, longhorn, rook, velero]
+    installWith: [csi-driver-nfs, democratic-csi, longhorn, rook, truenas-csi, velero]
     providers: [eks, baremetal]
     wave: 1
     category: storage
@@ -468,14 +469,14 @@ catalog:
         driver:
           image:
             # renovate: datasource=docker depName=ghcr.io/democratic-csi/democratic-csi
-            tag: v1.1.0
+            tag: v1.9.5
       # Talos: iscsiadm runs on the host through nsenter (needs the iscsi-tools extension).
       node:
         hostPID: true
         driver:
           image:
             # renovate: datasource=docker depName=ghcr.io/democratic-csi/democratic-csi
-            tag: v1.1.0
+            tag: v1.9.5
           extraEnv:
             - name: ISCSIADM_HOST_STRATEGY
               value: nsenter
@@ -483,6 +484,38 @@ catalog:
               value: /usr/local/sbin/iscsiadm
           iscsiDirHostPath: /usr/local/etc/iscsi
           iscsiDirHostPathType: ""
+
+  # iSCSI through TrueNAS's own driver, for 25.10 or newer; the API key comes from the config folder.
+  - name: truenas-csi
+    chart: truenas-csi
+    repoURL: oci://ghcr.io/truenas/charts
+    version: 1.5.0
+    namespace: truenas-csi
+    layer: core
+    optIn: true
+    providers: [baremetal]
+    wave: 1
+    category: storage
+    labelValues: [controller.podLabels, node.podLabels]
+    monitor: |
+      metrics:
+        enabled: true
+        serviceMonitor:
+          enabled: true
+    values: |
+      truenas:
+        url: {{ (index .Values.components "truenas-csi").url | quote }}
+        defaultPool: {{ (index .Values.components "truenas-csi").pool | quote }}
+        existingSecret: truenas-csi
+      storageClasses:
+        - name: truenas-iscsi
+          isDefault: false
+          reclaimPolicy: Delete
+          volumeBindingMode: Immediate
+          allowVolumeExpansion: true
+          parameters:
+            protocol: iscsi
+            fsType: ext4
 
   - name: local-path-provisioner
     path: deploy/chart/local-path-provisioner

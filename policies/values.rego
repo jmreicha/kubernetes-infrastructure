@@ -46,6 +46,7 @@ component_settings := {
 	"democratic-csi": {"driver": text},
 	"keycloak": postgres,
 	"oauth2-proxy": {"issuerUrl": text},
+	"truenas-csi": {"url": wss_url, "pool": text},
 	"velero": {"bucket": text, "region": text, "s3Url": optional(url), "schedule": optional(text)},
 	"zot": {"ip": text},
 }
@@ -57,6 +58,8 @@ number := {"want": "a number", "required": true}
 cidrs := {"want": "a list of one or more CIDRs", "list": true, "required": true}
 
 url := {"want": "an http or https URL", "pattern": `^https?://\S+$`, "required": true}
+
+wss_url := {"want": "a wss URL", "pattern": `^wss://\S+$`, "required": true}
 
 postgres := {"postgresHost": text, "postgresPort": optional(number)}
 

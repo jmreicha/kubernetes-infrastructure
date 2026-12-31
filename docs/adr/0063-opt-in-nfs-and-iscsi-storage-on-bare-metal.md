@@ -1,10 +1,13 @@
 ---
 number: 63
-title: "Opt-in NFS and iSCSI storage on bare metal"
+title: Opt-in NFS and iSCSI storage on bare metal
 status: accepted
 date: 2026-10-15
 tags:
   - storage
+links:
+  - target: 101
+    kind: amended-by
 ---
 
 # Opt-in NFS and iSCSI storage on bare metal
