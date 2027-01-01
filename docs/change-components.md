@@ -86,9 +86,9 @@ To list what's running for security:
 kubectl get pods --all-namespaces --selector tier=infra,category=security
 ```
 
-The pods of `longhorn`, `openeverest`, and `argocd-agent` don't carry the labels, because their charts have no setting for
-it. Their Applications and namespaces do. The same goes for the preflight Job of OpenEverest's CloudNativePG provider. See
-[ADR 100](adr/0100-label-everything-the-platform-installs.md).
+The pods of `longhorn` and `argocd-agent` don't carry the labels, because their charts have no setting for it. Their
+Applications and namespaces do. The same goes for two short-lived Jobs: OpenEverest's uninstall check, and its CloudNativePG
+provider's preflight. See [ADR 100](adr/0100-label-everything-the-platform-installs.md).
 
 ## Remove a component
 

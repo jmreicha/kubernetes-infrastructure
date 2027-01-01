@@ -108,7 +108,7 @@ components:
 
   # Data.
   cloudnative-pg: {} # PostgreSQL operator; comes with openeverest
-  openeverest: {} # self-service PostgreSQL (alpha)
+  openeverest: {} # self-service PostgreSQL
 
   # Compute.
   karpenter: {} # adds nodes on demand, once you add a NodePool

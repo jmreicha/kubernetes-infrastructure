@@ -50,7 +50,7 @@ chartKeys:
     platformClusterKinds,
     catalog,
   ]
-# Namespaces of components that left the catalog, by layer. Their AppProject keeps them, or Argo CD couldn't uninstall
+# Namespaces of components that left the catalog or moved, by layer. Their AppProject keeps them, or Argo CD couldn't uninstall
 # those components from a cluster that still runs them.
 removedNamespaces:
   core: [democratic-csi, kor, rook-ceph, truenas-csi, zot]
@@ -63,6 +63,7 @@ removedNamespaces:
       cdi,
       chaos-mesh,
       crossplane-system,
+      everest-system,
       k6-operator-system,
       kargo,
       kargo-shared-resources,
@@ -1060,26 +1061,24 @@ catalog:
           # Otherwise an operator update restarts every database.
           ENABLE_INSTANCE_MANAGER_INPLACE_UPDATES: "true"
 
-  # An alpha: 1.x can't sync under Argo CD (ADR 98).
   - name: openeverest
     chart: openeverest
-    repoURL: https://openeverest.github.io/helm-charts
-    version: 2.0.0-alpha.2
-    namespace: everest-system
+    repoURL: oci://ghcr.io/openeverest/charts
+    version: 2.0.0
+    namespace: openeverest-system
     layer: platform
     optIn: true
     providers: [eks, baremetal, doks]
     wave: 3
     category: data
+    labelValues: [server.podLabels, controller.podLabels]
     # Generated on every render. Ignore the webhook's Secret and caBundle together, or its certificate stops matching.
     ignoreDifferences:
-      - { kind: Secret, name: everest-accounts, jsonPointers: [/data] }
-      - { kind: Secret, name: everest-jwt, jsonPointers: [/data] }
-      - { kind: Secret, name: everest-controller-webhook-server-cert, jsonPointers: [/data] }
+      - { kind: Secret, name: openeverest-controller-webhook-tls, jsonPointers: [/data] }
       - {
           group: admissionregistration.k8s.io,
           kind: ValidatingWebhookConfiguration,
-          name: everest-controller-validating-webhook-configuration,
+          name: openeverest-controller-webhook,
           jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"],
         }
     values: |
@@ -1094,8 +1093,8 @@ catalog:
   - name: openeverest-provider-cloudnative-pg
     chart: provider-cloudnative-pg
     repoURL: oci://ghcr.io/openeverest/charts
-    version: 0.5.2
-    namespace: everest-system
+    version: 1.0.0
+    namespace: openeverest-system
     layer: platform
     when: '{{ hasKey .Values.components "openeverest" }}'
     providers: [eks, baremetal, doks]

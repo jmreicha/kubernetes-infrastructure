@@ -147,8 +147,7 @@
       semanticCommitType: "fix",
     },
     {
-      // The provider is built for one OpenEverest release and one operator release, and an alpha may break in
-      // any update (ADR 98).
+      // The provider is built for one OpenEverest release and one operator release (ADR 103).
       matchDepNames: ["openeverest", "provider-cloudnative-pg", "cloudnative-pg"],
       groupName: "openeverest",
       automerge: false,

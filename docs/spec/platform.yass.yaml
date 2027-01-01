@@ -20,7 +20,7 @@ SIDE-EFFECT:
   - WHEN: cloudnative-pg is no longer installed
     MUST: keep its CRDs and every database cluster, with their volumes
   - WHEN: openeverest is enabled
-    MUST: "install OpenEverest 2 in `everest-system` with telemetry disabled and no databases, together with its CloudNativePG provider and the cloudnative-pg entry, without either being listed"
+    MUST: "install OpenEverest 2 in `openeverest-system` with telemetry disabled and no databases, together with its CloudNativePG provider and the cloudnative-pg entry, without either being listed"
   - WHEN: openeverest is enabled
     MUST-NOT: "install its Plugin Hub, whose installer is bound to cluster-admin, or a second CloudNativePG operator"
   - WHEN: openeverest is enabled

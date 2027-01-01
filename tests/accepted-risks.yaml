@@ -1,8 +1,12 @@
 # Failures of scripts/verify-risk that a change makes on purpose. An entry counts only in the change that adds it,
 # so remove old ones whenever you like.
 
-- finding: deletes openeverest/CustomResourceDefinition//*.{everest.percona.com,operators.coreos.com,operator.victoriametrics.com}
-  reason: OpenEverest 2 replaces 1.x, which no cluster runs (ADR 98)
+- finding: apps/Application/argocd/openeverest* changes its destination namespace from everest-system to openeverest-system
+  reason: OpenEverest 2.0.0 replaces the alpha, and docs/upgrade.md has the steps (ADR 103)
+- finding: deletes openeverest/CustomResourceDefinition//installedextensions.extensions.openeverest.io
+  reason: OpenEverest 2.0.0 removed this kind (ADR 103)
+- finding: openeverest/CustomResourceDefinition//*.openeverest.io drops served version v1alpha1
+  reason: OpenEverest 2.0.0 serves only v1, so a cluster with the alpha deletes its CRDs first (ADR 103)
 
 - finding: deletes csi-driver-nfs/StorageClass//nfs-csi
   reason: csi-driver-nfs left the catalog (ADR 102)
