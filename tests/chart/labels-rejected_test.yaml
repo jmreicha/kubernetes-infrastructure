@@ -25,11 +25,6 @@ tests:
     set: { labels: infra }
     asserts:
       - failedTemplate: { errorPattern: "labels must be a mapping" }
-  - it: an entry that follows another takes no labels
-    values: [../../examples/doks-complete.yaml]
-    set: { layer: platform, components.arc-runners: { labels: { owner: ci }, values: {} } }
-    asserts:
-      - failedTemplate: { errorPattern: "components.arc-runners takes only values" }
   - it: a key that a chart writes itself is rejected
     set: { labels: { role: mine } }
     asserts:

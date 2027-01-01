@@ -81,7 +81,7 @@ If `risk-check` fails on something you mean to do, add the finding and your reas
 same pull request. Name the Application and kind in full. A `*` in the rest matches within one part. The entry stops
 counting once it's on `main`.
 
-CI doesn't run the e2e test, so run it yourself when you change telemetry, backups, or VPA. It creates a kind cluster,
+CI doesn't run the e2e test, so run it yourself when you change telemetry or backups. It creates a kind cluster,
 and deletes it at the end:
 
 ```bash

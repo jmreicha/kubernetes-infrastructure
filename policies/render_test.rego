@@ -19,9 +19,9 @@ app(name, layer, wave, rev) := {
 
 good := {
 	"cluster": {"provider": "eks"},
-	"apps": [app("cert-manager", "core", "1", "v1.2.3"), app("keda", "platform", "4", "2.21.0")],
+	"apps": [app("cert-manager", "core", "1", "v1.2.3"), app("reloader", "platform", "4", "2.21.0")],
 	"repo": [project("core", ["*"]), project("platform", ["*"])],
-	"charts": {"cert-manager": [], "keda": []},
+	"charts": {"cert-manager": [], "reloader": []},
 	"platformClusterKinds": [{"group": "rbac.authorization.k8s.io", "kind": "ClusterRole"}],
 }
 
@@ -83,7 +83,7 @@ test_baremetal_privileged_label_required if {
 
 test_irsa_annotation_denied_on_eks if {
 	sa := {"kind": "ServiceAccount", "metadata": {"name": "x", "annotations": {"eks.amazonaws.com/role-arn": "arn:aws:iam::1:role/x"}}}
-	some m in render.deny with input as object.union(good, {"charts": {"cert-manager": [sa], "keda": []}})
+	some m in render.deny with input as object.union(good, {"charts": {"cert-manager": [sa], "reloader": []}})
 	contains(m, "IRSA")
 }
 
@@ -104,36 +104,36 @@ test_unstable_resource_covered_by_ignore_differences_passes if {
 }
 
 test_unstable_webhook_needs_ignore_differences if {
-	some m in render.deny with input as object.union(good, {"unstable": {"keda": [{"kind": "ValidatingWebhookConfiguration", "name": "keda-admission"}]}})
-	contains(m, "keda-admission")
+	some m in render.deny with input as object.union(good, {"unstable": {"reloader": [{"kind": "ValidatingWebhookConfiguration", "name": "reloader-admission"}]}})
+	contains(m, "reloader-admission")
 }
 
 test_stable_chart_secret_with_data_passes if {
 	s := {"kind": "Secret", "metadata": {"name": "values-dump"}, "stringData": {"values.yaml": "a: 1"}}
-	count(render.deny) == 0 with input as object.union(good, {"charts": {"cert-manager": [s], "keda": []}})
+	count(render.deny) == 0 with input as object.union(good, {"charts": {"cert-manager": [s], "reloader": []}})
 }
 
 test_gateway_crd_outside_envoy_gateway_denied if {
 	crd := {"kind": "CustomResourceDefinition", "metadata": {"name": "gateways.gateway.networking.k8s.io"}, "spec": {"group": "gateway.networking.k8s.io", "scope": "Namespaced"}}
-	some m in render.deny with input as object.union(good, {"charts": {"cert-manager": [crd], "keda": []}})
+	some m in render.deny with input as object.union(good, {"charts": {"cert-manager": [crd], "reloader": []}})
 	contains(m, "Gateway API")
 }
 
 test_platform_cluster_kind_outside_allowlist_denied if {
 	pc := {"apiVersion": "scheduling.k8s.io/v1", "kind": "PriorityClass", "metadata": {"name": "high"}}
-	some m in render.deny with input as object.union(good, {"charts": {"cert-manager": [], "keda": [pc]}})
+	some m in render.deny with input as object.union(good, {"charts": {"cert-manager": [], "reloader": [pc]}})
 	contains(m, "PriorityClass")
 }
 
 test_platform_namespaced_kind_without_namespace_allowed if {
 	cm := {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "x"}}
-	count(render.deny) == 0 with input as object.union(good, {"charts": {"cert-manager": [], "keda": [cm]}})
+	count(render.deny) == 0 with input as object.union(good, {"charts": {"cert-manager": [], "reloader": [cm]}})
 }
 
 test_platform_cluster_scoped_cr_from_rendered_crd_denied if {
 	crd := {"kind": "CustomResourceDefinition", "metadata": {"name": "cdis.cdi.kubevirt.io"}, "spec": {"group": "cdi.kubevirt.io", "scope": "Cluster", "names": {"kind": "CDI"}}}
 	cr := {"apiVersion": "cdi.kubevirt.io/v1beta1", "kind": "CDI", "metadata": {"name": "cdi"}}
-	some m in render.deny with input as object.union(good, {"charts": {"cert-manager": [], "keda": [crd, cr]}, "platformClusterKinds": array.concat(good.platformClusterKinds, [{"group": "apiextensions.k8s.io", "kind": "CustomResourceDefinition"}])})
+	some m in render.deny with input as object.union(good, {"charts": {"cert-manager": [], "reloader": [crd, cr]}, "platformClusterKinds": array.concat(good.platformClusterKinds, [{"group": "apiextensions.k8s.io", "kind": "CustomResourceDefinition"}])})
 	contains(m, "CDI")
 }
 
@@ -257,27 +257,26 @@ test_monitored_app_with_pod_monitor_passes if {
 	count(render.deny) == 0 with input as monitor_case([{"kind": "PodMonitor", "metadata": {"name": "x"}}])
 }
 
-# rook-ceph-cluster's operator creates its ServiceMonitors at runtime; the chart renders only rules.
-test_monitored_app_with_prometheus_rule_passes if {
-	count(render.deny) == 0 with input as monitor_case([{"kind": "PrometheusRule", "metadata": {"name": "x"}}])
+test_monitored_app_with_only_rules_denied if {
+	count(render.deny) > 0 with input as monitor_case([{"kind": "PrometheusRule", "metadata": {"name": "x"}}])
 }
 
 test_label_value_over_63_chars_denied if {
 	pod := {"kind": "Deployment", "metadata": {"name": "d"}, "spec": {"template": {"metadata": {"labels": {"a": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}}}}
-	some m in render.deny with input as object.union(good, {"charts": {"cert-manager": [pod], "keda": []}})
+	some m in render.deny with input as object.union(good, {"charts": {"cert-manager": [pod], "reloader": []}})
 	contains(m, "longer than 63")
 }
 
 # The API server labels a Job's pods with its name.
 test_job_name_over_63_chars_denied if {
 	job := {"kind": "Job", "metadata": {"name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
-	some m in render.deny with input as object.union(good, {"charts": {"cert-manager": [job], "keda": []}})
+	some m in render.deny with input as object.union(good, {"charts": {"cert-manager": [job], "reloader": []}})
 	contains(m, "longer than 63")
 }
 
 test_label_value_of_63_chars_passes if {
 	cm := {"kind": "ConfigMap", "metadata": {"name": "c", "labels": {"a": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}}
-	count(render.deny) == 0 with input as object.union(good, {"charts": {"cert-manager": [cm], "keda": []}})
+	count(render.deny) == 0 with input as object.union(good, {"charts": {"cert-manager": [cm], "reloader": []}})
 }
 
 project(name, namespaces) := {"kind": "AppProject", "metadata": {"name": name, "namespace": "argocd"}, "spec": {"sourceRepos": ["https://charts.example.com", "https://github.com/o/lib.git", "https://github.com/jmreicha/kubernetes-platform.git"], "destinations": [{"namespace": n} | some n in namespaces]}}
@@ -286,16 +285,16 @@ role(ns) := {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "Role", "meta
 
 test_object_outside_its_project_denied if {
 	some m in render.deny with input as object.union(good, {
-		"repo": [project("core", ["cert-manager"]), project("platform", ["keda"])],
-		"charts": {"cert-manager": [], "keda": [role("kube-system")]},
+		"repo": [project("core", ["cert-manager"]), project("platform", ["reloader"])],
+		"charts": {"cert-manager": [], "reloader": [role("kube-system")]},
 	})
 	contains(m, "namespace kube-system")
 }
 
 test_object_in_its_project_passes if {
 	count(render.deny) == 0 with input as object.union(good, {
-		"repo": [project("core", ["cert-manager"]), project("platform", ["keda"])],
-		"charts": {"cert-manager": [role("cert-manager")], "keda": [role("keda")]},
+		"repo": [project("core", ["cert-manager"]), project("platform", ["reloader"])],
+		"charts": {"cert-manager": [role("cert-manager")], "reloader": [role("reloader")]},
 	})
 }
 
@@ -303,28 +302,28 @@ test_layer_root_object_outside_its_project_denied if {
 	root := object.union(app("root-platform", "platform", "2", "main"), {"spec": object.union(good.apps[1].spec, {"project": "core", "source": {"repoURL": "https://github.com/jmreicha/kubernetes-platform.git", "path": "cluster", "targetRevision": "main"}})})
 	some m in render.deny with input as object.union(good, {
 		"apps": array.concat(good.apps, [root]),
-		"repo": [project("core", ["cert-manager"]), project("platform", ["keda"])],
-		"roots": {"root-platform": [role("keda")]},
+		"repo": [project("core", ["cert-manager"]), project("platform", ["reloader"])],
+		"roots": {"root-platform": [role("reloader")]},
 	})
 	contains(m, "root-platform")
 }
 
-scoped := [project("core", ["cert-manager"]), project("platform", ["keda"])]
+scoped := [project("core", ["cert-manager"]), project("platform", ["reloader"])]
 
 test_application_without_a_project_denied if {
 	some m in render.deny with input as object.union(good, {"repo": [project("core", ["*"])]})
-	contains(m, "keda: AppProject platform is not rendered")
+	contains(m, "reloader: AppProject platform is not rendered")
 }
 
 test_destination_outside_its_project_denied if {
 	some m in render.deny with input as object.union(good, {"repo": [project("core", ["cert-manager"]), project("platform", ["other"])]})
-	contains(m, "deploys to namespace keda")
+	contains(m, "deploys to namespace reloader")
 }
 
 test_list_item_outside_its_project_denied if {
 	some m in render.deny with input as object.union(good, {
 		"repo": scoped,
-		"charts": {"cert-manager": [], "keda": [{"apiVersion": "v1", "kind": "List", "items": [role("bad")]}]},
+		"charts": {"cert-manager": [], "reloader": [{"apiVersion": "v1", "kind": "List", "items": [role("bad")]}]},
 	})
 	contains(m, "namespace bad")
 }

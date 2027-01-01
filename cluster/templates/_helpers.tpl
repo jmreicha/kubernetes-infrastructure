@@ -20,13 +20,10 @@
 {{- range $name, $c := $v.components -}}
 {{- $e := get $entries $name -}}
 {{- if not $e -}}
-{{- fail (printf "components.%s is not in the catalog; docs/catalog.md lists every component" $name) -}}
+{{- fail (printf "components.%s is not in the catalog; docs/catalog.md lists every component, and docs/add-ons.md those that left" $name) -}}
 {{- end -}}
 {{- if not (kindIs "map" $c) -}}
 {{- fail (printf "components.%s must be a mapping; write {} when there is nothing to set" $name) -}}
-{{- end -}}
-{{- if and $e.follows (or (hasKey $c "version") (hasKey $c "monitor") (hasKey $c "labels") (not (hasKey $c "values"))) -}}
-{{- fail (printf "components.%s takes only values; set version, monitor, and labels on components.%s" $name $e.follows) -}}
 {{- end -}}
 {{- if not (or $e.optIn (hasKey $c "version") (hasKey $c "monitor") (hasKey $c "values") (hasKey $c "labels")) -}}
 {{- fail (printf "components.%s changes nothing, because it isn't opt-in; set its version, monitor, values, or labels, or remove it" $name) -}}
@@ -49,9 +46,6 @@
 {{- if and $v.externalCni (eq $v.provider "doks") -}}
 {{- fail "externalCni is not allowed on doks; DigitalOcean manages the CNI there" -}}
 {{- end -}}
-{{- if and $v.externalCni (hasKey $v.components "zot") -}}
-{{- fail "zot needs cilium, which gives it components.zot.ip; it can't be used with externalCni" -}}
-{{- end -}}
 {{- if ne $v.provider "doks" -}}
 {{- if eq (hasKey $v.components "cilium") $v.externalCni -}}
 {{- fail "eks and bare metal need exactly one CNI: cilium in components, or externalCni: true when the cluster brings its own" -}}
@@ -59,10 +53,10 @@
 {{- end -}}
 {{- if eq $v.provider "baremetal" -}}
 {{- $storage := list -}}
-{{- range list "longhorn" "rook" "local-path-provisioner" }}{{ if hasKey $v.components . }}{{ $storage = append $storage . }}{{ end }}{{ end -}}
+{{- range list "longhorn" "local-path-provisioner" }}{{ if hasKey $v.components . }}{{ $storage = append $storage . }}{{ end }}{{ end -}}
 {{- with $v.defaultStorageClass }}{{ $storage = append $storage . }}{{ end -}}
 {{- if ne (len $storage) 1 -}}
-{{- fail (printf "bare metal needs exactly one default storage: longhorn, rook, or local-path-provisioner in components, or defaultStorageClass; got %v" $storage) -}}
+{{- fail (printf "bare metal needs exactly one default storage: longhorn or local-path-provisioner in components, or defaultStorageClass; got %v" $storage) -}}
 {{- end -}}
 {{- end -}}
 {{- range $v.catalog -}}
@@ -91,7 +85,7 @@
 {{- end -}}
 {{- end -}}
 
-{{/* Whether a catalog entry is installed: its provider, being listed or brought in by installWith when optIn, the entry it follows, and its `when` template. */}}
+{{/* Whether a catalog entry is installed: its provider, being listed or brought in by installWith when optIn, and its `when` template. */}}
 {{- define "apps.enabled" -}}
 {{- $e := .entry -}}{{- $v := .root.Values -}}
 {{- $ok := has $v.provider $e.providers -}}
@@ -102,7 +96,6 @@
 {{- end -}}
 {{- $ok = and $ok $asked -}}
 {{- end -}}
-{{- if $e.follows -}}{{- $ok = and $ok (hasKey $v.components $e.follows) -}}{{- end -}}
 {{- if and $ok $e.when -}}{{- $ok = eq (tpl $e.when .root | trim) "true" -}}{{- end -}}
 {{- $ok -}}
 {{- end -}}
@@ -112,9 +105,9 @@
 {{- range .root.Values.catalog }}{{ if eq .name $.name }}{{ include "apps.enabled" (dict "entry" . "root" $.root) }}{{ end }}{{ end -}}
 {{- end -}}
 
-{{/* The version an entry runs: the cluster's, set on it or the entry it follows, or the catalog's (ADR 87). */}}
+{{/* The version an entry runs: the cluster's, or the catalog's (ADR 87). */}}
 {{- define "apps.version" -}}
-{{- $c := get .root.Values.components (.entry.follows | default .entry.name) | default dict -}}
+{{- $c := get .root.Values.components .entry.name | default dict -}}
 {{- $c.version | default .entry.version -}}
 {{- end -}}
 
@@ -152,7 +145,7 @@
 {{- with include "apps.repoLabel" .root }}{{ $_ := set $labels "repo" . }}{{ end -}}
 {{- $labels = mergeOverwrite $labels (deepCopy $v.labels) -}}
 {{- with .entry -}}
-{{- $labels = mergeOverwrite $labels (deepCopy ((get $v.components (.follows | default .name) | default dict).labels | default dict)) -}}
+{{- $labels = mergeOverwrite $labels (deepCopy ((get $v.components .name | default dict).labels | default dict)) -}}
 {{- end -}}
 {{- toYaml $labels -}}
 {{- end -}}
@@ -226,15 +219,15 @@ pod-security.kubernetes.io/warn: restricted
 pod-security.kubernetes.io/audit: restricted
 {{- end -}}
 
-{{/* The enabled metrics stack (ADR 65), or empty; policy keeps it to one. */}}
+{{/* The metrics stack (ADR 65) when it is enabled, or empty. */}}
 {{- define "apps.metricsStack" -}}
-{{- range list "kube-prometheus-stack" "victoria-metrics-k8s-stack" }}{{ if hasKey $.Values.components . }}{{ . }}{{ end }}{{ end -}}
+{{- if hasKey .Values.components "victoria-metrics-k8s-stack" }}victoria-metrics-k8s-stack{{ end -}}
 {{- end -}}
 
 {{/* Whether an installed entry renders its monitor (ADR 68): a stack is on, and the cluster's `monitor` or the catalog's default says so. */}}
 {{- define "apps.monitored" -}}
 {{- $e := .entry -}}{{- $v := .root.Values -}}
-{{- $c := get $v.components ($e.follows | default $e.name) | default dict -}}
+{{- $c := get $v.components $e.name | default dict -}}
 {{- $on := $e.monitorByDefault -}}
 {{- if hasKey $c "monitor" }}{{ $on = $c.monitor }}{{ end -}}
 {{- if and $e.monitor (not $v.skipMonitors) (include "apps.metricsStack" .root) $on -}}

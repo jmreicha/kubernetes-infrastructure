@@ -1,13 +1,18 @@
 ---
 number: 20
-title: "Kargo per cluster"
-status: accepted
+title: Kargo per cluster
+status: superseded
 date: 2026-10-11
 tags:
   - system
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # Kargo per cluster
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

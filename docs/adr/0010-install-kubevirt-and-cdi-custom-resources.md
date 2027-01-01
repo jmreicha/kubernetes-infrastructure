@@ -1,13 +1,18 @@
 ---
 number: 10
-title: "Install KubeVirt and CDI custom resources"
-status: accepted
+title: Install KubeVirt and CDI custom resources
+status: superseded
 date: 2026-10-11
 tags:
   - compute
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # Install KubeVirt and CDI custom resources
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

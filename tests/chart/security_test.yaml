@@ -39,7 +39,7 @@ tests:
             path: 'spec.syncPolicy.managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"]',
             value: privileged,
           }
-  - it: kubevirt is privileged and strimzi is baseline
+  - it: velero is privileged and cloudnative-pg is baseline
     values: [../../examples/baremetal-complete.yaml]
     set: { layer: platform }
     template: templates/applications.yaml
@@ -47,12 +47,11 @@ tests:
       - equal:
           path: 'spec.syncPolicy.managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"]'
           value: privileged
-        documentSelector: { path: metadata.name, value: kubevirt }
+        documentSelector: { path: metadata.name, value: velero }
       - equal:
           path: 'spec.syncPolicy.managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"]'
           value: baseline
-        documentSelector: { path: metadata.name, value: strimzi }
-
+        documentSelector: { path: metadata.name, value: cloudnative-pg }
   - it: the core AppProject only sources this repo and core chart repos
     values: [../../examples/eks-complete.yaml]
     set: { layer: bootstrap, clusterValuesFile: clusters/eks.yaml }
@@ -64,7 +63,7 @@ tests:
       - contains: { path: spec.sourceRepos, content: https://charts.jetstack.io }
       - contains: { path: spec.sourceRepos, content: public.ecr.aws/karpenter }
       - notContains: { path: spec.sourceRepos, content: "*" }
-      - notContains: { path: spec.sourceRepos, content: https://strimzi.io/charts }
+      - notContains: { path: spec.sourceRepos, content: https://cloudnative-pg.github.io/charts }
       - contains:
           {
             path: spec.destinations,
@@ -74,6 +73,12 @@ tests:
           {
             path: spec.destinations,
             content: { server: https://kubernetes.default.svc, namespace: "*" },
+          }
+      # longhorn is bare metal only.
+      - notContains:
+          {
+            path: spec.destinations,
+            content: { server: https://kubernetes.default.svc, namespace: longhorn-system },
           }
   - it: the core AppProject keeps the namespaces of components the cluster dropped, so Argo CD can empty them
     values: [../../examples/baremetal-minimal.yaml]
@@ -94,7 +99,7 @@ tests:
       - notContains:
           {
             path: spec.destinations,
-            content: { server: https://kubernetes.default.svc, namespace: strimzi },
+            content: { server: https://kubernetes.default.svc, namespace: cnpg-system },
           }
   - it: the platform AppProject keeps the namespaces of components the cluster dropped
     values: [../../examples/eks-minimal.yaml]
@@ -105,26 +110,39 @@ tests:
       - contains:
           {
             path: spec.destinations,
-            content: { server: https://kubernetes.default.svc, namespace: strimzi },
+            content: { server: https://kubernetes.default.svc, namespace: cnpg-system },
           }
-      # kubevirt is bare metal only.
-      - notContains:
+      # From removedNamespaces.
+      - contains:
           {
             path: spec.destinations,
-            content: { server: https://kubernetes.default.svc, namespace: kubevirt },
+            content: { server: https://kubernetes.default.svc, namespace: strimzi },
           }
+  - it: the platform AppProject still allows the cluster-wide kinds of entries that left the catalog
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: cluster, clusterValuesFile: clusters/eks-minimal.yaml }
+    template: templates/projects.yaml
+    documentSelector: { path: metadata.name, value: platform }
+    asserts:
+      - contains:
+          {
+            path: spec.clusterResourceWhitelist,
+            content: { group: networking.k8s.io, kind: IngressClass },
+          }
+      - contains:
+          { path: spec.clusterResourceWhitelist, content: { group: cdi.kubevirt.io, kind: CDI } }
   - it: the platform AppProject only sources platform chart repos
     values: [../../examples/baremetal-complete.yaml]
     set: { layer: bootstrap, clusterValuesFile: clusters/baremetal.yaml }
     template: templates/projects.yaml
     documentSelector: { path: metadata.name, value: platform }
     asserts:
-      - contains: { path: spec.sourceRepos, content: https://strimzi.io/charts }
+      - contains: { path: spec.sourceRepos, content: https://cloudnative-pg.github.io/charts }
       - notContains: { path: spec.sourceRepos, content: https://charts.jetstack.io }
       - contains:
           {
             path: spec.destinations,
-            content: { server: https://kubernetes.default.svc, namespace: strimzi },
+            content: { server: https://kubernetes.default.svc, namespace: cnpg-system },
           }
       - contains:
           {
@@ -171,7 +189,7 @@ tests:
             namespace: falco,
             any: true,
           }
-      - hasDocuments: { count: 9 }
+      - hasDocuments: { count: 8 }
       - notEqual: { path: metadata.namespace, value: kube-system }
   - it: policies sync after every Application, whose sync creates their namespaces
     values: [../../examples/eks-complete.yaml]
@@ -215,19 +233,6 @@ tests:
               fromEndpoints:
                 [{ matchLabels: { k8s:io.kubernetes.pod.namespace: envoy-gateway-system } }],
             }
-  - it: openbao's policy admits external-secrets, which reads secrets from it
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, components.openbao: {} }
-    template: templates/network-policies.yaml
-    documentSelector: { path: metadata.namespace, value: openbao }
-    asserts:
-      - contains:
-          path: spec.ingress
-          content:
-            {
-              fromEndpoints:
-                [{ matchLabels: { k8s:io.kubernetes.pod.namespace: external-secrets } }],
-            }
   - it: opentelemetry's policy admits OTLP from the cluster when a backend is on
     values: [../../examples/eks-minimal.yaml]
     set: { layer: core, components.victoria-logs: {} }
@@ -253,17 +258,6 @@ tests:
           content:
             { fromEndpoints: [{ matchLabels: { k8s:io.kubernetes.pod.namespace: opentelemetry } }] }
       - lengthEqual: { path: spec.ingress, count: 4 }
-  - it: chaos-mesh's policy admits DNS from the cluster, for pods under DNSChaos
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, components.chaos-mesh: {} }
-    template: templates/network-policies.yaml
-    documentSelector: { path: metadata.namespace, value: chaos-mesh }
-    asserts:
-      - contains:
-          path: spec.ingress
-          content:
-            fromEntities: [cluster]
-            toPorts: [{ ports: [{ port: "53", protocol: ANY }] }]
   - it: the platform layer does not re-render argocd's policy
     values: [../../examples/eks-complete.yaml]
     set: { layer: platform }
@@ -275,7 +269,7 @@ tests:
             kind: CiliumNetworkPolicy,
             apiVersion: cilium.io/v2,
             name: default-deny-ingress,
-            namespace: strimzi,
+            namespace: cnpg-system,
             any: true,
           }
 

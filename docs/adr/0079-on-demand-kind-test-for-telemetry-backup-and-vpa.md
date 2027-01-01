@@ -5,6 +5,9 @@ status: accepted
 date: 2026-12-24
 tags:
   - system
+links:
+  - target: 102
+    kind: amended-by
 ---
 
 # On-demand kind test for telemetry, backup, and VPA

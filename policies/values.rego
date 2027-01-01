@@ -39,16 +39,8 @@ on_provider(all_settings) := {key: setting |
 
 component_settings := {
 	"argocd-agent": {"principalAddress": text, "principalPort": number},
-	"arc": {"githubConfigUrl": text, "maxRunners": optional(number)},
-	"authentik": postgres,
 	"cilium": {"lbIpPool": object.union(cidrs, {"providers": {"baremetal"}})},
-	"csi-driver-nfs": {"server": text, "share": text},
-	"democratic-csi": {"driver": text},
-	"keycloak": postgres,
-	"oauth2-proxy": {"issuerUrl": text},
-	"truenas-csi": {"url": wss_url, "pool": text},
 	"velero": {"bucket": text, "region": text, "s3Url": optional(url), "schedule": optional(text)},
-	"zot": {"ip": text},
 }
 
 text := {"want": "a string", "pattern": `\S`, "required": true}
@@ -58,10 +50,6 @@ number := {"want": "a number", "required": true}
 cidrs := {"want": "a list of one or more CIDRs", "list": true, "required": true}
 
 url := {"want": "an http or https URL", "pattern": `^https?://\S+$`, "required": true}
-
-wss_url := {"want": "a wss URL", "pattern": `^wss://\S+$`, "required": true}
-
-postgres := {"postgresHost": text, "postgresPort": optional(number)}
 
 optional(setting) := object.union(setting, {"required": false})
 
@@ -88,7 +76,7 @@ required contains k if some k in {"clusterName", "provider"}
 runs_cilium if "cilium" in (listed & offered)
 
 # Each provides the default StorageClass. The chart checks this too (apps.checkValues).
-storage_choices contains s if some s in ({"longhorn", "rook", "local-path-provisioner"} & listed)
+storage_choices contains s if some s in ({"longhorn", "local-path-provisioner"} & listed)
 
 storage_choices contains "defaultStorageClass" if object.get(input, "defaultStorageClass", "") != ""
 
@@ -157,13 +145,8 @@ deny contains "externalCni is not allowed on doks; DigitalOcean manages the CNI 
 	input.provider == "doks"
 }
 
-deny contains "zot needs cilium, which gives it components.zot.ip; it can't be used with externalCni" if {
-	external_cni
-	"zot" in listed
-}
-
 storage_rule := concat(" ", [
-	"bare metal needs exactly one default storage: longhorn, rook, or local-path-provisioner in components,",
+	"bare metal needs exactly one default storage: longhorn or local-path-provisioner in components,",
 	"or defaultStorageClass; got %v",
 ])
 
@@ -172,14 +155,13 @@ deny contains sprintf(storage_rule, [sort(storage_choices)]) if {
 	count(storage_choices) != 1
 }
 
-deny contains "cdi is only installed with kubevirt; add kubevirt to components" if {
-	input.provider == "baremetal"
-	"cdi" in listed
-	not "kubevirt" in listed
-}
-
 # The chart rejects bad names, mappings, versions, and values too, because Argo CD never runs this policy.
-deny contains sprintf("components.%s is not in the catalog; docs/catalog.md lists every component", [name]) if {
+not_in_catalog := concat(" ", [
+	"components.%s is not in the catalog; docs/catalog.md lists every component,",
+	"and docs/add-ons.md those that left",
+])
+
+deny contains sprintf(not_in_catalog, [name]) if {
 	some name in listed
 	not entries[name]
 }
@@ -189,19 +171,12 @@ deny contains sprintf("components.%s must be a mapping; write {} when there is n
 	not is_object(components[name])
 }
 
-deny contains sprintf("components.%s takes only values; set version, monitor, and labels on components.%s", [name, lead]) if {
-	some name in listed
-	lead := entries[name].follows
-	object.keys(components[name]) != {"values"}
-}
-
 no_change := "components.%s changes nothing, because it isn't opt-in; set its version, monitor, values, or labels, or remove it"
 
 deny contains sprintf(no_change, [name]) if {
 	some name in listed
 	entries[name]
 	not entries[name].optIn
-	not entries[name].follows
 	object.keys(components[name]) & {"version", "monitor", "values", "labels"} == set()
 }
 
@@ -344,13 +319,8 @@ deny contains sprintf("components.%s: unknown key %s; allowed: %v", [name, key, 
 	not key in allowed
 }
 
-deny contains "kube-prometheus-stack and victoria-metrics-k8s-stack scrape the same targets; enable only one" if {
-	"kube-prometheus-stack" in listed
-	"victoria-metrics-k8s-stack" in listed
-}
-
-# Entries with monitor values, or followed by an entry that has them (ADR 68).
-monitorable contains object.get(e, "follows", e.name) if {
+# Entries with monitor values (ADR 68).
+monitorable contains e.name if {
 	some e in data.catalog
 	e.monitor
 }
@@ -359,18 +329,12 @@ deny contains sprintf("components.%s has no monitor values, so it can't be monit
 	some name, c in components
 	entries[name]
 	"monitor" in object.keys(c)
-	not entries[name].follows
 	not name in monitorable
 }
 
 deny contains sprintf("components.%s.monitor must be true or false", [name]) if {
 	some name, c in components
 	not is_boolean(object.get(c, "monitor", true))
-}
-
-deny contains "zot runs on baremetal only; on eks, use an ECR pull-through cache configured outside the cluster" if {
-	"zot" in listed
-	input.provider == "eks"
 }
 
 # Values kept in another repo: Argo CD reads them from there (docs/spec/values ClusterValues).

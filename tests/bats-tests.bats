@@ -29,9 +29,9 @@ setup() {
 }
 
 @test "a changed script runs the tests that name it, and those of scripts that call it" {
-  run scripts/bats-tests --list scripts/talos-registry-patch
+  run scripts/bats-tests --list scripts/check-chart-apps
   [ "$status" -eq 0 ]
-  grep -qx tests/talos-patch.bats <<<"$output"
+  grep -qx tests/chart-apps.bats <<<"$output"
   refute_has tests/bootstrap-install.bats
   # check-values has no test file of its own; bootstrap-cluster calls it.
   run scripts/bats-tests --list scripts/check-values
@@ -42,7 +42,7 @@ setup() {
 
 @test "a changed script or test also runs every test that reads scripts or tests as a whole" {
   # This file's filter guard reads every script and test, but names none of them.
-  for f in scripts/talos-registry-patch tests/ci.bats tests/bootstrap_helpers.bash; do
+  for f in scripts/talos-cilium-patch tests/ci.bats tests/bootstrap_helpers.bash; do
     run scripts/bats-tests --list "$f"
     [ "$status" -eq 0 ]
     grep -qx tests/bats-tests.bats <<<"$output"
@@ -72,7 +72,7 @@ setup() {
 }
 
 @test "files only other suites read select nothing" {
-  run scripts/bats-tests --list tests/chart/vpa_test.yaml tests/slow/api.bats
+  run scripts/bats-tests --list tests/chart/velero_test.yaml tests/slow/api.bats
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }

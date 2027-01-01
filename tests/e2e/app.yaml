@@ -51,10 +51,3 @@ spec:
       volumes:
         - { name: app, configMap: { name: shop } }
         - { name: orders, persistentVolumeClaim: { claimName: orders } }
----
-apiVersion: autoscaling.k8s.io/v1
-kind: VerticalPodAutoscaler
-metadata: { name: shop, namespace: demo }
-spec:
-  targetRef: { apiVersion: apps/v1, kind: Deployment, name: shop }
-  updatePolicy: { updateMode: "Off" }

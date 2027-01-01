@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E2e tier (docs/spec/verification Verification.E2e): installs the observability, backup, and VPA
+# E2e tier (docs/spec/verification Verification.E2e): installs the observability and backup
 # entries on a kind cluster, then plugs an app in, and backs it up and restores it.
 # Usage: scripts/verify-e2e   (KEEP=1 keeps the cluster, and reuses it on the next run)
 set -euo pipefail
@@ -156,8 +156,7 @@ kubectl apply -f "$dir/s3.yaml" >/dev/null
 
 step "platform components"
 all "install opentelemetry-operator" "install victoria-metrics-k8s-stack" "install victoria-logs" \
-  "install victoria-logs-collector" "install victoria-traces" "install grafana" "install velero" \
-  "install vertical-pod-autoscaler"
+  "install victoria-logs-collector" "install victoria-traces" "install grafana" "install velero"
 present=$(kubectl get ns -o json | jq -c '[.items[].metadata.name]')
 repo_objects ".kind == \"CiliumNetworkPolicy\" and (.metadata.namespace as \$n | $present | any_c(. == \$n))"
 until_ok 120 "the operator accepts the collector and Instrumentation" \
@@ -187,11 +186,9 @@ has_logs() {
   grep -q 'order placed' "$out/logs.json"
 }
 has_metric() { query vmsingle-victoria-metrics-k8s-stack:8428 "api/v1/series?match[]=$(enc "{\"k8s.pod.name\"=\"$pod\"}")" | jq -e '.data | length > 0'; }
-has_recommendation() { kubectl get vpa -n demo shop -o json | jq -e '.status.recommendation.containerRecommendations | length > 0'; }
 until_ok 180 "its traces arrive, named by pod" has_trace
 until_ok 120 "its logs arrive, under the fields Grafana links to" has_logs
 until_ok 180 "its metrics arrive, named by pod" has_metric
-until_ok 240 "VPA recommends resources for it" has_recommendation
 
 step "network policy"
 reach() { in_app python -c "import socket,sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), 5)" "$@"; }

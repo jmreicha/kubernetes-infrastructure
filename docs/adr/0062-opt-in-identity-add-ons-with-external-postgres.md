@@ -1,13 +1,18 @@
 ---
 number: 62
-title: "Opt-in identity add-ons with external Postgres"
-status: accepted
+title: Opt-in identity add-ons with external Postgres
+status: superseded
 date: 2026-10-15
 tags:
   - security
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # Opt-in identity add-ons with external Postgres
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

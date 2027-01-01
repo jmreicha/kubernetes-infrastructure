@@ -18,7 +18,7 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
       grep '^op read' "$CALLS"
       return 1
     }
-    refute grep -qE '^op read .*(kargo|cloudflare|grafana|velero|keycloak|authentik|agent)' "$CALLS"
+    refute grep -qE '^op read .*(cloudflare|digitalocean|grafana|velero|agent)' "$CALLS"
   done
 }
 

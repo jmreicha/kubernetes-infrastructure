@@ -1,13 +1,18 @@
 ---
 number: 19
-title: "Atlas for schema migrations"
-status: accepted
+title: Atlas for schema migrations
+status: superseded
 date: 2026-10-11
 tags:
   - data
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # Atlas for schema migrations
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

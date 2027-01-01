@@ -146,7 +146,7 @@ repos:
         name: test bootstrap, talos patches, render helpers, renovate, catalog, adr (bats)
         entry: mise exec -- scripts/bats-tests
         language: system
-        files: ^(scripts|tests|examples|cluster|policies|docs/(design\.md|catalog\.md|adr/|spec/)|\.github/(renovate\.json5|workflows/)|root\.yass\.yaml|mise\.toml|cog\.toml|\.pre-commit-config\.yaml)
+        files: ^(scripts|tests|examples|cluster|policies|docs/(add-ons\.md|design\.md|catalog\.md|adr/|spec/)|\.github/(renovate\.json5|workflows/)|root\.yass\.yaml|mise\.toml|cog\.toml|\.pre-commit-config\.yaml)
         # The script picks the tests the changed files reach; one batch so the suite never runs twice at once.
         require_serial: true
         priority: 20

@@ -15,7 +15,7 @@ the cluster's values file, and to turn it off, remove it:
 ```yaml
 components:
   grafana: {}
-  keda:
+  reloader:
     version: <chart version>
 ```
 

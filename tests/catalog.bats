@@ -75,8 +75,7 @@ settings_for() { # provider
 uncommented() { sed -E 's/^( *)# ( *[a-z][a-zA-Z0-9-]*:( |$))/\1\2/' "examples/$1-complete.yaml"; }
 
 # Entries that can't be enabled together, one group per line.
-conflicts='kube-prometheus-stack victoria-metrics-k8s-stack
-longhorn rook local-path-provisioner
+conflicts='longhorn local-path-provisioner
 argocd-agent argocd-agent-principal'
 
 opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | grep -xF "$(yq '.components | keys | .[]')"; }
@@ -128,7 +127,7 @@ opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | gre
     run scripts/check-values "$BATS_TEST_TMPDIR/all.json"
     accepted=$(sed -nE 's/.*components\.([a-z0-9-]+): unknown key bogus; allowed: \[(.*)\].*/\1 \2/p' <<<"$output" | tr -d '",' \
       | while read -r name keys; do for key in $keys; do echo "$name $key"; done; done | grep -vE ' (version|monitor|values|labels)$')
-    [ "$(wc -l <<<"$accepted")" -gt 10 ]
+    [ "$(wc -l <<<"$accepted")" -gt 4 ]
     offered=$(p=$p yq '.catalog[] | select(.providers | contains([strenv(p)])) | .name' cluster/values.yaml)
     missing=$(comm -23 <(grep -E "^($(tr '\n' '|' <<<"$offered" | sed 's/|$//')) " <<<"$accepted" | sort) \
       <(uncommented $p | yq -o json .components | jq -r 'to_entries[] | .key as $c | .value | keys[] | "\($c) \(.)"' | sort))
@@ -154,36 +153,14 @@ opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | gre
 
 @test "the Catalog's install column matches how the chart decides" {
   spec=$(yq -N 'select(.design == "Catalog") | .content | to_entries | .[] | .key + " " + (.value.install | sub("^with .*"; "with") | sub("^opt-in or with .*"; "opt-in"))' root.yass.yaml | sort)
-  chart=$(yq '.catalog' cluster/values.yaml -o json | jq -r '.[] | .name + " " + (if .optIn then "opt-in" elif .when or .follows then "with" else "always" end)' | sort)
+  chart=$(yq '.catalog' cluster/values.yaml -o json | jq -r '.[] | .name + " " + (if .optIn then "opt-in" elif .when then "with" else "always" end)' | sort)
   [ -n "$spec" ]
   diff <(echo "$spec") <(echo "$chart")
 }
 
-@test "an entry is pinned to the same release as the entry it follows" {
-  pairs=$(yq '.catalog[] | select(.follows) | .name + " " + .follows' cluster/values.yaml)
-  [ -n "$pairs" ]
-  while read -r name lead; do
-    versions=$(name=$name lead=$lead yq '.catalog[] | select(.name == strenv(name) or .name == strenv(lead)) | .version' cluster/values.yaml)
-    [ "$(wc -l <<<"$versions")" -eq 2 ]
-    [ "$(sort -u <<<"$versions" | wc -l)" -eq 1 ] || {
-      echo "$name and $lead differ: $versions"
-      return 1
-    }
-  done <<<"$pairs"
-}
-
-@test "a CRDs entry follows the controller it serves" {
-  for crds in $(yq '.catalog[].name | select(test("-crds$"))' cluster/values.yaml); do
-    main=${crds%-crds}
-    # prometheus-operator-crds serves other charts, so it has no controller entry.
-    [ -n "$(main=$main yq '.catalog[] | select(.name == strenv(main)) | .name' cluster/values.yaml)" ] || continue
-    [ "$(crds=$crds yq '.catalog[] | select(.name == strenv(crds)) | .follows' cluster/values.yaml)" = "$main" ]
-  done
-}
-
 @test "an entry the Catalog installs with others names what its condition checks" {
   while read -r name with; do
-    when=$(name=$name yq '.catalog[] | select(.name == strenv(name)) | .when // .follows' cluster/values.yaml)
+    when=$(name=$name yq '.catalog[] | select(.name == strenv(name)) | .when' cluster/values.yaml)
     case $when in
       *apps.metricsStack*) when=$(sed -n '/define "apps.metricsStack"/,/end -}}$/p' cluster/templates/_helpers.tpl) ;;
     esac
@@ -204,6 +181,17 @@ opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | gre
   # An unknown name would never bring anything in.
   names=$(yq '.catalog[].name' cluster/values.yaml)
   for with in $(yq '.catalog[].installWith[]' cluster/values.yaml); do grep -qxF -- "$with" <<<"$names"; done
+}
+
+@test "every namespace of an add-on that left the catalog stays allowed, so Argo CD can uninstall it" {
+  want=$(awk -F'|' '/^\| `/ {print $5}' docs/add-ons.md | grep -oE '[a-z0-9-]+' | sort -u)
+  [ "$(wc -l <<<"$want")" -gt 20 ]
+  have=$(yq '(.catalog[].namespace), .removedNamespaces[][]' cluster/values.yaml | sort -u)
+  missing=$(comm -23 <(echo "$want") <(echo "$have"))
+  [ -z "$missing" ] || {
+    echo "not allowed: $missing"
+    return 1
+  }
 }
 
 @test "every example names its cluster after its file" {
@@ -232,12 +220,12 @@ opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | gre
   done
 }
 
-# scripts/catalog-docs in a scratch repo, with the Catalog's zot row changed by a sed expression.
+# scripts/catalog-docs in a scratch repo, with the Catalog's longhorn row changed by a sed expression.
 generate_with() {
   repo=$BATS_TEST_TMPDIR/repo
   mkdir -p "$repo/docs" "$repo/scripts"
   cp scripts/catalog-docs "$repo/scripts/"
-  sed -E "/^  zot:/$1" root.yass.yaml >"$repo/root.yass.yaml"
+  sed -E "/^  longhorn:/$1" root.yass.yaml >"$repo/root.yass.yaml"
   echo old >"$repo/docs/catalog.md"
   run "$repo/scripts/catalog-docs"
 }
@@ -269,7 +257,7 @@ generate_with() {
       echo "accepted: $change"
       return 1
     }
-    [[ "$output" == *zot* ]]
+    [[ "$output" == *longhorn* ]]
     [ "$(cat "$repo/docs/catalog.md")" = old ]
     [ "$(ls "$repo/docs")" = catalog.md ]
   done

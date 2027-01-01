@@ -34,26 +34,12 @@ SIDE-EFFECT:
     MUST: install Falco with its default ruleset and the modern eBPF driver
   - WHEN: tetragon is enabled
     MUST: install Tetragon in kube-system with its default configuration and no TracingPolicies
-  - WHEN: node-problem-detector is enabled
-    MUST: "install node-problem-detector in kube-system, reading only the kernel log"
-  - WHEN: node-problem-detector is enabled
-    MUST-NOT: "mount `/etc/localtime` from the host, which a node with a read-only `/etc` rejects, or run a monitor that needs a systemd journal"
-  - WHEN: node-problem-detector is monitored
-    MUST: "install its alerting rules, without the ones for Docker"
   - WHEN: opentelemetry-operator is enabled and no metrics stack, victoria-logs, or victoria-traces is
     MUST: install the OpenTelemetry operator with no OpenTelemetryCollector resources
   - WHEN: a metrics stack is enabled
     MUST: install kube-state-metrics without it being listed
   - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
     MUST: install the OpenTelemetry operator without it being listed
-  - WHEN: kube-prometheus-stack is enabled
-    MUST: "install it in `monitoring` with Prometheus, Alertmanager, node-exporter, its default rules and dashboard ConfigMaps, and its operator webhook certificate from cert-manager"
-  - WHEN: kube-prometheus-stack is enabled
-    MUST: "have it select every ServiceMonitor, PodMonitor, Probe, and PrometheusRule in the cluster"
-  - WHEN: kube-prometheus-stack is enabled
-    MUST-NOT: "install its own CRDs, Grafana, or kube-state-metrics"
-  - WHEN: kube-prometheus-stack is enabled
-    MUST-NOT: "scrape kube-proxy, etcd, the controller manager, or the scheduler with it"
   - WHEN: victoria-metrics-k8s-stack is enabled
     MUST: "install it in `monitoring` with the VictoriaMetrics operator, VMSingle, VMAgent, VMAlert, Alertmanager, node-exporter, and its default rules"
   - WHEN: victoria-metrics-k8s-stack is enabled
@@ -91,7 +77,7 @@ SIDE-EFFECT:
   - WHEN: no metrics stack, victoria-logs, or victoria-traces is enabled
     MUST-NOT: "run a collector"
   - WHEN: victoria-logs or victoria-traces is enabled
-    MUST: "run it the same way with either metrics stack, or with none"
+    MUST: "run it the same way with the metrics stack or without it"
   - WHEN: grafana and victoria-logs are both enabled
     MUST: "give Grafana a VictoriaLogs datasource, with its plugin at a pinned version"
   - WHEN: grafana and victoria-traces are both enabled
@@ -112,7 +98,7 @@ INVARIANT:
 spec: Core.Eks
 INPUT:
   - CONFORMS: Core::INPUT
-  - MAY: rely on an ECR pull-through cache and node registry mirrors configured outside the cluster, in place of zot
+  - MAY: rely on a pull-through cache and node registry mirrors configured outside the cluster
   - MUST: rely on EKS Pod Identity associations for Karpenter, the AWS Load Balancer Controller, the EBS CSI driver, and external-dns already existing, created outside the cluster
 RETURN:
   - CONFORMS: Core::RETURN
@@ -137,14 +123,6 @@ INPUT:
   - CONFORMS: Core::INPUT
   - WHEN: longhorn is enabled
     MUST: "rely on every node carrying the Talos `iscsi-tools` and `util-linux-tools` system extensions and the Longhorn kubelet extraMounts"
-  - WHEN: rook is enabled
-    MUST: rely on at least three nodes carrying an unused raw block device, which Ceph claims for its OSDs
-  - WHEN: csi-driver-nfs is enabled
-    MUST: "rely on the NFS export at `components.csi-driver-nfs.server`:`components.csi-driver-nfs.share` being reachable and writable from every node"
-  - WHEN: democratic-csi is enabled
-    MUST: "rely on every node carrying the Talos `iscsi-tools` system extension, and on the storage backend named in the seeded driver config being reachable"
-  - WHEN: truenas-csi is enabled
-    MUST: "rely on every node carrying the Talos `iscsi-tools` system extension, and on TrueNAS 25.10 or newer, with its iSCSI service running, being reachable from every node"
   - WHEN: local-path-provisioner is enabled
     MUST: "rely on every node's Talos machine config making `/var/local-path-provisioner` writable to the provisioner"
   - WHEN: "the cluster values carry `defaultStorageClass`"
@@ -155,23 +133,6 @@ SIDE-EFFECT:
   - CONFORMS: Core::SIDE-EFFECT
   - WHEN: longhorn is enabled
     MUST: install Longhorn with its StorageClass marked default, and render no local-path-provisioner Application
-  - WHEN: rook is enabled
-    MUST: "install the Rook operator and a Ceph cluster over every node and unused device"
-  - WHEN: rook is enabled
-    MUST: "provide only the `ceph-block` RBD pool, with its StorageClass marked default"
-  - WHEN: rook is enabled
-    MUST-NOT: "install CephFS or an object store"
-  - WHEN: rook is enabled
-    MUST: "render no local-path-provisioner Application"
-  - WHEN: csi-driver-nfs is enabled
-    MUST: "install the NFS CSI driver with a StorageClass `nfs-csi` on `components.csi-driver-nfs.server`:`components.csi-driver-nfs.share`, not marked default"
-  - WHEN: democratic-csi is enabled
-    MUST: "install democratic-csi for iSCSI with the driver `components.democratic-csi.driver`, reading its full driver config from the Secret seeded by SecretSeed, running iscsiadm on the host through nsenter, with a StorageClass `iscsi` not marked default"
-  - WHEN: truenas-csi is enabled
-    MUST: "install truenas-csi against `components.truenas-csi.url` and its ZFS pool `components.truenas-csi.pool`, reading its API key from the Secret seeded by SecretSeed, with an iSCSI StorageClass `truenas-iscsi` not marked default"
-    SEE: ./bootstrap@SecretSeed
-  - WHEN: truenas-csi is enabled
-    MUST: "verify the TrueNAS certificate by default"
   - WHEN: local-path-provisioner is enabled
     MUST: install local-path-provisioner with its StorageClass marked default
   - WHEN: "the cluster values carry `defaultStorageClass`"
@@ -183,16 +144,10 @@ SIDE-EFFECT:
     MUST: "install the Argo CD agent in autonomous mode, so this cluster's Argo CD keeps managing its own Applications and the principal at `components.argocd-agent.principalAddress` gets central visibility, authenticating with mutual TLS"
   - WHEN: argocd-agent-principal is enabled
     MUST: "install the Argo CD agent principal behind a LoadBalancer Service, with server certificates and the JWT key from the Secrets seeded by SecretSeed and no generated certificates"
-  - WHEN: zot is enabled
-    MUST: "install zot as an on-demand pull-through cache for each registry in `pullThroughCacheRegistries`, stored under the registry's host name on a persistent volume, behind a LoadBalancer Service on `components.zot.ip`"
-  - WHEN: zot is enabled
-    MUST: "provide `scripts/talos-registry-patch`, which renders Talos RegistryMirrorConfig documents pointing each cached registry at zot, with fallback to the upstream registry left on"
   - MUST: "run metrics-server with `--kubelet-insecure-tls`, because Talos kubelets serve self-signed certificates by default"
 ERROR:
   - WHEN: a node lacks the Talos extensions Longhorn needs
     MUST: fail through Core ERROR, with longhorn named as Degraded
-  - WHEN: rook is enabled and Ceph cannot place three OSDs
-    MUST: fail through Core ERROR, with rook-ceph-cluster named as not Healthy
   - WHEN: "the StorageClass named by `defaultStorageClass` does not exist, or is not the only StorageClass annotated as default, when bootstrap starts"
     MUST: fail the bootstrap layer before anything is installed, naming the StorageClass, because it is provided outside this project
   - CONFORMS: Core::ERROR

@@ -1,4 +1,4 @@
-# VictoriaLogs and VictoriaTraces (ADR 75), alone and wired into Grafana with either metrics stack.
+# VictoriaLogs and VictoriaTraces (ADR 75), alone and wired into Grafana with the metrics stack.
 suite: logs and traces
 templates: [templates/applications.yaml]
 set: { layer: core }
@@ -38,14 +38,14 @@ tests:
           value: 80
   - it: are monitored once a metrics stack is on
     values: [../../examples/eks-minimal.yaml]
-    set: { components.victoria-logs: {}, components.kube-prometheus-stack: {} }
+    set: { components.victoria-logs: {}, components.victoria-metrics-k8s-stack: {} }
     documentSelector: { path: metadata.name, value: victoria-logs }
     asserts:
       - equal: { path: metadata.labels.monitored, value: "true" }
       - equal: { path: spec.source.helm.valuesObject.server.serviceMonitor.enabled, value: true }
   - it: grafana has no logs or traces datasource without them
     values: [../../examples/eks-minimal.yaml]
-    set: { components.grafana: {}, components.kube-prometheus-stack: {} }
+    set: { components.grafana: {}, components.victoria-metrics-k8s-stack: {} }
     documentSelector: { path: metadata.name, value: grafana }
     asserts:
       - lengthEqual:

@@ -1,4 +1,4 @@
-# Cluster values for scripts/verify-e2e: the observability, backup, and VPA opt-ins on kind.
+# Cluster values for scripts/verify-e2e: the observability and backup opt-ins on kind.
 clusterName: e2e
 provider: baremetal
 defaultStorageClass: csi-hostpath-sc
@@ -13,7 +13,6 @@ components:
   victoria-logs: {}
   victoria-traces: {}
   grafana: {}
-  vertical-pod-autoscaler: {}
   velero:
     bucket: backups
     region: us-east-1

@@ -31,8 +31,7 @@ if [ "${MONITOR_ALL:-}" = 1 ]; then
   # Listing an opt-in entry installs it, so only those already listed are included.
   jq -n --argjson catalog "$(yq -o json -I0 .catalog "$root/cluster/values.yaml")" \
     --argjson on "$(yq -o json -I0 '.components // {} | keys' "$values")" '
-    ($catalog | map({key: .name, value: .}) | from_entries) as $entries
-    | {components: [$catalog[] | select(.monitor) | $entries[.follows // .name]
+    {components: [$catalog[] | select(.monitor)
       | select((.optIn | not) or IN(.name; $on[])) | {key: .name, value: {monitor: true}}] | from_entries}' >"$out/monitor-all.json"
   extra=(-f "$out/monitor-all.json")
 fi

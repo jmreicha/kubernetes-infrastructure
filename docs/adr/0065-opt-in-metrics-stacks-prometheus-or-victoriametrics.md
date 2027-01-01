@@ -7,7 +7,9 @@ tags:
   - observability
 links:
   - target: 68
-    kind: amendedby
+    kind: amended-by
+  - target: 102
+    kind: amended-by
 ---
 
 # Opt-in metrics stacks, Prometheus or VictoriaMetrics

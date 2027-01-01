@@ -27,7 +27,6 @@ it, such as the ExternalSecrets that components need.
 
    - [`<provider>-minimal.yaml`](../examples/) is the smallest valid file for `eks`, `baremetal`, or `doks`. Start here.
    - `<provider>-complete.yaml` shows every setting and component that the provider supports, to copy from.
-   - `baremetal-rook.yaml` is the minimal bare metal file, with Rook Ceph as the default storage.
 
 3. Set `clusterName` to the folder's name, and replace the addresses and the `op://` references. The file holds
    references only, never secret values.

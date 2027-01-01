@@ -10,7 +10,7 @@ waves := {"bootstrap": {"0"}, "core": {"1", "2"}, "platform": {"3", "4"}}
 projects := {"bootstrap": "core", "core": "core", "platform": "platform"}
 
 # Namespaces that need host access on Talos (docs/spec/core, docs/spec/platform).
-privileged := {"falco", "longhorn", "local-path-provisioner", "kubevirt", "cdi"}
+privileged := {"falco", "longhorn", "local-path-provisioner"}
 
 catalog_apps contains a if {
 	some a in input.apps
@@ -290,8 +290,7 @@ deny contains sprintf("%s: monitored but renders no ServiceMonitor, PodMonitor, 
 has_monitor(name) if {
 	some d in object.get(input.charts, name, [])
 
-	# PrometheusRule: rook-ceph-cluster's operator creates its ServiceMonitors at runtime.
-	d.kind in {"ServiceMonitor", "PodMonitor", "PrometheusRule"}
+	d.kind in {"ServiceMonitor", "PodMonitor"}
 }
 
 # The API server rejects label values over 63 characters; kubeconform's schemas don't check length.
@@ -316,9 +315,8 @@ job_name_label(d) := {} if d.kind != "Job"
 # Workloads whose chart has no value for pod labels, by Application or Application/workload (PlatformLabels).
 # Remove one once its chart gets such a value, and name the value in the entry's labelValues.
 unlabelled := {
-	"argocd-agent", "cdi", "kubevirt", "longhorn", "openeverest",
+	"argocd-agent", "longhorn", "openeverest",
 	"openeverest-provider-cloudnative-pg/openeverest-provider-cloudnative-pg-preflight",
-	"rook/ceph-csi-controller-manager",
 }
 
 workloads contains {"app": name, "doc": d, "template": pod_template(d)} if {

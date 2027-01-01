@@ -1,13 +1,18 @@
 ---
 number: 13
-title: "Crossplane for cloud resources"
-status: accepted
+title: Crossplane for cloud resources
+status: superseded
 date: 2026-10-11
 tags:
   - system
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # Crossplane for cloud resources
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

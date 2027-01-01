@@ -1,13 +1,18 @@
 ---
 number: 92
 title: Opt-in node-problem-detector for kernel faults
-status: accepted
+status: superseded
 date: 2026-12-28
 tags:
   - observability
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # Opt-in node-problem-detector for kernel faults
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

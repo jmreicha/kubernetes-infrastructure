@@ -4,7 +4,7 @@ description: >
   How a change to this repository is verified before merge, without a real cluster. Two
   tiers: render (static checks over fully rendered manifests) and API (server-side
   validation against a real kube-apiserver with no kubelet). A third, e2e, runs the
-  observability, backup, and VPA entries on a local kind cluster, on demand. Testing the whole
+  observability and backup entries on a local kind cluster, on demand. Testing the whole
   platform on Talos is planned but not yet specified; see docs/design.md.
 version: v1
 related:
@@ -23,7 +23,6 @@ INPUT:
   - MUST: "enable every `optIn` entry in at least one fixture, so no entry goes unchecked because it is off by default"
   - MUST: "accept one minimal fixture per provider, `examples/<provider>-minimal.yaml`, carrying only the keys ClusterValues requires, so with no platform-layer entry enabled"
   - MUST: "enable local-path-provisioner in place of longhorn in `examples/baremetal-minimal.yaml`"
-  - MUST: "accept `examples/baremetal-rook.yaml`, the baremetal minimal fixture with rook enabled in place of longhorn"
   - MUST: run on every pull request, including Renovate pull requests that change a pinned version
 RETURN:
   - MUST: pass only when every check of the render and API tiers passes for every fixture
@@ -144,9 +143,8 @@ RETURN:
   - MUST: "pass only when the logs that application prints are found by the pod and namespace fields Grafana links to"
   - MUST: pass only when the application can reach the collector and can't reach a backend directly
   - MUST: pass only when Grafana can query VictoriaLogs and VictoriaTraces
-  - MUST: pass only when VPA recommends resources for the application
   - MUST: pass only when a namespace that was backed up and deleted is restored with the same volume data
-  - MUST-NOT: claim to cover the snapshots of Longhorn, Rook Ceph, EBS, or DigitalOcean, because it uses a test storage driver
+  - MUST-NOT: claim to cover the snapshots of Longhorn, EBS, or DigitalOcean, because it uses a test storage driver
 SIDE-EFFECT:
   - MUST: "name its own kind context in every call, and leave the current kubectl context as it found it"
   - MUST-NOT: contact any other cluster

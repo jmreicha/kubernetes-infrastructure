@@ -45,7 +45,7 @@ SIDE-EFFECT:
     USES: ../../root@GitOpsConventions
   - MUST: "install Cilium and Argo CD without their `monitor` values, because no ServiceMonitor CRD exists yet"
   - MUST: "leave the `monitor` values of Cilium and Argo CD for Argo CD to apply when it adopts both releases"
-  - WHEN: kube-prometheus-stack or victoria-metrics-k8s-stack is enabled
+  - WHEN: victoria-metrics-k8s-stack is enabled
     USES: ../../root@Catalog
     MUST: render the prometheus-operator-crds Application, for Argo CD to install before any monitored Application
   - MUST: seed every Secret before any core Application is applied
@@ -102,8 +102,6 @@ INPUT:
   - MUST: "be ExternalSecrets, or any other manifests, in the cluster's config folder (the folder holding `valuesRepo.path`), synced by the `config` Application"
     SEE: Bootstrap
 RETURN:
-  - WHEN: kargo is enabled
-    MUST: "yield, in namespace `kargo`, the Secret `kargo-admin` holding `ADMIN_ACCOUNT_PASSWORD_HASH` and `ADMIN_ACCOUNT_TOKEN_SIGNING_KEY`"
   - WHEN: external-dns is enabled, on a provider that uses Cloudflare DNS
     MUST: "yield, in namespace `external-dns`, the Secret `cloudflare-api-token` holding the Cloudflare API token as `token`"
   - WHEN: external-dns is enabled and provider is doks
@@ -114,29 +112,10 @@ RETURN:
   - WHEN: argocd-agent-principal is enabled
     USES: ../../root@Catalog
     MUST: "yield, in the namespace the Catalog gives it, the Secret `argocd-agent-ca` holding `ca.crt`, the `kubernetes.io/tls` Secrets `argocd-agent-principal-tls`, `argocd-agent-resource-proxy-tls`, and `argocd-redis-proxy-tls`, and the Secret `argocd-agent-jwt` holding `jwt.key`"
-  - WHEN: democratic-csi is enabled and the Catalog offers it for the provider
-    USES: ../../root@Catalog
-    MUST: "yield, in namespace `democratic-csi`, the Secret `democratic-csi-driver-config` holding the whole driver config file as `driver-config-file.yaml`"
-  - WHEN: truenas-csi is enabled and the Catalog offers it for the provider
-    USES: ../../root@Catalog
-    MUST: "yield, in namespace `truenas-csi`, the Secret `truenas-csi` holding a TrueNAS API key as `api-key`, and the TrueNAS user it belongs to as `username`"
-  - WHEN: authentik is enabled
-    MUST: "yield, in namespace `authentik`, the Secret `authentik` holding `AUTHENTIK_SECRET_KEY` and `AUTHENTIK_POSTGRESQL__PASSWORD`"
-  - WHEN: keycloak is enabled
-    MUST: "yield, in namespace `keycloak`, the Secret `keycloak` holding `admin-password` and `db-password`"
-  - WHEN: oauth2-proxy is enabled
-    MUST: "yield, in namespace `oauth2-proxy`, the Secret `oauth2-proxy` holding `client-id`, `client-secret`, and `cookie-secret`"
-  - WHEN: tailscale-operator is enabled
-    USES: ../../root@Catalog
-    MUST: "yield, in the namespace the Catalog gives it, the Secret `operator-oauth` holding `client_id` and `client_secret` with no trailing newline, because the operator doesn't trim them"
   - WHEN: velero is enabled
     MUST: "yield, in namespace `velero`, the Secret `velero-repo-credentials` holding the password that encrypts volume data as `repository-password`, with no trailing newline because Velero uses every byte"
   - WHEN: velero is enabled on a provider without Pod Identity, or with `components.velero.s3Url`
     MUST: "yield, in namespace `velero`, the Secret `velero-credentials` holding an AWS-style credentials file as `cloud`"
-  - WHEN: openbao is enabled
-    MUST: "yield, in namespace `openbao`, the Secret `openbao-seal` holding a 32-byte hex key as `key`, with no trailing newline because OpenBao doesn't trim it"
-  - WHEN: arc is enabled
-    MUST: "yield, in namespace `arc-runners`, the Secret `arc-github-app` holding `github_app_id`, `github_app_installation_id`, and `github_app_private_key`"
   - WHEN: grafana is enabled
     USES: ../../root@Catalog
     MUST: "yield, in the namespace the Catalog gives it, the Secret `grafana` holding `admin-user` and `admin-password`"

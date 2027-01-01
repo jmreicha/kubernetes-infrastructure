@@ -5,7 +5,7 @@
 clusterName: baremetal-minimal
 provider: baremetal
 
-# The CNI, and default storage, node-local and not replicated; longhorn and rook replicate.
+# The CNI, and default storage, node-local and not replicated; longhorn replicates.
 components:
   cilium: # the CNI; to run another, set externalCni: true instead
     # Addresses for LoadBalancer Services, announced over L2.

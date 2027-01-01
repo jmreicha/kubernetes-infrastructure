@@ -90,9 +90,9 @@ spec:
               - set(attributes["kubernetes.pod_namespace"], attributes["k8s.namespace.name"])
       {{- end }}
     exporters:
-      {{- with $stack }}
+      {{- if $stack }}
       otlp_http/metrics:
-        metrics_endpoint: {{ ternary "http://kube-prometheus-stack-prometheus.monitoring:9090/api/v1/otlp/v1/metrics" "http://vmsingle-victoria-metrics-k8s-stack.monitoring:8428/opentelemetry/v1/metrics" (eq . "kube-prometheus-stack") }}
+        metrics_endpoint: http://vmsingle-victoria-metrics-k8s-stack.monitoring:8428/opentelemetry/v1/metrics
       {{- end }}
       {{- if $logs }}
       otlp_http/logs:

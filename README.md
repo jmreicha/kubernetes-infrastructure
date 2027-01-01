@@ -32,6 +32,7 @@ changes to its file.
 - [Change a cluster's components](docs/change-components.md): add, remove, configure, or pin one.
 - [Upgrade a cluster](docs/upgrade.md): move to a newer release, or back.
 - [Component catalog](docs/catalog.md): every component, and what installs it.
+- [Add-ons that left the catalog](docs/add-ons.md): what they were, and how to run one yourself.
 - [Send telemetry from your application](docs/send-telemetry.md): for application teams.
 - [Design](docs/design.md): how it works and why, with what each component needs.
 - [Work on this repo](docs/development.md): layout, tests, releases, and how to add a component.
@@ -58,7 +59,7 @@ default storage on bare metal. Everything else is opt-in.
 **Before adding a component,** check that it passes all three:
 
 1. It serves the cluster or many of its applications, not one application.
-2. A cluster that wants it would otherwise have to install and update it by itself.
+2. Several clusters want it. Until then, install it from [the cluster's own folder](docs/add-ons.md).
 3. Someone will run it. Unused components still cost updates, tests, and specs.
 
 Make it opt-in, unless the cluster or the delivery of the other components fails without it. See
@@ -70,11 +71,11 @@ Make it opt-in, unless the cluster or the delivery of the other components fails
 
 A cluster comes up in three layers. Each waits until the one before it is Synced and Healthy:
 
-| Layer     | What                                                                                            | Installed by                      |
-| --------- | ----------------------------------------------------------------------------------------------- | --------------------------------- |
-| bootstrap | Argo CD, Cilium unless you bring your own CNI, and the Prometheus CRDs with a metrics stack     | `scripts/bootstrap-cluster`, once |
-| core      | What the cluster itself uses, such as certificates, secrets, storage, DNS, and policy           | Argo CD, AppProject `core`        |
-| platform  | What applications use, such as Kafka, databases, VMs, and Kargo. Empty until you list something | Argo CD, AppProject `platform`    |
+| Layer     | What                                                                                        | Installed by                      |
+| --------- | ------------------------------------------------------------------------------------------- | --------------------------------- |
+| bootstrap | Argo CD, Cilium unless you bring your own CNI, and the Prometheus CRDs with a metrics stack | `scripts/bootstrap-cluster`, once |
+| core      | What the cluster itself uses, such as certificates, secrets, storage, DNS, and policy       | Argo CD, AppProject `core`        |
+| platform  | What applications use, such as databases and backups. Empty until you list something        | Argo CD, AppProject `platform`    |
 
 `cluster/` is a Helm chart, and its `values.yaml` is the catalog: every component with its chart, pinned version,
 namespace, layer, providers, and sync wave. The chart combines the catalog with a cluster's file and renders one Argo CD
@@ -85,4 +86,4 @@ Argo CD also manages itself.
 
 Application teams add a resource to their own namespace, and the platform runs what's behind it:
 
-![What an application adds, which components act on it, and what the application gets, for telemetry, secrets, storage, traffic, scaling, Kafka, databases, and VMs](docs/diagrams/platform-app-view.drawio.svg)
+![What an application adds, which components act on it, and what the application gets, for telemetry, secrets, storage, traffic, and databases](docs/diagrams/platform-app-view.drawio.svg)

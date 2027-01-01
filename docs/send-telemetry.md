@@ -56,7 +56,7 @@ env:
 ## Prometheus metrics
 
 If the application serves a `/metrics` page, create a ServiceMonitor or PodMonitor in its own
-namespace instead. Either metrics stack picks it up. Your namespace's network policy must let
+namespace instead. The metrics stack picks it up. Your namespace's network policy must let
 `monitoring` in.
 
 ## Dashboards

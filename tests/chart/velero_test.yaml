@@ -100,14 +100,6 @@ tests:
       - equal:
           path: spec.source.helm.valuesObject.extraObjects[0].parameters
           value: { type: snap }
-  - it: snapshots Ceph volumes when rook is on
-    values: [../../examples/baremetal-rook.yaml]
-    documentSelector: { path: metadata.name, value: velero }
-    asserts:
-      - lengthEqual: { path: spec.source.helm.valuesObject.extraObjects, count: 1 }
-      - equal:
-          path: spec.source.helm.valuesObject.extraObjects[0].driver
-          value: rook-ceph.rbd.csi.ceph.com
   - it: has no snapshot class with local-path-provisioner, whose volumes can't be snapshotted
     values: [../../examples/baremetal-minimal.yaml]
     documentSelector: { path: metadata.name, value: velero }

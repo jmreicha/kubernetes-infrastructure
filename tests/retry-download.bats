@@ -29,7 +29,7 @@ S
 }
 
 @test "a real failure isn't retried, and keeps its output and exit code" {
-  for msg in 'chart "kor" version "99.9.9" not found' 'x.yaml - Service a is invalid: port 503 is not allowed' 'failed to fetch https://x/c.tgz : 404 Not Found'; do
+  for msg in 'chart "reloader" version "99.9.9" not found' 'x.yaml - Service a is invalid: port 503 is not allowed' 'failed to fetch https://x/c.tgz : 404 Not Found'; do
     rm -f "$COUNT"
     run scripts/retry-download "$BATS_TEST_TMPDIR/cmd" "$msg" 9
     [ "$status" -eq 3 ]

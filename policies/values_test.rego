@@ -100,7 +100,7 @@ test_secret_ref_must_be_op if {
 
 # Add-on Secrets come from the cluster's config folder (ConfigSecrets), never secretRefs.
 test_add_on_secret_refs_denied if {
-	every k in ["kargoAdminPasswordHash", "cloudflareApiToken", "grafanaAdminPassword", "veleroRepoPassword", "argocdAgentCa", "githubToken"] {
+	every k in ["grafanaAdminPasswordHash", "cloudflareApiToken", "grafanaAdminPassword", "veleroRepoPassword", "argocdAgentCa", "githubToken"] {
 		values.deny[sprintf("unknown key: secretRefs.%s", [k])] with data.catalog as catalog
 			with input as object.union(base_eks, {"secretRefs": object.union(base_eks.secretRefs, {k: "op://v/i/f"})})
 	}
@@ -145,13 +145,6 @@ test_external_cni_must_be_boolean if {
 		with input as object.union(external_cni(base_bm), {"externalCni": "calico"})
 }
 
-test_zot_without_cilium_denied if {
-	external := external_cni(base_bm)
-	some m in values.deny with data.catalog as catalog
-		with input as object.union(external, {"components": object.union(external.components, {"zot": {"ip": "10.0.0.5"}})})
-	contains(m, "zot")
-}
-
 test_replaced_keys_denied_with_guidance if {
 	every key in ["disable", "enable", "velero"] {
 		every v in [["longhorn"], [], null] {
@@ -163,17 +156,17 @@ test_replaced_keys_denied_with_guidance if {
 }
 
 test_unknown_component_denied if {
-	values.deny["components.nope is not in the catalog; docs/catalog.md lists every component"] with data.catalog as catalog with input as with_components(base_eks, {"nope": {}})
+	values.deny["components.nope is not in the catalog; docs/catalog.md lists every component, and docs/add-ons.md those that left"] with data.catalog as catalog with input as with_components(base_eks, {"nope": {}})
 }
 
 test_component_must_be_a_mapping if {
 	every v in [null, true, "x", []] {
-		values.deny["components.kargo must be a mapping; write {} when there is nothing to set"] with data.catalog as catalog with input as with_components(base_eks, {"kargo": v})
+		values.deny["components.grafana must be a mapping; write {} when there is nothing to set"] with data.catalog as catalog with input as with_components(base_eks, {"grafana": v})
 	}
 }
 
 test_components_must_be_a_mapping if {
-	every v in [null, ["kargo"]] {
+	every v in [null, ["grafana"]] {
 		values.deny["wrong type for components: expected object"] with data.catalog as catalog with input as object.union(object.remove(base_eks, ["components"]), {"components": v})
 	}
 }
@@ -189,20 +182,9 @@ test_always_installed_component_can_be_changed if {
 	}
 }
 
-test_following_component_takes_no_version_or_monitor if {
-	every c in [{"version": "v1.2.3"}, {"monitor": true}, {"labels": {"owner": "x"}}, {}] {
-		values.deny["components.rook-ceph-cluster takes only values; set version, monitor, and labels on components.rook"] with data.catalog as catalog
-			with input as with_components(base_bm, {"rook": {}, "rook-ceph-cluster": c})
-	}
-}
-
-test_following_component_takes_values if {
-	count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_bm, {"rook": {}, "rook-ceph-cluster": {"values": {"a": 1}}})
-}
-
 test_values_must_be_a_mapping if {
 	every v in [null, [], "a"] {
-		values.deny["components.kargo.values must be a mapping of the chart's values"] with data.catalog as catalog with input as with_components(base_eks, {"kargo": {"values": v}})
+		values.deny["components.grafana.values must be a mapping of the chart's values"] with data.catalog as catalog with input as with_components(base_eks, {"grafana": {"values": v}})
 	}
 }
 
@@ -213,7 +195,7 @@ test_values_need_a_helm_chart if {
 
 test_exact_versions_pass if {
 	every v in ["1.2.3", "v1.2.3", "2.0.0-alpha.2"] {
-		count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_eks, {"kargo": {"version": v}})
+		count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_eks, {"grafana": {"version": v}})
 	}
 }
 
@@ -221,8 +203,8 @@ commit := "0123456789abcdef0123456789abcdef01234567"
 
 test_inexact_versions_denied if {
 	every v in ["1.x", "main", "latest", "1.2", ">=1.2.3", "", 1.2, null, commit, "1.2.3-", "1.2.x-alpha.1"] {
-		d := values.deny with data.catalog as catalog with input as with_components(base_eks, {"kargo": {"version": v}})
-		any_starts_with(d, "components.kargo.version: ")
+		d := values.deny with data.catalog as catalog with input as with_components(base_eks, {"grafana": {"version": v}})
+		any_starts_with(d, "components.grafana.version: ")
 	}
 }
 
@@ -231,30 +213,28 @@ test_commit_passes_for_a_git_source if {
 }
 
 test_unknown_component_key_denied if {
-	values.deny["components.kargo: unknown key replicas; allowed: [\"labels\", \"monitor\", \"values\", \"version\"]"] with data.catalog as catalog with input as with_components(base_eks, {"kargo": {"replicas": 2}})
+	values.deny["components.grafana: unknown key replicas; allowed: [\"labels\", \"monitor\", \"values\", \"version\"]"] with data.catalog as catalog with input as with_components(base_eks, {"grafana": {"replicas": 2}})
 }
 
 test_each_storage_choice_passes if {
-	every s in ["longhorn", "local-path-provisioner", "rook"] {
+	every s in ["longhorn", "local-path-provisioner"] {
 		count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_bm, {s: {}})
 	}
 }
 
 one_storage := concat(" ", [
-	"bare metal needs exactly one default storage: longhorn, rook, or local-path-provisioner in components,",
+	"bare metal needs exactly one default storage: longhorn or local-path-provisioner in components,",
 	"or defaultStorageClass; got",
 ])
 
 test_no_storage_denied_naming_the_choices if {
-	every inp in [object.remove(base_bm, ["components"]), with_components(base_bm, {"kargo": {}}), object.union(with_components(base_bm, {}), {"defaultStorageClass": ""})] {
+	every inp in [object.remove(base_bm, ["components"]), with_components(base_bm, {"grafana": {}}), object.union(with_components(base_bm, {}), {"defaultStorageClass": ""})] {
 		values.deny[concat(" ", [one_storage, "[]"])] with data.catalog as catalog with input as inp
 	}
 }
 
 test_two_storage_choices_denied if {
 	every got, inp in {
-		`["longhorn", "rook"]`: with_components(base_bm, {"longhorn": {}, "rook": {}}),
-		`["local-path-provisioner", "rook"]`: with_components(base_bm, {"rook": {}, "local-path-provisioner": {}}),
 		`["local-path-provisioner", "longhorn"]`: with_components(base_bm, {"longhorn": {}, "local-path-provisioner": {}}),
 		`["defaultStorageClass", "longhorn"]`: object.union(base_bm, {"defaultStorageClass": "nfs"}),
 	} {
@@ -273,20 +253,7 @@ test_byo_storage_passes if {
 }
 
 test_storage_on_eks_has_no_effect if {
-	count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_eks, {"rook": {}, "longhorn": {}})
-}
-
-test_cdi_requires_kubevirt if {
-	some m in values.deny with data.catalog as catalog with input as with_components(base_bm, {"longhorn": {}, "cdi": {}})
-	contains(m, "kubevirt")
-}
-
-test_cdi_with_kubevirt_passes if {
-	count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_bm, {"longhorn": {}, "cdi": {}, "kubevirt": {}})
-}
-
-test_cdi_on_eks_has_no_effect if {
-	count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_eks, {"cdi": {}})
+	count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_eks, {"local-path-provisioner": {}, "longhorn": {}})
 }
 
 test_wrong_type_denied if {
@@ -300,20 +267,16 @@ on_baremetal(name) := object.union(opt_in(name), {"providers": ["baremetal"]})
 
 catalog := array.concat(
 	[opt_in(n) | some n in [
-		"kargo", "longhorn", "authentik", "keycloak", "oauth2-proxy", "arc", "velero",
-		"argocd-agent", "kube-prometheus-stack", "victoria-metrics-k8s-stack",
+		"grafana", "longhorn", "velero", "argocd-agent", "victoria-metrics-k8s-stack",
 	]],
 	[
-		on_baremetal("kubevirt"), on_baremetal("cdi"), on_baremetal("zot"), on_baremetal("csi-driver-nfs"),
-		on_baremetal("democratic-csi"), on_baremetal("rook"), on_baremetal("truenas-csi"),
 		object.union(on_baremetal("local-path-provisioner"), {"path": "deploy/chart"}),
-		object.union(opt_in("keda"), {"monitor": "x: 1"}),
+		object.union(opt_in("reloader"), {"monitor": "x: 1"}),
 		object.union(opt_in("cilium"), {"providers": ["eks", "baremetal"], "requiredValues": {"eks": ["k8sServiceHost"]}, "neverBlank": ["k8sServiceHost", "k8sServicePort"]}),
 		object.union(opt_in("external-dns"), {"requiredValues": {p: ["domainFilters"] | some p in ["eks", "baremetal", "doks"]}}),
 		{"name": "aws-load-balancer-controller", "version": "1.0.0", "providers": ["eks"], "requiredValues": {"eks": ["region", "vpcId"]}},
 		{"name": "templates", "version": "v1.0.0", "path": "library", "kustomize": true},
 		{"name": "cert-manager", "version": "v1.0.0", "monitor": "x: 1"},
-		{"name": "rook-ceph-cluster", "version": "1.0.0", "providers": ["baremetal"], "follows": "rook", "monitor": "x: 1"},
 	],
 )
 
@@ -329,32 +292,15 @@ test_external_cni_on_doks_denied if {
 # A valid entry for every component that takes settings.
 configured := {
 	"argocd-agent": {"principalAddress": "agent.hub.example.com", "principalPort": 443},
-	"arc": {"githubConfigUrl": "https://github.com/example"},
-	"authentik": {"postgresHost": "db"},
-	"csi-driver-nfs": {"server": "nas", "share": "/export"},
-	"democratic-csi": {"driver": "freenas-api-iscsi"},
-	"keycloak": {"postgresHost": "db", "postgresPort": 25060},
-	"oauth2-proxy": {"issuerUrl": "https://auth.example.com/"},
-	"truenas-csi": {"url": "wss://nas.example.com", "pool": "tank"},
 	"velero": {"bucket": "b", "region": "us-west-2"},
-	"zot": {"ip": "10.0.0.5"},
 }
 
 test_configured_components_pass if {
 	count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_bm, object.union(configured, {"longhorn": {}}))
 }
 
-# The driver only speaks the WebSocket API, and ws:// would send the API key in the clear.
-test_truenas_url_must_be_wss if {
-	every u in ["https://nas.example.com", "ws://nas.example.com", "nas.example.com"] {
-		d := values.deny with data.catalog as catalog
-			with input as with_components(base_bm, {"longhorn": {}, "truenas-csi": {"url": u, "pool": "tank"}})
-		"components.truenas-csi.url must be a wss URL" in d
-	}
-}
-
 test_optional_settings_pass if {
-	c := {"arc": {"githubConfigUrl": "x", "maxRunners": 3}, "velero": {"bucket": "b", "region": "r", "s3Url": "https://s3.example.com", "schedule": "0 3 * * *"}}
+	c := {"velero": {"bucket": "b", "region": "r", "s3Url": "https://s3.example.com", "schedule": "0 3 * * *"}}
 	count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_eks, c)
 }
 
@@ -362,22 +308,17 @@ test_each_component_needs_its_settings if {
 	d := values.deny with data.catalog as catalog with input as with_components(base_bm, object.union({n: {} | some n, _ in configured}, {"longhorn": {}}))
 	every m in [
 		"argocd-agent needs principalAddress, a string", "argocd-agent needs principalPort, a number",
-		"arc needs githubConfigUrl, a string", "authentik needs postgresHost, a string",
-		"csi-driver-nfs needs server, a string", "csi-driver-nfs needs share, a string",
-		"democratic-csi needs driver, a string", "keycloak needs postgresHost, a string",
-		"oauth2-proxy needs issuerUrl, a string", "velero needs bucket, a string",
-		"truenas-csi needs url, a wss URL", "truenas-csi needs pool, a string",
-		"velero needs region, a string", "zot needs ip, a string",
+		"velero needs bucket, a string", "velero needs region, a string",
 	] {
 		sprintf("components.%s", [m]) in d
 	}
-	count(d) == 14
+	count(d) == 4
 }
 
 test_settings_shape_checked if {
 	every bad in [
-		["arc", "maxRunners", "5"], ["keycloak", "postgresPort", "5432"], ["argocd-agent", "principalPort", "443"],
-		["velero", "s3Url", "s3.example.com"], ["zot", "ip", 5], ["oauth2-proxy", "issuerUrl", ""],
+		["argocd-agent", "principalPort", "443"], ["velero", "s3Url", "s3.example.com"],
+		["velero", "bucket", 5], ["velero", "region", ""],
 	] {
 		c := {bad[0]: object.union(configured[bad[0]], {bad[1]: bad[2]})}
 		d := values.deny with data.catalog as catalog with input as with_components(base_eks, c)
@@ -392,31 +333,22 @@ test_misspelled_setting_denied if {
 }
 
 test_settings_not_needed_where_not_offered if {
-	count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_eks, {"csi-driver-nfs": {}, "democratic-csi": {}})
-}
-
-test_zot_on_eks_denied if {
-	some m in values.deny with data.catalog as catalog with input as with_components(base_eks, {"zot": configured.zot})
-	contains(m, "ECR")
-}
-
-test_both_metrics_stacks_denied if {
-	some m in values.deny with data.catalog as catalog with input as with_components(base_eks, {"kube-prometheus-stack": {}, "victoria-metrics-k8s-stack": {}})
-	contains(m, "kube-prometheus-stack and victoria-metrics-k8s-stack")
+	elsewhere := array.concat([e | some e in catalog; e.name != "velero"], [on_baremetal("velero")])
+	count(values.deny) == 0 with data.catalog as elsewhere with input as with_components(base_eks, {"velero": {}})
 }
 
 test_monitor_on_monitorable_component_passes if {
-	count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_bm, {"keda": {"monitor": true}, "rook": {"monitor": false}})
+	count(values.deny) == 0 with data.catalog as catalog with input as with_components(base_bm, {"local-path-provisioner": {}, "reloader": {"monitor": true}, "cert-manager": {"monitor": false}})
 }
 
 test_monitor_without_monitor_values_denied if {
-	some m in values.deny with data.catalog as catalog with input as with_components(base_eks, {"kargo": {"monitor": true}})
-	startswith(m, "components.kargo has no monitor values")
+	some m in values.deny with data.catalog as catalog with input as with_components(base_eks, {"grafana": {"monitor": true}})
+	startswith(m, "components.grafana has no monitor values")
 }
 
 test_monitor_must_be_a_boolean if {
 	every v in ["false", null, 1] {
-		values.deny["components.keda.monitor must be true or false"] with data.catalog as catalog with input as with_components(base_eks, {"keda": {"monitor": v}})
+		values.deny["components.reloader.monitor must be true or false"] with data.catalog as catalog with input as with_components(base_eks, {"reloader": {"monitor": v}})
 	}
 }
 
