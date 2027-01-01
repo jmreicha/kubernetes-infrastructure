@@ -56,7 +56,8 @@ the alpha in place, so you replace it.
 Warning: step 3 deletes every OpenEverest database and backup record in the cluster. Copy out the data you want to keep
 first, for example with `pg_dump`.
 
-1. Delete your `Instance`, `Backup`, and `BackupStorage` objects, while the alpha still runs to clean up after them.
+1. Delete your `Instance`, `Backup`, `BackupStorage`, and `MonitoringDestination` objects, while the alpha still runs to
+   clean up after them.
 2. Raise `gitRevision`, then commit and push. `openeverest` and its provider report an error about `v1alpha1`, and the alpha
    keeps running.
 3. Delete what the alpha leaves in the way, and Argo CD installs 2.0.0 on its next try:

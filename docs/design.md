@@ -119,8 +119,8 @@ An unknown name is rejected, and so is a required one with nothing to change. A 
   adds an API and web UI on top. Turning either one off keeps the databases running, but nothing repairs them until it's
   back on. No database is backed up until you set that up. Before you turn `openeverest` off, take the backup storage out
   of each `Instance`, then delete the `Backup`, `BackupStorage`, and `MonitoringDestination` objects, and wait until they're
-  gone. OpenEverest refuses to be removed while it protects any of them, and the log of its
-  `openeverest-controller-uninstall-check` Job lists them.
+  gone. Leftover backups never finish deleting without OpenEverest. It refuses to be removed while storage, monitoring
+  destinations, or their Secrets are in use, and the log of its `openeverest-controller-uninstall-check` Job lists them.
 - **Provider scope is not optionality.** Projects that exist only for one provider (Karpenter
   on EKS, Longhorn on bare metal) are set by the catalog's providers, not by `components`.
 
