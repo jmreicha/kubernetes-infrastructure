@@ -84,13 +84,6 @@ tests:
     documentSelector: { path: metadata.name, value: external-secrets }
     asserts:
       - notExists: { path: metadata.labels.owner }
-  - it: an entry that follows another has its labels
-    template: templates/applications.yaml
-    values: [../../examples/doks-complete.yaml]
-    set: { layer: platform, components.arc.labels: { owner: ci } }
-    documentSelector: { path: metadata.name, value: arc-runners }
-    asserts:
-      - equal: { path: metadata.labels.owner, value: ci }
   - it: the cluster's own chart values win over labels
     template: templates/applications.yaml
     set: { components.cert-manager.values.global.commonLabels.tier: mine }

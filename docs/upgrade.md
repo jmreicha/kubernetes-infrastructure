@@ -48,6 +48,26 @@ push the fix, then stop the sync that waits for it. Argo CD starts over with wha
 3. If `root-core` or `root-platform` still says `Running` after a few minutes, stop it with the command from step 1, with its
    name in place of `cluster`.
 
+## From v0.16 or earlier
+
+27 components left the catalog. [Add-ons that left the catalog](add-ons.md) lists them. If the cluster's file lists none of
+them, there is nothing extra to do. If it still lists one, the new release reports an error that names it, and changes
+nothing.
+
+Note: Argo CD uninstalls a component as soon as you take it out of `components`. Move your data off a storage driver,
+database, or secrets manager first.
+
+1. Take each of them out of `components` in the same push that raises `gitRevision`. Argo CD uninstalls them.
+2. To keep one, install it from the cluster's own folder after the old one is gone. Its CRDs usually stay, and your
+   resources with them.
+
+Some setups need another choice:
+
+- **`kube-prometheus-stack`:** list `victoria-metrics-k8s-stack` instead. It reads the same ServiceMonitors and rules, but
+  starts with no history.
+- **`rook`:** pick `longhorn` or `local-path-provisioner`, or set `defaultStorageClass` to run your own.
+- **`zot`:** first remove the registry mirrors from the Talos machine config.
+
 ## From v0.13 or earlier
 
 Argo CD can't move the `cluster` Application by itself in these releases, and that Application owns Cilium, Argo CD, and the

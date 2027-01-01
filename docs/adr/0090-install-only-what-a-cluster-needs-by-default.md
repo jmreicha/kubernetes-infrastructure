@@ -16,6 +16,8 @@ links:
     kind: amends
   - target: 78
     kind: amends
+  - target: 102
+    kind: amended-by
 ---
 
 # Install only what a cluster needs by default

@@ -1,13 +1,18 @@
 ---
 number: 70
 title: Opt-in Tailscale operator
-status: accepted
+status: superseded
 date: 2026-11-03
 tags:
   - networking
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # Opt-in Tailscale operator
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

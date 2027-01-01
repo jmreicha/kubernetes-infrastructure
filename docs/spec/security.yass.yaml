@@ -11,7 +11,7 @@ spec: Security
 INPUT:
   - CONFORMS: ./values@ClusterValues::INPUT
   - MUST: "treat a namespace as managed when it is the destination of a rendered catalog Application"
-  - MUST: "treat `kube-system`, `falco`, `longhorn-system`, `rook-ceph`, `democratic-csi`, `truenas-csi`, `local-path-storage`, `kubevirt`, `cdi`, `monitoring`, `tailscale`, `chaos-mesh`, and `velero` as the privileged namespaces, because their workloads need host access"
+  - MUST: "treat `kube-system`, `falco`, `longhorn-system`, `local-path-storage`, `monitoring`, and `velero` as the privileged namespaces, because their workloads need host access"
   - WHEN: provider is eks
     MUST: rely on EKS envelope encryption of Secrets with a KMS key, configured outside the cluster
   - WHEN: provider is baremetal
@@ -34,14 +34,12 @@ RETURN:
     MUST-NOT: install CiliumNetworkPolicies, because their CRDs come with Cilium
   - WHEN: this project installs Cilium
     MUST: "install, in every managed namespace except `kube-system` and `envoy-gateway-system`, a CiliumNetworkPolicy that denies ingress except from the same namespace, from `envoy-gateway-system`, and from the kube-apiserver, host, remote-node, and health entities"
-  - MUST: "allow ingress to `openbao` from `external-secrets`, which reads secrets from it"
   - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
     MUST: "allow ingress to `opentelemetry` on ports 4317 and 4318 from the cluster, because applications send telemetry there"
   - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
     MUST: "allow ingress to `monitoring` from `opentelemetry`, whose collector writes to the backends"
   - WHEN: a metrics stack, victoria-logs, or victoria-traces is enabled
     MUST: "limit the collector's cluster-wide permissions to reading pods, namespaces, and ReplicaSets"
-  - MUST: "allow DNS (port 53) ingress to `chaos-mesh` from the cluster, because pods under DNSChaos resolve through its DNS server"
   - MUST: render each namespace's CiliumNetworkPolicy from the lowest layer that deploys into it, so no two Applications own the same policy
   - MUST-NOT: "install a CiliumNetworkPolicy in `kube-system`, which runs cluster DNS and provider-managed components this project does not own"
   - WHEN: envoy-gateway is enabled and this project installs Cilium
@@ -66,4 +64,4 @@ ERROR:
   - MUST: fail the render tier and report any other security rule this spec states that the rendered tree breaks
 INVARIANT:
   - MUST-NOT: switch Cilium out of policy audit mode or Constraints out of dryrun without a change to this spec
-  - MUST-NOT: expose the Argo CD, Hubble, or Kargo UIs outside the cluster
+  - MUST-NOT: expose the Argo CD or Hubble UIs outside the cluster

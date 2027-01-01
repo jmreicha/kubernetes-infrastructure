@@ -11,7 +11,9 @@ links:
   - target: 68
     kind: amends
   - target: 96
-    kind: amendedby
+    kind: amended-by
+  - target: 102
+    kind: amended-by
 ---
 
 # Configure each component in one components map

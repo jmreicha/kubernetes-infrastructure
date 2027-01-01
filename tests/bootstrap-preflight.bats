@@ -46,7 +46,7 @@ source "$BATS_TEST_DIRNAME/bootstrap_helpers.bash"
 }
 
 external_cni() { # cluster
-  yq -i 'del(.components.cilium, .components.zot) | .externalCni = true' "$work/clusters/$1.yaml"
+  yq -i 'del(.components.cilium) | .externalCni = true' "$work/clusters/$1.yaml"
 }
 
 @test "an external CNI is left alone, along with kube-proxy, and Argo CD still goes on" {

@@ -1,16 +1,20 @@
 ---
 number: 63
 title: Opt-in NFS and iSCSI storage on bare metal
-status: accepted
+status: superseded
 date: 2026-10-15
 tags:
   - storage
 links:
   - target: 101
     kind: amended-by
+  - target: 102
+    kind: superseded-by
 ---
 
 # Opt-in NFS and iSCSI storage on bare metal
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

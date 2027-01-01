@@ -1,13 +1,18 @@
 ---
 number: 76
 title: Opt-in Vertical Pod Autoscaler
-status: accepted
+status: superseded
 date: 2026-12-24
 tags:
   - compute
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # Opt-in Vertical Pod Autoscaler
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

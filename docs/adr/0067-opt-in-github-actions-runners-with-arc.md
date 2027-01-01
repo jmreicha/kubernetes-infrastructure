@@ -1,13 +1,18 @@
 ---
 number: 67
 title: Opt-in GitHub Actions runners with ARC
-status: accepted
+status: superseded
 date: 2026-11-02
 tags:
   - system
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # Opt-in GitHub Actions runners with ARC
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

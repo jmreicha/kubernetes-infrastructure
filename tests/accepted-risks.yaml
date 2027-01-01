@@ -3,3 +3,10 @@
 
 - finding: deletes openeverest/CustomResourceDefinition//*.{everest.percona.com,operators.coreos.com,operator.victoriametrics.com}
   reason: OpenEverest 2 replaces 1.x, which no cluster runs (ADR 98)
+
+- finding: deletes csi-driver-nfs/StorageClass//nfs-csi
+  reason: csi-driver-nfs left the catalog (ADR 102)
+- finding: deletes democratic-csi/StorageClass//iscsi
+  reason: democratic-csi left the catalog (ADR 102)
+- finding: deletes truenas-csi/StorageClass//truenas-iscsi
+  reason: truenas-csi left the catalog (ADR 102)

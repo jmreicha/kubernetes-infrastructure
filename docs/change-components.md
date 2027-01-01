@@ -15,11 +15,12 @@ component. Commit and push, and Argo CD applies the change.
    ```yaml
    components:
      grafana: {}
-     zot:
-       ip: 10.10.0.5
+     velero:
+       bucket: lab-backups
+       region: us-east-1
    ```
 
-   Some components need settings, such as zot's `ip`. The complete example for your provider in
+   Some components need settings, such as Velero's `bucket`. The complete example for your provider in
    [`examples/`](../examples/) shows them all, and the [design doc](design.md#optional-components) explains them.
 
 2. If the component reads a Secret, copy its ExternalSecret from [`examples/config/`](../examples/config/) into the
@@ -27,8 +28,7 @@ component. Commit and push, and Argo CD applies the change.
 
 3. Commit and push.
 
-`zot` needs one more step. Apply the output of `scripts/talos-registry-patch <path to the cluster's file>` to the Talos
-machine config, so that nodes pull through it.
+If the catalog doesn't have it, install it from [the cluster's own folder](add-ons.md) instead.
 
 ## Configure a component
 
@@ -36,12 +36,12 @@ Any component can carry these keys, including the ones that are always installed
 
 ```yaml
 components:
-  keda:
+  reloader:
     version: <chart version> # exact; without it, the catalog's version runs
-    monitor: true # needs a metrics stack
+    monitor: true # needs the metrics stack
     values: # anything the chart accepts
-      operator:
-        replicaCount: 2
+      reloader:
+        logLevel: debug
     labels: # on its objects and pods
       owner: platform
 ```
@@ -80,18 +80,14 @@ components:
 Values have to be strings, so quote numbers. Keys that charts already use, such as `app`, `component`, and
 `role`, are rejected.
 
-OpenBao's pods don't restart on their own, so they keep their old labels until you delete them, one at a time. Unseal each
-one, if yours don't unseal themselves, before you delete the next.
-
 To list what's running for security:
 
 ```bash
 kubectl get pods --all-namespaces --selector tier=infra,category=security
 ```
 
-The pods of `longhorn`, `kubevirt`, `cdi`, `openeverest`, and `argocd-agent` don't carry the labels, because their charts
-have no setting for it. Their Applications and namespaces do. The same goes for one helper each in `rook` (the CSI
-operator) and `openeverest` (the preflight Job). See
+The pods of `longhorn`, `openeverest`, and `argocd-agent` don't carry the labels, because their charts have no setting for
+it. Their Applications and namespaces do. The same goes for the preflight Job of OpenEverest's CloudNativePG provider. See
 [ADR 100](adr/0100-label-everything-the-platform-installs.md).
 
 ## Remove a component

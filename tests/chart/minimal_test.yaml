@@ -5,7 +5,7 @@ values: [../../examples/baremetal-minimal.yaml]
 tests:
   - it: a metrics stack brings kube-state-metrics
     template: templates/applications.yaml
-    set: { layer: core, components.kube-prometheus-stack: {} }
+    set: { layer: core, components.victoria-metrics-k8s-stack: {} }
     asserts:
       - containsDocument:
           {
@@ -72,17 +72,6 @@ tests:
             kind: Application,
             apiVersion: argoproj.io/v1alpha1,
             name: opentelemetry-operator,
-            any: true,
-          }
-  - it: a storage driver that takes snapshots brings the snapshot controller
-    template: templates/applications.yaml
-    set: { layer: core, components.csi-driver-nfs: { server: nas, share: /k8s } }
-    asserts:
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: snapshot-controller,
             any: true,
           }
   - it: a storage driver the provider doesn't have brings nothing

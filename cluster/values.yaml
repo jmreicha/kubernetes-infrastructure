@@ -45,7 +45,6 @@ chartKeys:
     chartKeys,
     replacedKeys,
     reservedLabels,
-    pullThroughCacheRegistries,
     privilegedNamespaces,
     removedNamespaces,
     platformClusterKinds,
@@ -54,7 +53,31 @@ chartKeys:
 # Namespaces of components that left the catalog, by layer. Their AppProject keeps them, or Argo CD couldn't uninstall
 # those components from a cluster that still runs them.
 removedNamespaces:
-  platform: [kubechecks]
+  core: [democratic-csi, kor, rook-ceph, truenas-csi, zot]
+  platform:
+    [
+      arc-runners,
+      arc-systems,
+      atlas-operator,
+      authentik,
+      cdi,
+      chaos-mesh,
+      crossplane-system,
+      k6-operator-system,
+      kargo,
+      kargo-shared-resources,
+      kargo-system-resources,
+      keda,
+      keycloak,
+      kube-system,
+      kubechecks,
+      kubevirt,
+      oauth2-proxy,
+      openbao,
+      strimzi,
+      tailscale,
+      vpa,
+    ]
 # Keys that are gone, and what to do instead. The chart and the values policy reject them.
 replacedKeys:
   coreOnly: remove it; the platform layer installs only what components lists
@@ -68,22 +91,21 @@ replacedKeys:
   disable: nothing optional is installed by default; remove it, and list every component to keep under components
   enable: "list each name under components, such as components: {grafana: {}}"
   monitor: "set monitor: true or monitor: false on each entry under components"
-  pullThroughCacheIp: set components.zot.ip
+  pullThroughCacheIp: remove it; zot left the catalog, and docs/add-ons.md says how to run it
   argocdAgent: move its settings to components.argocd-agent
-  authentik: move its settings to components.authentik
-  keycloak: move its settings to components.keycloak
-  oauth2Proxy: move its settings to components.oauth2-proxy
-  arc: move its settings to components.arc
+  authentik: remove it; authentik left the catalog, and docs/add-ons.md says how to run it
+  keycloak: remove it; keycloak left the catalog, and docs/add-ons.md says how to run it
+  oauth2Proxy: remove it; oauth2-proxy left the catalog, and docs/add-ons.md says how to run it
+  arc: remove it; arc left the catalog, and docs/add-ons.md says how to run it
   velero: move its settings to components.velero
-  nfs: move its settings to components.csi-driver-nfs
-  democraticCsi: move its settings to components.democratic-csi
+  nfs: remove it; csi-driver-nfs left the catalog, and docs/add-ons.md says how to run it
+  democraticCsi: remove it; democratic-csi left the catalog, and docs/add-ons.md says how to run it
 
 # Label keys a cluster can't set: charts select pods by them or set them, or this chart or Kubernetes does.
 reservedLabels:
   [
     alertmanager,
     app,
-    cdi.kubevirt.io,
     chart,
     component,
     control-plane,
@@ -94,19 +116,12 @@ reservedLabels:
     job-name,
     jobLabel,
     k8s-app,
-    kubevirt.io,
     layer,
     longhorn-manager,
     monitored,
     name,
-    openbao-active,
-    openbao-internal,
     operator,
-    operator.cdi.kubevirt.io,
-    operator.kubevirt.io,
     prometheus,
-    prometheus.cdi.kubevirt.io,
-    prometheus.kubevirt.io,
     provider,
     release,
     role,
@@ -116,32 +131,8 @@ reservedLabels:
     version,
   ]
 
-# Upstream registries the pull-through cache (zot) mirrors, by host.
-pullThroughCacheRegistries:
-  docker.io: https://registry-1.docker.io
-  ghcr.io: https://ghcr.io
-  quay.io: https://quay.io
-  registry.k8s.io: https://registry.k8s.io
-  public.ecr.aws: https://public.ecr.aws
-  gcr.io: https://gcr.io
-
 # Namespaces whose workloads need host access (docs/spec/security); all others enforce baseline.
-privilegedNamespaces:
-  [
-    kube-system,
-    falco,
-    longhorn-system,
-    rook-ceph,
-    democratic-csi,
-    truenas-csi,
-    local-path-storage,
-    kubevirt,
-    cdi,
-    monitoring,
-    tailscale,
-    chaos-mesh,
-    velero,
-  ]
+privilegedNamespaces: [kube-system, falco, longhorn-system, local-path-storage, monitoring, velero]
 
 # Cluster-scoped kinds the platform AppProject may create.
 platformClusterKinds:
@@ -153,11 +144,11 @@ platformClusterKinds:
   - { group: "", kind: Namespace }
   - { group: apiregistration.k8s.io, kind: APIService }
   - { group: scheduling.k8s.io, kind: PriorityClass }
-  # An IngressClass only names a controller (tailscale-operator, ADR 70).
+  # From removed components (see removedNamespaces): Argo CD deletes only the kinds their project allows.
   - { group: networking.k8s.io, kind: IngressClass }
+  - { group: cdi.kubevirt.io, kind: CDI }
   # Only names a CSI driver to snapshot with (velero, ADR 74).
   - { group: snapshot.storage.k8s.io, kind: VolumeSnapshotClass }
-  - { group: cdi.kubevirt.io, kind: CDI }
   - { group: admissionregistration.k8s.io, kind: ValidatingAdmissionPolicy }
   - { group: admissionregistration.k8s.io, kind: ValidatingAdmissionPolicyBinding }
   - { group: core.openeverest.io, kind: Provider }
@@ -342,7 +333,7 @@ catalog:
     namespace: kube-system
     layer: core
     optIn: true
-    installWith: [csi-driver-nfs, democratic-csi, longhorn, rook, truenas-csi, velero]
+    installWith: [longhorn, velero]
     providers: [eks, baremetal]
     wave: 1
     category: storage
@@ -379,144 +370,6 @@ catalog:
         defaultClass: true
       preUpgradeChecker:
         jobEnabled: false
-
-  # Rook Ceph, in place of Longhorn; listing rook adds both entries.
-  - name: rook
-    chart: rook-ceph
-    repoURL: https://charts.rook.io/release
-    version: v1.21.0
-    namespace: rook-ceph
-    layer: core
-    optIn: true
-    providers: [baremetal]
-    wave: 1
-    category: storage
-    labelValues: [operatorPodLabels]
-
-  - name: rook-ceph-cluster
-    chart: rook-ceph-cluster
-    repoURL: https://charts.rook.io/release
-    version: v1.21.0
-    namespace: rook-ceph
-    layer: core
-    providers: [baremetal]
-    wave: 2
-    category: storage
-    labelValues: [cephClusterMetadata.labels, cephClusterSpec.labels.all]
-    monitor: |
-      # The operator creates the Ceph ServiceMonitors at runtime; the chart adds the alert rules.
-      monitoring:
-        enabled: true
-        createPrometheusRules: true
-    monitorByDefault: true
-    follows: rook
-    values: |
-      # Block only; the chart's ceph-block pool is the default StorageClass.
-      cephFileSystems: []
-      cephObjectStores: []
-
-  # Extra CSI drivers alongside the default storage, each with a non-default StorageClass.
-  - name: csi-driver-nfs
-    chart: csi-driver-nfs
-    repoURL: https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts
-    version: 4.13.6
-    namespace: kube-system
-    layer: core
-    optIn: true
-    providers: [baremetal]
-    wave: 1
-    category: storage
-    labelValues: [customLabels]
-    values: |
-      storageClass:
-        create: true
-        name: nfs-csi
-        parameters:
-          server: {{ (index .Values.components "csi-driver-nfs").server | quote }}
-          share: {{ (index .Values.components "csi-driver-nfs").share | quote }}
-        reclaimPolicy: Delete
-        volumeBindingMode: Immediate
-
-  # iSCSI through democratic-csi; the driver config (backend and credentials) comes from the config folder.
-  - name: democratic-csi
-    chart: democratic-csi
-    repoURL: https://democratic-csi.github.io/charts
-    version: 0.15.1
-    namespace: democratic-csi
-    layer: core
-    optIn: true
-    providers: [baremetal]
-    wave: 1
-    category: storage
-    labelValues: [controller.labels, controller.podLabels, node.labels, node.podLabels]
-    values: |
-      csiDriver:
-        name: org.democratic-csi.iscsi
-      driver:
-        existingConfigSecret: democratic-csi-driver-config
-        config:
-          driver: {{ (index .Values.components "democratic-csi").driver | quote }}
-      storageClasses:
-        - name: iscsi
-          defaultClass: false
-          reclaimPolicy: Delete
-          volumeBindingMode: Immediate
-          allowVolumeExpansion: true
-          parameters:
-            fsType: ext4
-      # The chart defaults to :latest; pin the image (docs/spec/security).
-      controller:
-        driver:
-          image:
-            # renovate: datasource=docker depName=ghcr.io/democratic-csi/democratic-csi
-            tag: v1.9.5
-      # Talos: iscsiadm runs on the host through nsenter (needs the iscsi-tools extension).
-      node:
-        hostPID: true
-        driver:
-          image:
-            # renovate: datasource=docker depName=ghcr.io/democratic-csi/democratic-csi
-            tag: v1.9.5
-          extraEnv:
-            - name: ISCSIADM_HOST_STRATEGY
-              value: nsenter
-            - name: ISCSIADM_HOST_PATH
-              value: /usr/local/sbin/iscsiadm
-          # The chart mounts this folder, but the host's iscsiadm doesn't use it. On Talos only /var is writable.
-          iscsiDirHostPath: /var/iscsi
-          iscsiDirHostPathType: ""
-
-  # iSCSI through TrueNAS's own driver, for 25.10 or newer; the API key comes from the config folder.
-  - name: truenas-csi
-    chart: truenas-csi
-    repoURL: oci://ghcr.io/truenas/charts
-    version: 1.5.0
-    namespace: truenas-csi
-    layer: core
-    optIn: true
-    providers: [baremetal]
-    wave: 1
-    category: storage
-    labelValues: [controller.podLabels, node.podLabels]
-    monitor: |
-      metrics:
-        enabled: true
-        serviceMonitor:
-          enabled: true
-    values: |
-      truenas:
-        url: {{ (index .Values.components "truenas-csi").url | quote }}
-        defaultPool: {{ (index .Values.components "truenas-csi").pool | quote }}
-        existingSecret: truenas-csi
-      storageClasses:
-        - name: truenas-iscsi
-          isDefault: false
-          reclaimPolicy: Delete
-          volumeBindingMode: Immediate
-          allowVolumeExpansion: true
-          parameters:
-            protocol: iscsi
-            fsType: ext4
 
   - name: local-path-provisioner
     path: deploy/chart/local-path-provisioner
@@ -801,44 +654,6 @@ catalog:
       args: [--kubelet-insecure-tls]
       {{- end }}
 
-  - name: node-problem-detector
-    chart: node-problem-detector
-    repoURL: oci://ghcr.io/deliveryhero/helm-charts
-    version: 2.4.3
-    namespace: kube-system
-    layer: core
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 2
-    category: observability
-    labelValues: [labels]
-    monitor: |
-      metrics:
-        enabled: true
-        serviceMonitor:
-          enabled: true
-        prometheusRule:
-          enabled: true
-          defaultRules:
-            disabled:
-              - NodeProblemDockerHung
-              - NodeProblemGaugeDockerHung
-              - NodeProblemDockerContainerStartupFailure
-              - NodeProblemCorruptDockerOverlay2
-              - NodeProblemCorruptDockerImage
-              - NodeProblemGaugeCorruptDockerOverlay2
-    monitorByDefault: true
-    values: |
-      settings:
-        # The chart's Docker monitor needs a systemd journal, which Talos doesn't have.
-        log_monitors:
-          - /config/kernel-monitor.json
-          - /config/readonly-monitor.json
-      # The chart creates /etc/localtime on the host, and Talos's /etc is read-only.
-      volume:
-        localtime:
-          enabled: false
-
   - name: kube-state-metrics
     chart: kube-state-metrics
     repoURL: https://prometheus-community.github.io/helm-charts
@@ -846,7 +661,7 @@ catalog:
     namespace: kube-system
     layer: core
     optIn: true
-    installWith: [kube-prometheus-stack, victoria-metrics-k8s-stack]
+    installWith: [victoria-metrics-k8s-stack]
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
@@ -857,7 +672,7 @@ catalog:
           enabled: true
     monitorByDefault: true
 
-  # Metrics stacks (ADR 65) and Grafana (ADR 66); node-exporter makes monitoring privileged.
+  # The metrics stack (ADR 65) and Grafana (ADR 66); node-exporter makes monitoring privileged.
   - name: prometheus-operator-crds
     chart: prometheus-operator-crds
     repoURL: https://prometheus-community.github.io/helm-charts
@@ -868,52 +683,6 @@ catalog:
     wave: 0
     category: observability
     when: '{{ ne (include "apps.metricsStack" .) "" }}'
-
-  - name: kube-prometheus-stack
-    chart: kube-prometheus-stack
-    repoURL: https://prometheus-community.github.io/helm-charts
-    version: 92.17.0
-    namespace: monitoring
-    layer: core
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 2
-    category: observability
-    labelValues:
-      - commonLabels
-      - prometheus-node-exporter.podLabels
-      - prometheus.prometheusSpec.podMetadata.labels
-      - alertmanager.alertmanagerSpec.podMetadata.labels
-    values: |
-      crds:
-        enabled: false
-      grafana:
-        enabled: false
-        # Dashboards still ship as ConfigMaps for the grafana entry's sidecar.
-        forceDeployDashboards: true
-      kubeStateMetrics:
-        enabled: false
-      # Managed control planes don't expose these, and Cilium replaces kube-proxy.
-      kubeEtcd: { enabled: false }
-      kubeControllerManager: { enabled: false }
-      kubeScheduler: { enabled: false }
-      kubeProxy: { enabled: false }
-      prometheusOperator:
-        admissionWebhooks:
-          certManager:
-            enabled: true
-      prometheus:
-        prometheusSpec:
-          # Select every monitor and rule in the cluster, not only this release's.
-          serviceMonitorSelectorNilUsesHelmValues: false
-          podMonitorSelectorNilUsesHelmValues: false
-          probeSelectorNilUsesHelmValues: false
-          ruleSelectorNilUsesHelmValues: false
-          scrapeConfigSelectorNilUsesHelmValues: false
-          # The cluster collector writes here (ADR 78); without these labels, series can't be told apart by pod.
-          enableOTLPReceiver: true
-          otlp:
-            promoteResourceAttributes: [k8s.namespace.name, k8s.pod.name]
 
   - name: victoria-metrics-k8s-stack
     chart: victoria-metrics-k8s-stack
@@ -990,11 +759,11 @@ catalog:
         datasources.yaml:
           apiVersion: 1
           datasources:
-            {{- with $stack }}
-            - name: {{ ternary "Prometheus" "VictoriaMetrics" (eq . "kube-prometheus-stack") }}
+            {{- if $stack }}
+            - name: VictoriaMetrics
               type: prometheus
               isDefault: true
-              url: {{ ternary "http://kube-prometheus-stack-prometheus.monitoring:9090" "http://vmsingle-victoria-metrics-k8s-stack.monitoring:8428" (eq . "kube-prometheus-stack") }}
+              url: http://vmsingle-victoria-metrics-k8s-stack.monitoring:8428
             {{- end }}
             {{- if $logs }}
             - name: VictoriaLogs
@@ -1103,7 +872,7 @@ catalog:
     namespace: opentelemetry
     layer: core
     optIn: true
-    installWith: [kube-prometheus-stack, victoria-metrics-k8s-stack, victoria-logs, victoria-traces]
+    installWith: [victoria-metrics-k8s-stack, victoria-logs, victoria-traces]
     providers: [eks, baremetal, doks]
     wave: 2
     category: observability
@@ -1166,133 +935,7 @@ catalog:
             allowGenerate: false
             rootCaSecretName: argocd-agent-ca
 
-  - name: zot
-    chart: zot
-    repoURL: https://zotregistry.dev/helm-charts
-    version: 0.1.128
-    namespace: zot
-    layer: core
-    optIn: true
-    providers: [baremetal]
-    wave: 2
-    category: system
-    labelValues: [podLabels]
-    monitor: |
-      metrics:
-        enabled: true
-        serviceMonitor:
-          enabled: true
-    values: |
-      service:
-        type: LoadBalancer
-        annotations:
-          lbipam.cilium.io/ips: {{ .Values.components.zot.ip | quote }}
-      persistence: true
-      pvc:
-        storage: 100Gi
-      mountConfig: true
-      configFiles:
-        config.json: |-
-          {
-            "storage": { "rootDirectory": "/var/lib/registry", "gc": true, "dedupe": true },
-            "http": { "address": "0.0.0.0", "port": "5000" },
-            "log": { "level": "info" },
-            "extensions": {
-              "sync": {
-                "enable": true,
-                "registries": [
-                  {{- $last := sub (len .Values.pullThroughCacheRegistries) 1 }}
-                  {{- range $i, $host := keys .Values.pullThroughCacheRegistries | sortAlpha }}
-                  {"urls": ["{{ index $.Values.pullThroughCacheRegistries $host }}"], "onDemand": true, "tlsVerify": true, "content": [{"prefix": "**", "destination": "/{{ $host }}"}]}{{ if lt $i $last }},{{ end }}
-                  {{- end }}
-                ]
-              }
-            }
-          }
-
-  - name: kor
-    chart: kor
-    repoURL: https://yonahd.github.io/kor
-    version: 0.2.16
-    namespace: kor
-    layer: core
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 2
-    category: system
-    labelValues: [additionalLabels]
-    monitor: |
-      prometheusExporter:
-        serviceMonitor:
-          enabled: true
-    # The chart defaults to :latest; pin the image (docs/spec/security).
-    values: |
-      prometheusExporter:
-        deployment:
-          image:
-            # renovate: datasource=docker depName=yonahdissen/kor
-            tag: v0.6.9
-        # On only when monitored (ADR 68); the chart enables it whenever the CRDs exist.
-        serviceMonitor:
-          enabled: false
-      cronJob:
-        image:
-          # renovate: datasource=docker depName=yonahdissen/kor
-          tag: v0.6.9
-
-  ### Platform: compute
-
-  - name: kubevirt
-    chart: kubevirt
-    repoURL: oci://ghcr.io/naval-group/kubevirt-stack-charts
-    version: 0.2.0
-    namespace: kubevirt
-    layer: platform
-    optIn: true
-    providers: [baremetal]
-    wave: 3
-    category: compute
-    values: |
-      cr:
-        configuration:
-          developerConfiguration:
-            useEmulation: false
-
-  - name: cdi
-    chart: cdi
-    repoURL: oci://ghcr.io/naval-group/kubevirt-stack-charts
-    version: 0.3.0
-    namespace: cdi
-    layer: platform
-    optIn: true
-    providers: [baremetal]
-    wave: 4
-    category: compute
-    when: '{{ hasKey .Values.components "kubevirt" }}'
-
-  - name: keda
-    chart: keda
-    repoURL: https://kedacore.github.io/charts
-    version: 2.21.2
-    namespace: keda
-    # Its metrics API reads the API server's authentication config there.
-    extraNamespaces: [kube-system]
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: compute
-    labelValues: [additionalLabels]
-    monitor: |
-      prometheus:
-        operator:
-          enabled: true
-          serviceMonitor:
-            enabled: true
-        metricServer:
-          enabled: true
-          serviceMonitor:
-            enabled: true
+  ### Platform: storage
 
   # Backups (ADR 74): one S3-compatible bucket; the passwords come from the config folder.
   - name: velero
@@ -1371,8 +1014,7 @@ catalog:
       {{- end }}
       {{- $driver := get (dict "eks" "ebs.csi.aws.com" "doks" "dobs.csi.digitalocean.com") .Values.provider }}
       {{- if eq .Values.provider "baremetal" }}
-      {{- if hasKey .Values.components "rook" }}{{ $driver = "rook-ceph.rbd.csi.ceph.com" }}
-      {{- else if hasKey .Values.components "longhorn" }}{{ $driver = "driver.longhorn.io" }}{{ end }}
+      {{- if hasKey .Values.components "longhorn" }}{{ $driver = "driver.longhorn.io" }}{{ end }}
       {{- end }}
       {{- with $driver }}
       extraObjects:
@@ -1389,107 +1031,10 @@ catalog:
           parameters:
             # Longhorn's default type needs its own backup target.
             type: snap
-          {{- else if eq . "rook-ceph.rbd.csi.ceph.com" }}
-          parameters:
-            clusterID: rook-ceph
-            csi.storage.k8s.io/snapshotter-secret-name: rook-csi-rbd-provisioner
-            csi.storage.k8s.io/snapshotter-secret-namespace: rook-ceph
           {{- end }}
       {{- end }}
 
-  # Changes nothing until a workload has a VerticalPodAutoscaler (ADR 76).
-  - name: vertical-pod-autoscaler
-    chart: vertical-pod-autoscaler
-    repoURL: https://kubernetes.github.io/autoscaler
-    version: 0.9.0
-    namespace: vpa
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: compute
-    labelValues:
-      - commonLabels
-      - admissionController.podLabels
-      - recommender.podLabels
-      - updater.podLabels
-    values: |
-      admissionController:
-        mutatingWebhookConfiguration:
-          failurePolicy: Ignore
-
-  ### Platform: observability
-
-  - name: k6-operator
-    chart: k6-operator
-    repoURL: https://grafana.github.io/helm-charts
-    version: 4.6.0
-    namespace: k6-operator-system
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: observability
-    labelValues: [customLabels, podLabels]
-    monitor: |
-      metrics:
-        serviceMonitor:
-          enabled: true
-
-  # Chaos Mesh (ADR 71): experiments only hit namespaces annotated chaos-mesh.org/inject=enabled.
-  - name: chaos-mesh
-    chart: chaos-mesh
-    repoURL: https://charts.chaos-mesh.org
-    version: 2.8.10
-    namespace: chaos-mesh
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 3
-    category: observability
-    labelValues: [customLabels]
-    # The chart sets a random rollme on every render; unignored, every sync restarts the pods.
-    ignoreDifferences:
-      - group: apps
-        kind: Deployment
-        name: chaos-controller-manager
-        jsonPointers: [/spec/template/metadata/annotations/rollme]
-      - group: apps
-        kind: DaemonSet
-        name: chaos-daemon
-        jsonPointers: [/spec/template/metadata/annotations/rollme]
-    values: |
-      controllerManager:
-        enableFilterNamespace: true
-        # chaosd targets physical machines, which we don't; its client cert is regenerated per render.
-        chaosdSecurityMode: false
-      chaosDaemon:
-        # EKS (AL2023), Talos, and DOKS all run containerd here.
-        runtime: containerd
-        socketPath: /run/containerd/containerd.sock
-      webhook:
-        certManager:
-          enabled: true
-      dashboard:
-        securityMode: true
-      dnsServer:
-        create: true
-
   ### Platform: data
-
-  - name: strimzi
-    chart: strimzi-kafka-operator
-    repoURL: https://strimzi.io/charts
-    version: 1.2.0
-    namespace: strimzi
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 3
-    category: data
-    labelValues: [deploymentLabels, labels]
-    values: |
-      watchAnyNamespace: true
 
   # Its CRDs are kept when it's turned off, and so are the databases (ADR 97).
   - name: cloudnative-pg
@@ -1579,52 +1124,7 @@ catalog:
         # The operator only looks for plugins in its own namespace.
         namespaceOverride: cnpg-system
 
-  - name: atlas-operator
-    chart: atlas-operator
-    repoURL: oci://ghcr.io/ariga/charts
-    version: 0.8.1
-    namespace: atlas-operator
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: data
-    labelValues: [podLabels]
-
-  ### Platform: networking
-
-  # Tailscale operator (ADR 70): apps opt in per Ingress or Service; its proxies run privileged.
-  - name: tailscale-operator
-    chart: tailscale-operator
-    repoURL: https://pkgs.tailscale.com/helmcharts
-    version: 1.104.4
-    namespace: tailscale
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 3
-    category: networking
-    labelValues: [operatorConfig.podLabels]
-    values: |
-      operatorConfig:
-        # Device names are unique per tailnet, and several clusters may share one.
-        hostname: {{ .Values.clusterName }}-tailscale-operator
-      apiServerProxyConfig:
-        mode: "false"
-
   ### Platform: system
-
-  - name: crossplane
-    chart: crossplane
-    repoURL: https://charts.crossplane.io/stable
-    version: 2.4.2
-    namespace: crossplane-system
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: system
-    labelValues: [customLabels]
 
   - name: reloader
     chart: reloader
@@ -1641,291 +1141,3 @@ catalog:
       reloader:
         serviceMonitor:
           enabled: true
-
-  - name: argocd-image-updater
-    chart: argocd-image-updater
-    repoURL: https://argoproj.github.io/argo-helm
-    version: 1.3.1
-    namespace: argocd
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: system
-    labelValues: [podLabels]
-    monitor: |
-      metrics:
-        enabled: true
-        serviceMonitor:
-          enabled: true
-
-  - name: kargo
-    chart: kargo
-    repoURL: oci://ghcr.io/akuity/kargo-charts
-    version: 1.12.3
-    namespace: kargo
-    # The chart keeps resources shared by all Kargo projects here.
-    extraNamespaces: [kargo-shared-resources, kargo-system-resources]
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: system
-    # Not global.labels, which the chart writes twice on some objects.
-    labelValues: [global.podLabels, global.serviceAccount.labels]
-    monitor: |
-      controller:
-        metrics:
-          enabled: true
-          serviceMonitor:
-            enabled: true
-      managementController:
-        metrics:
-          enabled: true
-          serviceMonitor:
-            enabled: true
-    values: |
-      api:
-        secret:
-          name: kargo-admin
-
-  # GitHub Actions runners (ADR 67): the controller, then one scale set named after the cluster.
-  - name: arc
-    chart: gha-runner-scale-set-controller
-    repoURL: oci://ghcr.io/actions/actions-runner-controller-charts
-    version: 0.15.1
-    namespace: arc-systems
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 3
-    category: system
-    labelValues: [labels, podLabels]
-
-  - name: arc-runners
-    chart: gha-runner-scale-set
-    repoURL: oci://ghcr.io/actions/actions-runner-controller-charts
-    version: 0.15.1
-    namespace: arc-runners
-    layer: platform
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: system
-    labelValues: [labels, template.metadata.labels]
-    follows: arc
-    values: |
-      githubConfigUrl: {{ .Values.components.arc.githubConfigUrl | quote }}
-      # From the config folder: the GitHub App id, installation id, and private key.
-      githubConfigSecret: arc-github-app
-      runnerScaleSetName: {{ .Values.clusterName }}
-      maxRunners: {{ dig "maxRunners" 5 .Values.components.arc }}
-      # Helm lookup can't find the controller under Argo CD; tracks the arc release name.
-      controllerServiceAccount:
-        namespace: arc-systems
-        name: arc-gha-rs-controller
-      containerMode:
-        type: kubernetes
-        kubernetesModeWorkVolumeClaim:
-          accessModes: [ReadWriteOnce]
-          resources:
-            requests:
-              storage: 1Gi
-      template:
-        spec:
-          containers:
-            - name: runner
-              # renovate: datasource=docker depName=ghcr.io/actions/actions-runner
-              image: ghcr.io/actions/actions-runner:2.338.2
-              command: [/home/runner/run.sh]
-              env:
-                # Jobs without `container:` run in the runner pod instead of failing.
-                - name: ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER
-                  value: "false"
-
-  # OpenBao (ADR 69): auto-unsealed from the seeded key, self-initialized; apps read it via external-secrets.
-  - name: openbao
-    chart: openbao
-    repoURL: https://openbao.github.io/openbao-helm
-    version: 0.30.9
-    namespace: openbao
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 3
-    category: security
-    labelValues: [server.extraLabels]
-    values: |
-      injector:
-        enabled: false
-      server:
-        ha:
-          enabled: true
-          replicas: 3
-          raft:
-            enabled: true
-            setNodeId: true
-            config: |
-              ui = true
-              listener "tcp" {
-                tls_disable = 1
-                address = "[::]:8200"
-                cluster_address = "[::]:8201"
-              }
-              storage "raft" {
-                path = "/openbao/data"
-                retry_join {
-                  leader_api_addr = "http://openbao-0.openbao-internal:8200"
-                }
-                retry_join {
-                  leader_api_addr = "http://openbao-1.openbao-internal:8200"
-                }
-                retry_join {
-                  leader_api_addr = "http://openbao-2.openbao-internal:8200"
-                }
-              }
-              service_registration "kubernetes" {}
-              # Key from the config folder (1Password); the default chart config can't unseal itself.
-              seal "static" {
-                current_key_id = "1"
-                current_key = "env://BAO_SEAL_KEY"
-              }
-              # The only config OpenBao gets: a way in, since self-init revokes its root token.
-              initialize "kubernetes-auth" {
-                request "enable" {
-                  operation = "update"
-                  path = "sys/auth/kubernetes"
-                  data = { type = "kubernetes" }
-                }
-                request "config" {
-                  operation = "update"
-                  path = "auth/kubernetes/config"
-                  data = { kubernetes_host = "https://kubernetes.default.svc" }
-                }
-              }
-              initialize "admin" {
-                request "policy" {
-                  operation = "update"
-                  path = "sys/policies/acl/admin"
-                  data = {
-                    policy = <<EOP
-              path "*" {
-                capabilities = ["create", "read", "update", "patch", "delete", "list", "sudo"]
-              }
-              EOP
-                  }
-                }
-                request "role" {
-                  operation = "update"
-                  path = "auth/kubernetes/role/admin"
-                  data = {
-                    bound_service_account_names = ["openbao-admin"]
-                    bound_service_account_namespaces = ["openbao"]
-                    token_policies = ["admin"]
-                  }
-                }
-              }
-        extraSecretEnvironmentVars:
-          - envName: BAO_SEAL_KEY
-            secretName: openbao-seal
-            secretKey: key
-      extraObjects:
-        - apiVersion: v1
-          kind: ServiceAccount
-          metadata:
-            name: openbao-admin
-            namespace: openbao
-
-  ### Identity add-ons
-
-  # Opt-in. Their secrets come from the config folder.
-
-  - name: authentik
-    chart: authentik
-    repoURL: https://charts.goauthentik.io
-    version: 2026.8.3
-    namespace: authentik
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: security
-    labelValues: [global.additionalLabels]
-    monitor: |
-      server:
-        metrics:
-          enabled: true
-          serviceMonitor:
-            enabled: true
-    values: |
-      authentik:
-        existingSecret:
-          secretName: authentik
-      global:
-        env:
-          - name: AUTHENTIK_POSTGRESQL__HOST
-            value: {{ .Values.components.authentik.postgresHost | quote }}
-          - name: AUTHENTIK_POSTGRESQL__PORT
-            value: {{ .Values.components.authentik.postgresPort | default 5432 | quote }}
-          - name: AUTHENTIK_POSTGRESQL__NAME
-            value: authentik
-          - name: AUTHENTIK_POSTGRESQL__USER
-            value: authentik
-
-  - name: keycloak
-    chart: keycloakx
-    repoURL: https://codecentric.github.io/helm-charts
-    version: 7.3.2
-    namespace: keycloak
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: security
-    labelValues: [commonLabels]
-    monitor: |
-      serviceMonitor:
-        enabled: true
-    values: |
-      # No route yet, so no fixed hostname (docs/spec/platform).
-      command: [/opt/keycloak/bin/kc.sh, start, --http-port=8080, --hostname-strict=false]
-      dbchecker:
-        enabled: true
-      database:
-        vendor: postgres
-        hostname: {{ .Values.components.keycloak.postgresHost | quote }}
-        port: {{ .Values.components.keycloak.postgresPort | default 5432 }}
-        database: keycloak
-        username: keycloak
-        existingSecret: keycloak
-        existingSecretKey: db-password
-      # keycloak-keycloakx-headless is the chart's headless Service for release keycloak.
-      extraEnv: |
-        - name: KC_BOOTSTRAP_ADMIN_USERNAME
-          value: admin
-        - name: KC_BOOTSTRAP_ADMIN_PASSWORD
-          valueFrom:
-            secretKeyRef: { name: keycloak, key: admin-password }
-        - name: JAVA_OPTS_APPEND
-          value: -Djgroups.dns.query=keycloak-keycloakx-headless
-
-  - name: oauth2-proxy
-    chart: oauth2-proxy
-    repoURL: https://oauth2-proxy.github.io/manifests
-    version: 10.7.4
-    namespace: oauth2-proxy
-    layer: platform
-    optIn: true
-    providers: [eks, baremetal, doks]
-    wave: 4
-    category: security
-    labelValues: [customLabels]
-    monitor: |
-      metrics:
-        serviceMonitor:
-          enabled: true
-    values: |
-      config:
-        existingSecret: oauth2-proxy
-      extraArgs:
-        provider: oidc
-        oidc-issuer-url: {{ (index .Values.components "oauth2-proxy").issuerUrl | quote }}

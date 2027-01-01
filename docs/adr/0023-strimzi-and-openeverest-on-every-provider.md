@@ -1,10 +1,13 @@
 ---
 number: 23
-title: "Strimzi and OpenEverest on every provider"
+title: Strimzi and OpenEverest on every provider
 status: accepted
 date: 2026-10-11
 tags:
   - data
+links:
+  - target: 102
+    kind: amended-by
 ---
 
 # Strimzi and OpenEverest on every provider

@@ -1,16 +1,20 @@
 ---
 number: 101
 title: Opt-in truenas-csi next to democratic-csi
-status: accepted
+status: superseded
 date: 2026-12-31
 tags:
   - storage
 links:
   - target: 63
     kind: amends
+  - target: 102
+    kind: superseded-by
 ---
 
 # Opt-in truenas-csi next to democratic-csi
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

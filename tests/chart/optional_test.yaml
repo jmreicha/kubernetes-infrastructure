@@ -2,29 +2,6 @@
 suite: optional
 templates: [templates/applications.yaml]
 tests:
-  - it: an opt-in component is off by default
-    values: [../../examples/baremetal-minimal.yaml]
-    set: { layer: core }
-    asserts:
-      - notEqual: { path: metadata.name, value: zot }
-  - it: enabling zot renders it as a LoadBalancer on the requested IP
-    values: [../../examples/baremetal-minimal.yaml]
-    set: { layer: core, components.zot: { ip: 10.10.0.5 } }
-    documentSelector: { path: metadata.name, value: zot }
-    asserts:
-      - equal: { path: spec.source.helm.valuesObject.service.type, value: LoadBalancer }
-      - equal:
-          path: 'spec.source.helm.valuesObject.service.annotations["lbipam.cilium.io/ips"]'
-          value: 10.10.0.5
-      - equal: { path: spec.source.helm.valuesObject.persistence, value: true }
-  - it: zot mirrors each upstream registry on demand under its host name
-    values: [../../examples/baremetal-minimal.yaml]
-    set: { layer: core, components.zot: { ip: 10.10.0.5 } }
-    documentSelector: { path: metadata.name, value: zot }
-    asserts:
-      - matchRegex:
-          path: 'spec.source.helm.valuesObject.configFiles["config.json"]'
-          pattern: '"urls":\s*\["https://registry-1.docker.io"\],\s*"onDemand":\s*true,\s*"tlsVerify":\s*true,\s*"content":\s*\[\{"prefix":\s*"\*\*",\s*"destination":\s*"/docker.io"\}\]'
   - it: no platform component is installed unless enabled
     values: [../../examples/eks-minimal.yaml]
     set: { layer: platform }
@@ -47,15 +24,15 @@ tests:
       - failedTemplate: { errorPattern: "disable is gone.*components" }
   - it: a leftover disable list fails the bootstrap layer too
     values: [../../examples/eks-complete.yaml]
-    set: { layer: bootstrap, disable: [kargo] }
+    set: { layer: bootstrap, disable: [velero] }
     asserts:
       - failedTemplate: { errorPattern: "disable is gone" }
   - it: bare metal with no storage fails to render, naming the choices
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, provider: baremetal, components.strimzi: {} }
+    set: { layer: platform, provider: baremetal, components.reloader: {} }
     asserts:
       - failedTemplate:
-          errorPattern: "exactly one default storage: longhorn, rook, or local-path-provisioner in components, or defaultStorageClass"
+          errorPattern: "exactly one default storage: longhorn or local-path-provisioner in components, or defaultStorageClass"
   - it: a cluster with no CNI chosen fails to render, instead of uninstalling Cilium
     values: [../../examples/doks-minimal.yaml]
     set: { layer: cluster, provider: eks }
@@ -71,15 +48,6 @@ tests:
     set: { layer: cluster, provider: eks, externalCni: true, components.cilium: {} }
     asserts:
       - failedTemplate: { errorPattern: "cilium in components, or externalCni: true" }
-  - it: an external CNI with zot fails to render, since only Cilium can give zot its address
-    values: [../../examples/doks-minimal.yaml]
-    set:
-      layer: core
-      provider: baremetal
-      externalCni: true
-      components: { local-path-provisioner: {}, zot: { ip: 10.0.0.5 } }
-    asserts:
-      - failedTemplate: { errorPattern: "zot needs cilium" }
   - it: an external CNI that isn't true or false fails to render
     values: [../../examples/doks-minimal.yaml]
     set: { layer: core, provider: eks, externalCni: "calico" }
@@ -294,7 +262,7 @@ tests:
       - failedTemplate: { errorPattern: "components.kubechecks is not in the catalog" }
   - it: bare metal with two storage choices fails to render
     values: [../../examples/baremetal-minimal.yaml]
-    set: { layer: core, components.rook: {} }
+    set: { layer: core, components.longhorn: {} }
     asserts:
       - failedTemplate: { errorPattern: "exactly one default storage" }
   - it: bare metal with its own StorageClass installs none of ours
@@ -307,6 +275,21 @@ tests:
     asserts:
       - notEqual: { path: metadata.name, value: longhorn }
       - notEqual: { path: metadata.name, value: local-path-provisioner }
+  - it: a storage driver that takes snapshots brings the snapshot controller
+    values: [../../examples/eks-minimal.yaml]
+    set:
+      layer: core
+      provider: baremetal
+      components.cilium.lbIpPool: [10.0.0.0/28]
+      components.longhorn: {}
+    asserts:
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: snapshot-controller,
+            any: true,
+          }
   - it: runtime inspection is off by default on every provider
     values: [../../examples/eks-minimal.yaml]
     set: { layer: core }
@@ -319,212 +302,27 @@ tests:
     documentSelector: { path: metadata.name, value: tetragon }
     asserts:
       - equal: { path: spec.destination.namespace, value: kube-system }
-  - it: node-problem-detector reads only the kernel log, the one source every node OS has
-    values: [../../examples/baremetal-minimal.yaml]
-    set: { layer: core, components.node-problem-detector: {} }
-    documentSelector: { path: metadata.name, value: node-problem-detector }
-    asserts:
-      - equal: { path: spec.destination.namespace, value: kube-system }
-      - equal:
-          path: spec.source.helm.valuesObject.settings.log_monitors
-          value: [/config/kernel-monitor.json, /config/readonly-monitor.json]
-      - equal: { path: spec.source.helm.valuesObject.volume.localtime.enabled, value: false }
-      - notExists: { path: spec.source.helm.valuesObject.metrics }
-  - it: node-problem-detector brings its alerts when a metrics stack is on
-    values: [../../examples/baremetal-minimal.yaml]
-    set: { layer: core, components.node-problem-detector: {}, components.kube-prometheus-stack: {} }
-    documentSelector: { path: metadata.name, value: node-problem-detector }
-    asserts:
-      - equal: { path: spec.source.helm.valuesObject.metrics.serviceMonitor.enabled, value: true }
-      - equal: { path: spec.source.helm.valuesObject.metrics.prometheusRule.enabled, value: true }
   - it: enabling falco renders it with the modern eBPF driver
     values: [../../examples/eks-minimal.yaml]
     set: { layer: core, components.falco: {} }
     documentSelector: { path: metadata.name, value: falco }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.driver.kind, value: modern_ebpf }
-  - it: rook is off by default
-    values: [../../examples/baremetal-complete.yaml]
-    set: { layer: core }
-    asserts:
-      - notEqual: { path: metadata.name, value: rook }
-      - notEqual: { path: metadata.name, value: rook-ceph-cluster }
-  - it: enabling rook renders a block-only Ceph cluster (the chart's block pool is the default class)
-    values: [../../examples/baremetal-rook.yaml]
-    set: { layer: core }
-    documentSelector: { path: metadata.name, value: rook-ceph-cluster }
-    asserts:
-      - equal: { path: spec.destination.namespace, value: rook-ceph }
-      - equal: { path: spec.source.helm.valuesObject.cephFileSystems, value: [] }
-      - equal: { path: spec.source.helm.valuesObject.cephObjectStores, value: [] }
-  - it: enabling rook renders the operator in rook-ceph
-    values: [../../examples/baremetal-rook.yaml]
-    set: { layer: core }
-    documentSelector: { path: metadata.name, value: rook }
-    asserts:
-      - equal: { path: spec.source.chart, value: rook-ceph }
-      - equal: { path: spec.destination.namespace, value: rook-ceph }
-  - it: with rook, local-path-provisioner is not installed in longhorn's place
-    values: [../../examples/baremetal-rook.yaml]
-    set: { layer: core }
-    asserts:
-      - notEqual: { path: metadata.name, value: local-path-provisioner }
-  - it: rook-ceph is a privileged namespace
-    values: [../../examples/baremetal-rook.yaml]
-    set: { layer: core }
-    documentSelector: { path: metadata.name, value: rook }
-    asserts:
-      - equal:
-          path: 'spec.syncPolicy.managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"]'
-          value: privileged
-  - it: identity add-ons are off by default
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform }
-    asserts:
-      - notEqual: { path: metadata.name, value: authentik }
-      - notEqual: { path: metadata.name, value: keycloak }
-      - notEqual: { path: metadata.name, value: oauth2-proxy }
-  - it: authentik uses the seeded Secret and the external Postgres from cluster values
-    values: [../../examples/eks-minimal.yaml]
-    set:
-      layer: platform
-      components.authentik: { postgresHost: db.example.com, postgresPort: 25060 }
-    documentSelector: { path: metadata.name, value: authentik }
-    asserts:
-      - equal: { path: spec.destination.namespace, value: authentik }
-      - equal:
-          {
-            path: spec.source.helm.valuesObject.authentik.existingSecret.secretName,
-            value: authentik,
-          }
-      - contains:
-          path: spec.source.helm.valuesObject.global.env
-          content: { name: AUTHENTIK_POSTGRESQL__HOST, value: db.example.com }
-      - contains:
-          path: spec.source.helm.valuesObject.global.env
-          content: { name: AUTHENTIK_POSTGRESQL__PORT, value: "25060" }
-  - it: keycloak uses the seeded Secret and the external Postgres from cluster values
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, components.keycloak: { postgresHost: db.example.com } }
-    documentSelector: { path: metadata.name, value: keycloak }
-    asserts:
-      - equal: { path: spec.source.chart, value: keycloakx }
-      - equal: { path: spec.source.helm.valuesObject.database.hostname, value: db.example.com }
-      - equal: { path: spec.source.helm.valuesObject.database.port, value: 5432 }
-      - equal: { path: spec.source.helm.valuesObject.database.existingSecret, value: keycloak }
-  - it: oauth2-proxy uses the OIDC issuer from cluster values and the seeded Secret
-    values: [../../examples/eks-minimal.yaml]
-    set:
-      layer: platform
-      components.oauth2-proxy: { issuerUrl: "https://auth.example.com/application/o/proxy/" }
-    documentSelector: { path: metadata.name, value: oauth2-proxy }
-    asserts:
-      - equal: { path: spec.source.helm.valuesObject.config.existingSecret, value: oauth2-proxy }
-      - equal: { path: spec.source.helm.valuesObject.extraArgs.provider, value: oidc }
-      - equal:
-          path: 'spec.source.helm.valuesObject.extraArgs["oidc-issuer-url"]'
-          value: https://auth.example.com/application/o/proxy/
-  - it: the nfs and iscsi CSI drivers are off by default
-    values: [../../examples/baremetal-minimal.yaml]
-    set: { layer: core }
-    asserts:
-      - notEqual: { path: metadata.name, value: csi-driver-nfs }
-      - notEqual: { path: metadata.name, value: democratic-csi }
-      - notEqual: { path: metadata.name, value: truenas-csi }
-  - it: csi-driver-nfs renders a non-default StorageClass on the share from cluster values
-    values: [../../examples/baremetal-minimal.yaml]
-    set:
-      layer: core
-      components.local-path-provisioner: {}
-      components.csi-driver-nfs: { server: nas.example.com, share: /export/k8s }
-    documentSelector: { path: metadata.name, value: csi-driver-nfs }
-    asserts:
-      - equal: { path: spec.destination.namespace, value: kube-system }
-      - equal: { path: spec.source.helm.valuesObject.storageClass.create, value: true }
-      - equal: { path: spec.source.helm.valuesObject.storageClass.name, value: nfs-csi }
-      - equal:
-          {
-            path: spec.source.helm.valuesObject.storageClass.parameters.server,
-            value: nas.example.com,
-          }
-      - equal:
-          { path: spec.source.helm.valuesObject.storageClass.parameters.share, value: /export/k8s }
-      - notExists: { path: spec.source.helm.valuesObject.storageClass.annotations }
-  - it: truenas-csi uses the seeded Secret and a non-default iSCSI StorageClass
-    values: [../../examples/baremetal-minimal.yaml]
-    set:
-      layer: core
-      components.local-path-provisioner: {}
-      components.truenas-csi: { url: "wss://nas.example.com", pool: tank }
-    documentSelector: { path: metadata.name, value: truenas-csi }
-    asserts:
-      - equal: { path: spec.destination.namespace, value: truenas-csi }
-      - equal:
-          path: spec.source.helm.valuesObject.truenas
-          value: { url: "wss://nas.example.com", defaultPool: tank, existingSecret: truenas-csi }
-      - equal:
-          { path: "spec.source.helm.valuesObject.storageClasses[0].name", value: truenas-iscsi }
-      - equal: { path: "spec.source.helm.valuesObject.storageClasses[0].isDefault", value: false }
-      - equal:
-          path: "spec.source.helm.valuesObject.storageClasses[0].parameters.protocol"
-          value: iscsi
-      - equal:
-          path: 'spec.syncPolicy.managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"]'
-          value: privileged
-  - it: democratic-csi reads its driver config from the seeded Secret and runs on Talos
-    values: [../../examples/baremetal-minimal.yaml]
-    set:
-      {
-        layer: core,
-        components.local-path-provisioner: {},
-        components.democratic-csi: { driver: freenas-api-iscsi },
-      }
-    documentSelector: { path: metadata.name, value: democratic-csi }
-    asserts:
-      - equal: { path: spec.destination.namespace, value: democratic-csi }
-      - equal:
-          {
-            path: spec.source.helm.valuesObject.driver.existingConfigSecret,
-            value: democratic-csi-driver-config,
-          }
-      - equal:
-          { path: spec.source.helm.valuesObject.driver.config.driver, value: freenas-api-iscsi }
-      - equal: { path: spec.source.helm.valuesObject.node.hostPID, value: true }
-      - equal:
-          { path: spec.source.helm.valuesObject.node.driver.iscsiDirHostPath, value: /var/iscsi }
-      - equal: { path: "spec.source.helm.valuesObject.storageClasses[0].name", value: iscsi }
-      - equal:
-          { path: "spec.source.helm.valuesObject.storageClasses[0].defaultClass", value: false }
-      - equal:
-          path: 'spec.syncPolicy.managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"]'
-          value: privileged
-  - it: metrics stacks, their CRDs, and grafana are off by default
+  - it: the metrics stack, its CRDs, and grafana are off by default
     values: [../../examples/eks-minimal.yaml]
     set: { layer: core }
     asserts:
-      - notEqual: { path: metadata.name, value: kube-prometheus-stack }
       - notEqual: { path: metadata.name, value: victoria-metrics-k8s-stack }
       - notEqual: { path: metadata.name, value: prometheus-operator-crds }
       - notEqual: { path: metadata.name, value: grafana }
-  - it: kube-prometheus-stack leaves CRDs, Grafana, and kube-state-metrics to other entries
+  - it: monitoring is a privileged namespace, for node-exporter
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, components.kube-prometheus-stack: {} }
-    documentSelector: { path: metadata.name, value: kube-prometheus-stack }
+    set: { layer: core, components.victoria-metrics-k8s-stack: {} }
+    documentSelector: { path: metadata.name, value: victoria-metrics-k8s-stack }
     asserts:
-      - equal: { path: spec.destination.namespace, value: monitoring }
-      - equal: { path: spec.source.helm.valuesObject.crds.enabled, value: false }
-      - equal: { path: spec.source.helm.valuesObject.grafana.enabled, value: false }
-      - equal: { path: spec.source.helm.valuesObject.kubeStateMetrics.enabled, value: false }
       - equal:
-          {
-            path: spec.source.helm.valuesObject.prometheusOperator.admissionWebhooks.certManager.enabled,
-            value: true,
-          }
-      - equal:
-          {
-            path: spec.source.helm.valuesObject.prometheus.prometheusSpec.serviceMonitorSelectorNilUsesHelmValues,
-            value: false,
-          }
+          path: 'spec.syncPolicy.managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"]'
+          value: privileged
   - it: victoria-metrics-k8s-stack leaves Grafana and kube-state-metrics to other entries
     values: [../../examples/eks-minimal.yaml]
     set: { layer: core, components.victoria-metrics-k8s-stack: {} }
@@ -539,198 +337,12 @@ tests:
             value: true,
           }
       - equal: { path: spec.source.helm.valuesObject.defaultDashboards.enabled, value: false }
-  - it: grafana reads the seeded Secret and points at Prometheus
+  - it: grafana reads the seeded Secret and points at VMSingle
     values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, components.kube-prometheus-stack: {}, components.grafana: {} }
+    set: { layer: core, components.victoria-metrics-k8s-stack: {}, components.grafana: {} }
     documentSelector: { path: metadata.name, value: grafana }
     asserts:
       - equal: { path: spec.source.helm.valuesObject.admin.existingSecret, value: grafana }
       - equal:
           path: spec.source.helm.valuesObject.datasources["datasources.yaml"].datasources[0].url
-          value: http://kube-prometheus-stack-prometheus.monitoring:9090
-  - it: grafana points at VMSingle with VictoriaMetrics
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, components.victoria-metrics-k8s-stack: {}, components.grafana: {} }
-    documentSelector: { path: metadata.name, value: grafana }
-    asserts:
-      - equal:
-          path: spec.source.helm.valuesObject.datasources["datasources.yaml"].datasources[0].url
           value: http://vmsingle-victoria-metrics-k8s-stack.monitoring:8428
-  - it: monitoring is a privileged namespace, for node-exporter
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: core, components.kube-prometheus-stack: {} }
-    documentSelector: { path: metadata.name, value: kube-prometheus-stack }
-    asserts:
-      - equal:
-          path: 'spec.syncPolicy.managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"]'
-          value: privileged
-  - it: arc and its runners are off by default
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform }
-    asserts:
-      - notEqual: { path: metadata.name, value: arc }
-      - notEqual: { path: metadata.name, value: arc-runners }
-  - it: enabling arc renders the controller before its runners
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, components.arc: { githubConfigUrl: https://github.com/example } }
-    asserts:
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: arc, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: arc-runners, any: true }
-  - it: arc runners register as the cluster with the seeded GitHub App in Kubernetes mode
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, components.arc: { githubConfigUrl: https://github.com/example } }
-    documentSelector: { path: metadata.name, value: arc-runners }
-    asserts:
-      - equal: { path: spec.destination.namespace, value: arc-runners }
-      - equal:
-          { path: spec.source.helm.valuesObject.githubConfigUrl, value: https://github.com/example }
-      - equal: { path: spec.source.helm.valuesObject.githubConfigSecret, value: arc-github-app }
-      - equal: { path: spec.source.helm.valuesObject.runnerScaleSetName, value: eks-minimal }
-      - equal: { path: spec.source.helm.valuesObject.maxRunners, value: 5 }
-      - equal: { path: spec.source.helm.valuesObject.containerMode.type, value: kubernetes }
-      - equal:
-          path: spec.source.helm.valuesObject.controllerServiceAccount
-          value: { namespace: arc-systems, name: arc-gha-rs-controller }
-      - equal:
-          path: 'spec.syncPolicy.managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"]'
-          value: baseline
-  - it: arc.maxRunners caps the scale set
-    values: [../../examples/eks-minimal.yaml]
-    set:
-      {
-        layer: platform,
-
-        components.arc: { githubConfigUrl: https://github.com/example, maxRunners: 12 },
-      }
-    documentSelector: { path: metadata.name, value: arc-runners }
-    asserts:
-      - equal: { path: spec.source.helm.valuesObject.maxRunners, value: 12 }
-  - it: openbao is off by default
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform }
-    asserts:
-      - notEqual: { path: metadata.name, value: openbao }
-  - it: openbao runs three Raft replicas with no injector, after the default StorageClass exists
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, components.openbao: {} }
-    documentSelector: { path: metadata.name, value: openbao }
-    asserts:
-      - equal: { path: spec.destination.namespace, value: openbao }
-      - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "3" }
-      - equal: { path: spec.source.helm.valuesObject.injector.enabled, value: false }
-      - equal: { path: spec.source.helm.valuesObject.server.ha.replicas, value: 3 }
-      - equal: { path: spec.source.helm.valuesObject.server.ha.raft.enabled, value: true }
-  - it: openbao auto-unseals from the seeded key and joins and self-initializes
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, components.openbao: {} }
-    documentSelector: { path: metadata.name, value: openbao }
-    asserts:
-      - contains:
-          path: spec.source.helm.valuesObject.server.extraSecretEnvironmentVars
-          content: { envName: BAO_SEAL_KEY, secretName: openbao-seal, secretKey: key }
-      - matchRegex:
-          {
-            path: spec.source.helm.valuesObject.server.ha.raft.config,
-            pattern: 'seal "static"[^}]*current_key\s*=\s*"env://BAO_SEAL_KEY"',
-          }
-      - matchRegex:
-          {
-            path: spec.source.helm.valuesObject.server.ha.raft.config,
-            pattern: 'leader_api_addr = "http://openbao-2.openbao-internal:8200"',
-          }
-      - matchRegex:
-          {
-            path: spec.source.helm.valuesObject.server.ha.raft.config,
-            pattern: 'initialize "admin"',
-          }
-      - contains:
-          path: spec.source.helm.valuesObject.extraObjects
-          content:
-            {
-              apiVersion: v1,
-              kind: ServiceAccount,
-              metadata: { name: openbao-admin, namespace: openbao },
-            }
-  - it: tailscale-operator is off by default
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform }
-    asserts:
-      - notEqual: { path: metadata.name, value: tailscale-operator }
-  - it: tailscale-operator joins the tailnet under the cluster's name, with the API proxy off
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, components.tailscale-operator: {} }
-    documentSelector: { path: metadata.name, value: tailscale-operator }
-    asserts:
-      - equal: { path: spec.destination.namespace, value: tailscale }
-      - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "3" }
-      - equal: { path: metadata.labels.category, value: networking }
-      - equal:
-          {
-            path: spec.source.helm.valuesObject.operatorConfig.hostname,
-            value: eks-minimal-tailscale-operator,
-          }
-      - equal: { path: spec.source.helm.valuesObject.apiServerProxyConfig.mode, value: "false" }
-      - equal:
-          {
-            path: 'spec.syncPolicy.managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"]',
-            value: privileged,
-          }
-  - it: chaos-mesh is off by default
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform }
-    asserts:
-      - notEqual: { path: metadata.name, value: chaos-mesh }
-  - it: chaos-mesh targets only annotated namespaces, on containerd, with cert-manager certs
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, components.chaos-mesh: {} }
-    documentSelector: { path: metadata.name, value: chaos-mesh }
-    asserts:
-      - equal: { path: spec.destination.namespace, value: chaos-mesh }
-      - equal: { path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]', value: "3" }
-      - equal:
-          {
-            path: spec.source.helm.valuesObject.controllerManager.enableFilterNamespace,
-            value: true,
-          }
-      - equal:
-          { path: spec.source.helm.valuesObject.controllerManager.chaosdSecurityMode, value: false }
-      - equal: { path: spec.source.helm.valuesObject.chaosDaemon.runtime, value: containerd }
-      - equal:
-          {
-            path: spec.source.helm.valuesObject.chaosDaemon.socketPath,
-            value: /run/containerd/containerd.sock,
-          }
-      - equal: { path: spec.source.helm.valuesObject.webhook.certManager.enabled, value: true }
-      - equal: { path: spec.source.helm.valuesObject.dashboard.securityMode, value: true }
-      - equal: { path: spec.source.helm.valuesObject.dnsServer.create, value: true }
-      - equal:
-          {
-            path: 'spec.syncPolicy.managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"]',
-            value: privileged,
-          }
-  - it: chaos-mesh ignores the random rollme annotation, so pods don't restart on every sync
-    values: [../../examples/eks-minimal.yaml]
-    set: { layer: platform, components.chaos-mesh: {} }
-    documentSelector: { path: metadata.name, value: chaos-mesh }
-    asserts:
-      - contains:
-          path: spec.ignoreDifferences
-          content:
-            {
-              group: apps,
-              kind: Deployment,
-              name: chaos-controller-manager,
-              jsonPointers: [/spec/template/metadata/annotations/rollme],
-            }
-      - contains:
-          path: spec.ignoreDifferences
-          content:
-            {
-              group: apps,
-              kind: DaemonSet,
-              name: chaos-daemon,
-              jsonPointers: [/spec/template/metadata/annotations/rollme],
-            }
-      - contains: { path: spec.syncPolicy.syncOptions, content: RespectIgnoreDifferences=true }

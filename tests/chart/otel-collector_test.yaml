@@ -41,14 +41,6 @@ tests:
           path: spec.config.exporters["otlp_http/traces"].traces_endpoint
           value: http://victoria-traces.monitoring:10428/insert/opentelemetry/v1/traces
       - equal: { path: spec.observability.metrics.enableMetrics, value: true }
-  - it: forwards metrics to Prometheus with kube-prometheus-stack
-    values: [../../examples/eks-minimal.yaml]
-    set: { components.kube-prometheus-stack: {} }
-    documentSelector: { path: kind, value: OpenTelemetryCollector }
-    asserts:
-      - equal:
-          path: spec.config.exporters["otlp_http/metrics"].metrics_endpoint
-          value: http://kube-prometheus-stack-prometheus.monitoring:9090/api/v1/otlp/v1/metrics
   - it: reads only what it needs to name the sender
     values: [../../examples/eks-minimal.yaml]
     set: { components.victoria-traces: {} }

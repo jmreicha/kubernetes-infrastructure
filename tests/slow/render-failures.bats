@@ -7,11 +7,11 @@ setup() {
 }
 
 @test "a chart pinned to a missing version fails" {
-  yq -i '.components.kor = {}' "$repo/examples/eks-minimal.yaml"
-  yq -i '(.catalog[] | select(.name == "kor") | .version) = "99.9.9"' "$repo/cluster/values.yaml"
+  yq -i '.components.reloader = {}' "$repo/examples/eks-minimal.yaml"
+  yq -i '(.catalog[] | select(.name == "reloader") | .version) = "99.9.9"' "$repo/cluster/values.yaml"
   run "$repo/scripts/verify-render" "$BATS_TEST_TMPDIR/out"
   [ "$status" -ne 0 ]
-  [[ "$output" == *"cannot pull kor"* ]]
+  [[ "$output" == *"cannot pull reloader"* ]]
 }
 
 @test "host access outside a privileged namespace fails" {
@@ -23,11 +23,11 @@ setup() {
 }
 
 @test "a monitor snippet that renders no monitor fails, even when the fixture doesn't monitor it" {
-  yq -i '.components."kube-prometheus-stack" = {} | .components.kor = {}' "$repo/examples/eks-minimal.yaml"
-  yq -i '(.catalog[] | select(.name == "kor") | .monitor) = "notAKey: true\n"' "$repo/cluster/values.yaml"
+  yq -i '.components."victoria-metrics-k8s-stack" = {} | .components.reloader = {}' "$repo/examples/eks-minimal.yaml"
+  yq -i '(.catalog[] | select(.name == "reloader") | .monitor) = "notAKey: true\n"' "$repo/cluster/values.yaml"
   run "$repo/scripts/verify-render" "$BATS_TEST_TMPDIR/out"
   [ "$status" -ne 0 ]
-  [[ "$output" == *"kor: monitored but renders no"* ]]
+  [[ "$output" == *"reloader: monitored but renders no"* ]]
 }
 
 @test "an unknown field fails, in a built-in kind and in a custom resource" {

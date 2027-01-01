@@ -1,13 +1,18 @@
 ---
 number: 69
 title: Opt-in OpenBao, auto-unsealed and self-initialized
-status: accepted
+status: superseded
 date: 2026-11-02
 tags:
   - security
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # Opt-in OpenBao, auto-unsealed and self-initialized
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

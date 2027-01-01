@@ -1,13 +1,18 @@
 ---
 number: 54
-title: "zot as the bare-metal pull-through cache"
-status: accepted
+title: zot as the bare-metal pull-through cache
+status: superseded
 date: 2026-10-11
 tags:
   - system
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # zot as the bare-metal pull-through cache
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

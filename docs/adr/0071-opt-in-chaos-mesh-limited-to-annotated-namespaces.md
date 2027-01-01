@@ -1,13 +1,18 @@
 ---
 number: 71
 title: Opt-in Chaos Mesh limited to annotated namespaces
-status: accepted
+status: superseded
 date: 2026-11-09
 tags:
   - observability
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # Opt-in Chaos Mesh limited to annotated namespaces
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 

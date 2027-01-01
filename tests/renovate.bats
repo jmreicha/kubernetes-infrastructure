@@ -23,7 +23,7 @@ pin() { yq ".catalog[] | select(.name == \"$1\") | .version" cluster/values.yaml
 
 @test "OCI, https, and git entries each resolve to the right package" {
   out=$(matches cluster/values.yaml)
-  grep -qx "kargo ghcr.io/akuity/kargo-charts $(pin kargo) docker" <<<"$out"
+  grep -qx "provider-cloudnative-pg ghcr.io/openeverest/charts $(pin openeverest-provider-cloudnative-pg) docker" <<<"$out"
   grep -qx "cilium https://helm.cilium.io $(pin cilium) helm" <<<"$out"
   grep -qx "local-path-provisioner https://github.com/rancher/local-path-provisioner.git $(pin local-path-provisioner) git-tags" <<<"$out"
 }
@@ -35,9 +35,8 @@ pin() { yq ".catalog[] | select(.name == \"$1\") | .version" cluster/values.yaml
 
 @test "image tags pinned in chart values resolve to their image" {
   out=$(matches cluster/values.yaml)
-  for image in yonahdissen/kor ghcr.io/actions/actions-runner; do
-    grep -qxE "$image $image v?[0-9]+\.[0-9]+\.[0-9]+ docker" <<<"$out"
-  done
+  image=velero/velero-plugin-for-aws
+  grep -qxE "$image $image v?[0-9]+\.[0-9]+\.[0-9]+ docker" <<<"$out"
 }
 
 @test "the Grafana plugin pin resolves to its GitHub releases" {
@@ -140,9 +139,6 @@ local-path-provisioner v0.0.39 patch
 cilium 1.20.2 minor
 argo-cd 10.10.2 minor
 longhorn 1.13.0 minor
-rook-ceph v1.21.0 minor
-rook-ceph-cluster v1.21.0 minor
-authentik 2026.8.3 minor
 gateway-helm 1.10.1 minor
 velero 12.2.6 patch
 velero/velero-plugin-for-aws v1.14.0 patch image

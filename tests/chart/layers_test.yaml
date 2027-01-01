@@ -2,12 +2,19 @@
 suite: layers
 templates: [templates/applications.yaml]
 tests:
-  - it: eks-complete core layer renders exactly 25 Applications
+  - it: eks-complete core layer renders exactly 23 Applications
     values: [../../examples/eks-complete.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 25 }
+      - hasDocuments: { count: 23 }
+      - containsDocument:
+          {
+            kind: Application,
+            apiVersion: argoproj.io/v1alpha1,
+            name: victoria-metrics-k8s-stack,
+            any: true,
+          }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-logs, any: true }
       - containsDocument:
@@ -24,13 +31,6 @@ tests:
             kind: Application,
             apiVersion: argoproj.io/v1alpha1,
             name: snapshot-controller,
-            any: true,
-          }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: kube-prometheus-stack,
             any: true,
           }
       - containsDocument:
@@ -85,8 +85,6 @@ tests:
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: karpenter, any: true }
       - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: kor, any: true }
-      - containsDocument:
           {
             kind: Application,
             apiVersion: argoproj.io/v1alpha1,
@@ -109,41 +107,16 @@ tests:
             name: opentelemetry-operator,
             any: true,
           }
-  - it: eks-complete platform layer renders exactly 21 Applications
+  - it: eks-complete platform layer renders exactly 5 Applications
     values: [../../examples/eks-complete.yaml]
     set:
       layer: platform
     asserts:
-      - hasDocuments: { count: 21 }
+      - hasDocuments: { count: 5 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: velero, any: true }
       - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: chaos-mesh, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: openbao, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: authentik, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: oauth2-proxy, any: true }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: argocd-image-updater,
-            any: true,
-          }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: atlas-operator, any: true }
-      - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: cloudnative-pg, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: crossplane, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: k6-operator, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: kargo, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: keda, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: openeverest, any: true }
       - containsDocument:
@@ -155,8 +128,6 @@ tests:
           }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: reloader, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: strimzi, any: true }
   - it: eks-minimal core layer renders exactly 6 Applications
     values: [../../examples/eks-minimal.yaml]
     set:
@@ -196,12 +167,12 @@ tests:
       layer: platform
     asserts:
       - hasDocuments: { count: 0 }
-  - it: baremetal-complete core layer renders exactly 27 Applications
+  - it: baremetal-complete core layer renders exactly 21 Applications
     values: [../../examples/baremetal-complete.yaml]
     set:
       layer: core
     asserts:
-      - hasDocuments: { count: 27 }
+      - hasDocuments: { count: 21 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: victoria-logs, any: true }
       - containsDocument:
@@ -230,14 +201,6 @@ tests:
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: grafana, any: true }
       - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: csi-driver-nfs, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: democratic-csi, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: truenas-csi, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: zot, any: true }
-      - containsDocument:
           {
             kind: Application,
             apiVersion: argoproj.io/v1alpha1,
@@ -261,8 +224,6 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: external-secrets, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: gatekeeper, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: kor, any: true }
       - containsDocument:
           {
             kind: Application,
@@ -288,53 +249,16 @@ tests:
             name: opentelemetry-operator,
             any: true,
           }
-  - it: baremetal-complete platform layer renders exactly 23 Applications
+  - it: baremetal-complete platform layer renders exactly 5 Applications
     values: [../../examples/baremetal-complete.yaml]
     set:
       layer: platform
     asserts:
-      - hasDocuments: { count: 23 }
+      - hasDocuments: { count: 5 }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: velero, any: true }
       - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: vertical-pod-autoscaler,
-            any: true,
-          }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: tailscale-operator,
-            any: true,
-          }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: keycloak, any: true }
-      - containsDocument:
-          {
-            kind: Application,
-            apiVersion: argoproj.io/v1alpha1,
-            name: argocd-image-updater,
-            any: true,
-          }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: atlas-operator, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: cdi, any: true }
-      - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: cloudnative-pg, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: crossplane, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: k6-operator, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: kargo, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: keda, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: kubevirt, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: openeverest, any: true }
       - containsDocument:
@@ -346,8 +270,6 @@ tests:
           }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: reloader, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: strimzi, any: true }
   - it: baremetal-minimal core layer renders exactly 5 Applications
     values: [../../examples/baremetal-minimal.yaml]
     set:
@@ -390,13 +312,6 @@ tests:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: cilium, any: true }
       - containsDocument:
           { kind: Application, apiVersion: argoproj.io/v1alpha1, name: argo-cd, any: true }
-  - it: cdi is not installed without kubevirt
-    values: [../../examples/baremetal-minimal.yaml]
-    set: { layer: platform, components.strimzi: {}, components.cdi: {} }
-    asserts:
-      - hasDocuments: { count: 1 }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: strimzi, any: true }
   - it: an unknown layer fails rendering
     values: [../../examples/eks-complete.yaml]
     set: { layer: bogus }
@@ -414,9 +329,9 @@ tests:
   - it: OCI repoURLs drop the oci:// prefix for Argo CD
     values: [../../examples/eks-complete.yaml]
     set: { layer: platform }
-    documentSelector: { path: metadata.name, value: kargo }
+    documentSelector: { path: metadata.name, value: openeverest-provider-cloudnative-pg }
     asserts:
-      - equal: { path: spec.source.repoURL, value: ghcr.io/akuity/kargo-charts }
+      - equal: { path: spec.source.repoURL, value: ghcr.io/openeverest/charts }
   - it: generated Secrets are ignored and kept on sync
     values: [../../examples/eks-complete.yaml]
     set: { layer: platform }
@@ -472,16 +387,16 @@ tests:
     asserts:
       - hasDocuments: { count: 1 }
       - containsDocument: { kind: Application, apiVersion: argoproj.io/v1alpha1, name: argo-cd }
-  - it: doks-complete core layer renders exactly 20 Applications
+  - it: doks-complete core layer renders exactly 18 Applications
     values: [../../examples/doks-complete.yaml]
     set: { layer: core }
     asserts:
-      - hasDocuments: { count: 20 }
+      - hasDocuments: { count: 18 }
       - containsDocument:
           {
             kind: Application,
             apiVersion: argoproj.io/v1alpha1,
-            name: kube-prometheus-stack,
+            name: victoria-metrics-k8s-stack,
             any: true,
           }
       - containsDocument:
@@ -511,8 +426,6 @@ tests:
             any: true,
           }
       - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: kor, any: true }
-      - containsDocument:
           {
             kind: Application,
             apiVersion: argoproj.io/v1alpha1,
@@ -535,18 +448,13 @@ tests:
             name: opentelemetry-operator,
             any: true,
           }
-      - notEqual: { path: metadata.name, value: zot }
-  - it: doks-complete platform layer renders the platform components except VMs
+  - it: doks-complete platform layer renders exactly 5 Applications
     values: [../../examples/doks-complete.yaml]
     set: { layer: platform }
     asserts:
-      - hasDocuments: { count: 21 }
+      - hasDocuments: { count: 5 }
       - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: arc, any: true }
-      - containsDocument:
-          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: arc-runners, any: true }
-      - notEqual: { path: metadata.name, value: kubevirt }
-      - notEqual: { path: metadata.name, value: cdi }
+          { kind: Application, apiVersion: argoproj.io/v1alpha1, name: velero, any: true }
   - it: doks external-dns uses the digitalocean provider and seeded token
     values: [../../examples/doks-complete.yaml]
     set: { layer: core }

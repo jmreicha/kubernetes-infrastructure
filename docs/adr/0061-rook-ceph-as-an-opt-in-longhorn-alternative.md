@@ -1,13 +1,18 @@
 ---
 number: 61
-title: "Rook Ceph as an opt-in Longhorn alternative"
-status: accepted
+title: Rook Ceph as an opt-in Longhorn alternative
+status: superseded
 date: 2026-10-14
 tags:
   - storage
+links:
+  - target: 102
+    kind: superseded-by
 ---
 
 # Rook Ceph as an opt-in Longhorn alternative
+
+Superseded by [102. Keep only what many clusters need in the catalog](0102-keep-only-what-many-clusters-need-in-the-catalog.md)
 
 ## Context and Problem Statement
 
