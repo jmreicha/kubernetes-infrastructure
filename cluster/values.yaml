@@ -384,7 +384,7 @@ catalog:
   - name: rook
     chart: rook-ceph
     repoURL: https://charts.rook.io/release
-    version: v1.21.0
+    version: v1.21.5
     namespace: rook-ceph
     layer: core
     optIn: true
