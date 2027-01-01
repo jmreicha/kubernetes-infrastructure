@@ -340,7 +340,8 @@ tests:
       - contains:
           {
             path: spec.ignoreDifferences,
-            content: { kind: Secret, name: everest-jwt, jsonPointers: [/data] },
+            content:
+              { kind: Secret, name: openeverest-controller-webhook-tls, jsonPointers: [/data] },
           }
       - contains: { path: spec.syncPolicy.syncOptions, content: RespectIgnoreDifferences=true }
   - it: external-dns syncs records so none go stale

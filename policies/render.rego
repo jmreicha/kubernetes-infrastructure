@@ -315,7 +315,8 @@ job_name_label(d) := {} if d.kind != "Job"
 # Workloads whose chart has no value for pod labels, by Application or Application/workload (PlatformLabels).
 # Remove one once its chart gets such a value, and name the value in the entry's labelValues.
 unlabelled := {
-	"argocd-agent", "longhorn", "openeverest",
+	"argocd-agent", "longhorn",
+	"openeverest/openeverest-controller-uninstall-check",
 	"openeverest-provider-cloudnative-pg/openeverest-provider-cloudnative-pg-preflight",
 }
 

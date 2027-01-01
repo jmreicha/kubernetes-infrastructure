@@ -48,6 +48,35 @@ push the fix, then stop the sync that waits for it. Argo CD starts over with wha
 3. If `root-core` or `root-platform` still says `Running` after a few minutes, stop it with the command from step 1, with its
    name in place of `cluster`.
 
+## From v0.17 or earlier
+
+These steps are only for a cluster that lists `openeverest`. OpenEverest went from an alpha to 2.0.0, which can't upgrade
+the alpha in place, so you replace it.
+
+Warning: step 3 deletes every OpenEverest database and backup record in the cluster. Copy out the data you want to keep
+first, for example with `pg_dump`.
+
+1. Delete your `Instance`, `Backup`, `BackupStorage`, and `MonitoringDestination` objects, while the alpha still runs to
+   clean up after them.
+2. Raise `gitRevision`, then commit and push. `openeverest` and its provider report an error about `v1alpha1`, and the alpha
+   keeps running.
+3. Delete what the alpha leaves in the way, and Argo CD installs 2.0.0 on its next try:
+
+   ```bash
+   kubectl get customresourcedefinitions --output name | grep 'openeverest\.io$' | xargs kubectl delete
+   kubectl delete validatingwebhookconfiguration openeverest-provider-cloudnative-pg.openeverest.io
+   ```
+
+4. Once both Applications are `Synced` and `Healthy`, delete the alpha's namespace. OpenEverest now runs in
+   `openeverest-system`:
+
+   ```bash
+   kubectl delete namespace everest-system
+   ```
+
+Manifests for the alpha need changes too: every OpenEverest `apiVersion` ends in `v1`, and the provider is called
+`cloudnative-pg`.
+
 ## From v0.16 or earlier
 
 27 components left the catalog. [Add-ons that left the catalog](add-ons.md) lists them. If the cluster's file lists none of

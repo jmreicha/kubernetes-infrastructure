@@ -114,7 +114,7 @@ components:
 
   # Data.
   cloudnative-pg: {} # PostgreSQL operator; comes with openeverest
-  openeverest: {} # self-service PostgreSQL (alpha)
+  openeverest: {} # self-service PostgreSQL
 
   # Delivery.
   reloader: {} # restarts annotated workloads when their config changes

@@ -116,10 +116,11 @@ An unknown name is rejected, and so is a required one with nothing to change. A 
 - **Where a setting goes.** Top-level keys describe the cluster or how it's set up. A setting only one component uses
   goes in that component's entry. The catalog's `requiredValues` names the ones a cluster can't leave out. See ADR 96.
 - **PostgreSQL.** `cloudnative-pg` installs only the operator, and you write the databases as manifests. `openeverest`
-  adds an API and web UI on top. It's an alpha, so don't keep data in it that you can't lose. Turning either one off
-  keeps the databases running, but nothing repairs them until it's back on. No database is backed up until you set that up.
-  Before you turn `openeverest` off, delete its `BackupStorage` and `MonitoringDestination` objects. Argo CD
-  can't finish removing it while they're in use.
+  adds an API and web UI on top. Turning either one off keeps the databases running, but nothing repairs them until it's
+  back on. No database is backed up until you set that up. Before you turn `openeverest` off, take the backup storage out
+  of each `Instance`, then delete the `Backup`, `BackupStorage`, and `MonitoringDestination` objects, and wait until they're
+  gone. Leftover backups never finish deleting without OpenEverest. It refuses to be removed while storage, monitoring
+  destinations, or their Secrets are in use, and the log of its `openeverest-controller-uninstall-check` Job lists them.
 - **Provider scope is not optionality.** Projects that exist only for one provider (Karpenter
   on EKS, Longhorn on bare metal) are set by the catalog's providers, not by `components`.
 

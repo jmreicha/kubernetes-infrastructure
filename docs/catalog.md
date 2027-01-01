@@ -31,11 +31,11 @@ The **Installed** column says what puts a component on a cluster:
 
 ## Data
 
-| Component                             | What it does                                           | Installed                     | Layer    | Providers |
-| ------------------------------------- | ------------------------------------------------------ | ----------------------------- | -------- | --------- |
-| `cloudnative-pg`                      | PostgreSQL operator                                    | Opt-in, or with `openeverest` | platform | All       |
-| `openeverest`                         | Self-service databases, with an API and web UI (alpha) | Opt-in                        | platform | All       |
-| `openeverest-provider-cloudnative-pg` | PostgreSQL for OpenEverest, with backups               | With `openeverest`            | platform | All       |
+| Component                             | What it does                                   | Installed                     | Layer    | Providers |
+| ------------------------------------- | ---------------------------------------------- | ----------------------------- | -------- | --------- |
+| `cloudnative-pg`                      | PostgreSQL operator                            | Opt-in, or with `openeverest` | platform | All       |
+| `openeverest`                         | Self-service databases, with an API and web UI | Opt-in                        | platform | All       |
+| `openeverest-provider-cloudnative-pg` | PostgreSQL for OpenEverest, with backups       | With `openeverest`            | platform | All       |
 
 ## Networking
 

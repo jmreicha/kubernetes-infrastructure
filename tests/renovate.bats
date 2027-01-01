@@ -24,6 +24,7 @@ pin() { yq ".catalog[] | select(.name == \"$1\") | .version" cluster/values.yaml
 @test "OCI, https, and git entries each resolve to the right package" {
   out=$(matches cluster/values.yaml)
   grep -qx "provider-cloudnative-pg ghcr.io/openeverest/charts $(pin openeverest-provider-cloudnative-pg) docker" <<<"$out"
+  grep -qx "openeverest ghcr.io/openeverest/charts $(pin openeverest) docker" <<<"$out"
   grep -qx "cilium https://helm.cilium.io $(pin cilium) helm" <<<"$out"
   grep -qx "local-path-provisioner https://github.com/rancher/local-path-provisioner.git $(pin local-path-provisioner) git-tags" <<<"$out"
 }

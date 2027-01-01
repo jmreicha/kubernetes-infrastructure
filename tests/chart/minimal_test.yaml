@@ -51,6 +51,10 @@ tests:
         documentSelector: { path: metadata.name, value: cloudnative-pg }
       - equal: { path: spec.source.helm.valuesObject.plugins.hub.enabled, value: false }
         documentSelector: { path: metadata.name, value: openeverest }
+      - equal: { path: spec.destination.namespace, value: openeverest-system }
+        documentSelector: { path: metadata.name, value: openeverest }
+      - equal: { path: spec.destination.namespace, value: openeverest-system }
+        documentSelector: { path: metadata.name, value: openeverest-provider-cloudnative-pg }
   - it: CloudNativePG runs without OpenEverest
     template: templates/applications.yaml
     set: { layer: platform, components.cloudnative-pg: {} }
