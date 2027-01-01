@@ -77,7 +77,7 @@ SIDE-EFFECT:
   - WHEN: no metrics stack, victoria-logs, or victoria-traces is enabled
     MUST-NOT: "run a collector"
   - WHEN: victoria-logs or victoria-traces is enabled
-    MUST: "run it the same way with either metrics stack, or with none"
+    MUST: "run it the same way with the metrics stack or without it"
   - WHEN: grafana and victoria-logs are both enabled
     MUST: "give Grafana a VictoriaLogs datasource, with its plugin at a pinned version"
   - WHEN: grafana and victoria-traces are both enabled

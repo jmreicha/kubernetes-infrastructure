@@ -183,6 +183,17 @@ opt_in_of() { yq '.catalog[] | select(.optIn) | .name' cluster/values.yaml | gre
   for with in $(yq '.catalog[].installWith[]' cluster/values.yaml); do grep -qxF -- "$with" <<<"$names"; done
 }
 
+@test "every namespace of an add-on that left the catalog stays allowed, so Argo CD can uninstall it" {
+  want=$(awk -F'|' '/^\| `/ {print $5}' docs/add-ons.md | grep -oE '[a-z0-9-]+' | sort -u)
+  [ "$(wc -l <<<"$want")" -gt 20 ]
+  have=$(yq '(.catalog[].namespace), .removedNamespaces[][]' cluster/values.yaml | sort -u)
+  missing=$(comm -23 <(echo "$want") <(echo "$have"))
+  [ -z "$missing" ] || {
+    echo "not allowed: $missing"
+    return 1
+  }
+}
+
 @test "every example names its cluster after its file" {
   for f in examples/*.yaml; do
     [ "$(yq .clusterName "$f")" = "$(basename "$f" .yaml)" ]

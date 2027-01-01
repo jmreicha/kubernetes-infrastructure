@@ -1,4 +1,4 @@
-# VictoriaLogs and VictoriaTraces (ADR 75), alone and wired into Grafana with either metrics stack.
+# VictoriaLogs and VictoriaTraces (ADR 75), alone and wired into Grafana with the metrics stack.
 suite: logs and traces
 templates: [templates/applications.yaml]
 set: { layer: core }

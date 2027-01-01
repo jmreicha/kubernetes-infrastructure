@@ -118,6 +118,19 @@ tests:
             path: spec.destinations,
             content: { server: https://kubernetes.default.svc, namespace: strimzi },
           }
+  - it: the platform AppProject still allows the cluster-wide kinds of entries that left the catalog
+    values: [../../examples/eks-minimal.yaml]
+    set: { layer: cluster, clusterValuesFile: clusters/eks-minimal.yaml }
+    template: templates/projects.yaml
+    documentSelector: { path: metadata.name, value: platform }
+    asserts:
+      - contains:
+          {
+            path: spec.clusterResourceWhitelist,
+            content: { group: networking.k8s.io, kind: IngressClass },
+          }
+      - contains:
+          { path: spec.clusterResourceWhitelist, content: { group: cdi.kubevirt.io, kind: CDI } }
   - it: the platform AppProject only sources platform chart repos
     values: [../../examples/baremetal-complete.yaml]
     set: { layer: bootstrap, clusterValuesFile: clusters/baremetal.yaml }
