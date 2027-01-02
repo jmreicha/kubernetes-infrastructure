@@ -9,7 +9,7 @@ spec:
     spec:
       initContainers:
         - name: bucket
-          image: busybox:1.37.0
+          image: busybox:1.38.0
           command: [mkdir, -p, /data/backups]
           volumeMounts: [{ name: data, mountPath: /data }]
       containers:
