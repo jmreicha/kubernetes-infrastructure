@@ -82,7 +82,7 @@ repos:
         priority: 10
 
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 44.151.0
+    rev: 44.264.1
     hooks:
       - id: renovate-config-validator
         name: validate renovate config (renovate)
@@ -187,7 +187,7 @@ repos:
         priority: 50
 
   - repo: https://github.com/commitizen-tools/commitizen
-    rev: v4.19.2
+    rev: v4.21.1
     hooks:
       - id: commitizen
         name: check commit message format (commitizen)
